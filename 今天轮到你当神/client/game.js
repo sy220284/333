@@ -1,0 +1,420 @@
+const title = "今天轮到你当神"
+const accent = '#9fe9af',
+    intro = '山海之间，住着两支小小的部族。\n你降下的神迹，会成为他们的神话。',
+    help = '点星球左右两侧选择部族，赐予雨水、火种或白鸭，每次推进一百年。\n雨水恢复森林，火种提升知识但消耗森林，白鸭带来信仰与食物。森林过少时人口会锐减。两族信仰太悬殊会引发迁徙。\n让两族共同活过 20 个世纪，并把知识提升到合计 15。'
+
+function fresh() {
+    return {
+        i: 0,
+        k: 0,
+        tribes: [
+            [12, 7, 1, 0],
+            [12, 7, 1, 0]
+        ],
+        event: '点星球左侧或右侧，选中部族'
+    }
+}
+
+function art() {
+    dot(180, 153, 91, '#374765');
+    dot(180, 153, 85, '#508caa')
+    S.tribes.forEach(([p, f, k, b], i) => {
+        let x = 139 + i * 82;
+        dot(x, 154, 39, f < 4 ? '#b49169' : '#67a577')
+        for (let j = 0; j < Math.min(f, 9); j++) tree(x - 23 + j * 37 % 48, 136 + j * 17 % 48, 9, '#b1df86')
+        if (p) house(x, 165, 10 + Math.min(7, k), i ? '#e97859' : '#8271a1')
+        for (let j = 0; j < Math.min(10, p / 4); j++) dot(x - 23 + j * 13 % 45, 175 + Math.sin(T * 4 + j) * 3, 3, ink)
+        if (b) {
+            dot(x + 13, 149, 7, accent);
+            dot(x + 18, 143, 4, accent);
+            box(x + 20, 143, 5, 2, '#ee8834')
+        }
+        if (i === S.k) poly([x - 7, 94, x + 7, 94, x, 104], accent)
+    })
+    dot(180 + 135 * Math.sin(T * .55), 154 + 35 * Math.cos(T * .55), 7, ink)
+}
+
+function age(j) {
+    let a = S.tribes[S.k],
+        b = S.tribes[1 - S.k];
+    if (!a[0]) return toast('此地已经无人，请选择另一族')
+    a[1] += [6, -2, 1][j];
+    a[2] += [0, 3, 0][j];
+    a[3] += [0, 0, 3][j]
+    let msg = ['雨水汇成圣湖', '陶窑点燃了夜空', '白鸭被奉为月神'][j]
+    if (j === 2 && a[3] >= 6) msg = '鸭神的羽毛成了货币'
+    if (a[2] > 8 && a[3] > 3) msg = '学者开始用鸭羽绘制星图'
+    if (a[3] - b[3] > 4 && b[0] > 4) {
+        b[0] -= 3;
+        a[0] += 3;
+        msg = '三人渡海来朝圣'
+    }
+    for (let t of S.tribes) {
+        if (!t[0]) continue;
+        t[1] = clamp(t[1] + (t[0] < 14 ? 1 : -1), 0, 15);
+        t[0] = clamp(t[0] + (t[1] < 3 ? -6 : 1 + Math.floor(t[2] / 5) + Math.floor(t[3] / 5)), 0, 99)
+    }
+    if (++S.i % 4 === 0 && a[0] && b[0]) {
+        b[2]++;
+        msg += '，商旅带走了新知识'
+    }
+    S.event = (S.k ? '东岸' : '西岸') + ' · ' + msg;
+    log(S.i * 100 + ' 年 ' + S.event)
+    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 ? '双星文明' : '海上遗迹', '人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '。\n' + S.event)
+}
+
+function play() {
+    sky();
+    art();
+    S.tribes.forEach((t, i) => {
+        hit(18 + i * 162, 64, 162, 180, () => S.k = i);
+        label((S.k === i ? '◆ ' : '') + (i ? '东岸' : '西岸') + '   人口 ' + t[0] + '   林 ' + t[1] + '   知 ' + t[2] + '   信 ' + t[3], 180, 269 + i * 26, 15, i === S.k ? accent : dim)
+    })
+    heading('纪元 ' + S.i * 100 + ' / 2000 年', 336);
+    paragraph(S.event, 371, 300, 14)
+    choices(['降下甘霖', '赐予火种', '放飞白鸭'].map((s, i) => [s, () => age(i)]), 436)
+}
+
+
+// 独立微信小游戏 • 逻辑坐标 360 × 640
+const cv = wx.createCanvas(),
+    c = cv.getContext('2d'),
+    info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+const W = info.windowWidth,
+    H = info.windowHeight,
+    d = Math.min(info.pixelRatio || 1, 3)
+cv.width = W * d;
+cv.height = H * d
+const top = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
+const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - top) / 628)
+const ox = (W - 360 * scale) / 2,
+    oy = top + (H - top - 628 * scale) / 3
+c.scale(d, d);
+c.translate(ox, oy);
+c.scale(scale, scale)
+const ink = '#fff9ec',
+    dim = '#b9c8d5',
+    dark = '#111726',
+    shade = '#233047'
+let buttons = [],
+    T = 0,
+    popup = '',
+    page = 0,
+    notice = '',
+    until = 0,
+    paused = false,
+    drag = null,
+    last = Date.now(),
+    clock = 0
+const pick = a => a[Math.floor(Math.random() * a.length)],
+    clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
+    rnd = n => Math.floor(Math.random() * n)
+
+function box(x, y, w, h, color, r = 0) {
+    r = Math.min(r, w / 2, h / 2);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.fill()
+}
+
+function dot(x, y, r, color) {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = color;
+    c.fill()
+}
+
+function line(x, y, a, b, color, width = 2) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(a, b);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.lineCap = 'round';
+    c.stroke()
+}
+
+function poly(points, color) {
+    c.beginPath();
+    for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill()
+}
+
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+    c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
+    c.fillStyle = color;
+    c.textBaseline = 'middle';
+    c.textAlign = align
+    if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
+    c.fillText(String(str), x, y)
+}
+
+function wrap(str, max = 300, size = 15) {
+    c.font = size + 'px sans-serif';
+    let a = [],
+        s = ''
+    for (let v of str) {
+        if (v === '\n' || c.measureText(s + v).width > max) {
+            a.push(s);
+            s = ''
+        }
+        if (v !== '\n') s += v
+    }
+    a.push(s);
+    return a
+}
+
+function paragraph(str, y, max = 300, size = 15) {
+    wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+}
+
+function hit(x, y, w, h, f) {
+    buttons.push({
+        x,
+        y,
+        w,
+        h,
+        f
+    })
+}
+
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+    box(x, y, w, h, primary ? accent : shade, 14);
+    label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
+    hit(x, y, w, h, f)
+}
+
+function row(a, y) {
+    let w = 332 / a.length;
+    a.forEach(([s, f], i) => btn(s, y, f, 18 + w * i, w - 8, i === 0))
+}
+
+function choices(a, y = 380, gap = 55) {
+    a.forEach(([s, f], i) => btn(s, y + i * gap, f, 18, 324, !i))
+}
+
+function stats(a, y = 270) {
+    a.forEach((s, i) => label(s, (i + .5) * 360 / a.length, y, 15, accent, 'center', 350 / a.length - 8, true))
+}
+
+function heading(str, y = 308) {
+    label(str, 180, y, 21, ink, 'center', 322, true)
+}
+
+function sky(col = '#293654', start = 60, h = 186) {
+    let g = c.createLinearGradient(0, start, 0, start + h);
+    g.addColorStop(0, col);
+    g.addColorStop(1, dark);
+    box(12, start, 336, h, g, 22)
+    for (let i = 1; i < 30; i++) {
+        c.globalAlpha = .48 + .35 * Math.sin(T * 2 + i);
+        dot(24 + i * 79 % 310, start + 9 + i * 113 % (h - 25), i % 3 ? 1 : 1.8, ink)
+    }
+    c.globalAlpha = 1
+}
+
+function house(x, y, z, roof) {
+    box(x - z, y - z, z * 2, z, '#efd9b1');
+    poly([x - z * 1.4, y - z, x, y - 2 * z, x + z * 1.4, y - z], roof);
+    box(x - z * .22, y - z * .65, z * .44, z * .65, dark);
+    box(x - z * .75, y - z * .7, z * .32, z * .32, '#ffa949')
+}
+
+function tree(x, y, z, col) {
+    line(x, y, x, y - z, '#b38369', z / 6);
+    dot(x, y - z * 1.2, z * .68, col);
+    dot(x + z * .33, y - z, z * .36, col)
+}
+
+function toast(s) {
+    notice = s;
+    until = Date.now() + 2000
+}
+
+function log(s) {
+    S.history.unshift(s);
+    S.history.length = Math.min(S.history.length, 120)
+}
+
+function save() {
+    try {
+        wx.setStorageSync(title + '@1', JSON.stringify(S))
+    } catch (e) {
+        toast('存档失败，请检查本机空间')
+    }
+}
+
+function finish(s, desc) {
+    S.end = [s, desc];
+    log(s);
+    S.clears++;
+    save()
+}
+
+function reset() {
+    S = {
+        ...fresh(),
+        history: [],
+        clears: S?.clears || 0
+    };
+    popup = '';
+    drag = null;
+    save()
+}
+
+function openPage(p) {
+    popup = p;
+    page = 0;
+    drag = null
+}
+
+function home() {
+    sky();
+    art();
+    heading(title, 278);
+    paragraph(intro, 320);
+    btn(S.active ? '继续本局' : '开始游戏', 413, () => {
+        S.active = true;
+        save()
+    }, 18, 324, true, 54)
+    row([
+        ['玩法说明', () => openPage('玩法说明')],
+        ['本局记录', () => openPage('本局记录')]
+    ], 480)
+    if (S.active) btn('重新开始', 538, () => openPage('重新开始'))
+    label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
+}
+
+function share() {
+    wx.shareAppMessage({
+        title: shareText(),
+        query: S.room ? 'room=' + S.room : ''
+    })
+}
+
+function shareText() {
+    return title + ' · ' + (S.room ? '加入我的房间' : S.end?.[0] || intro.split('\n')[0])
+}
+
+function render() {
+    buttons = [];
+    box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
+    label(title, 18, 27, 19, ink, 'left', 226, true)
+    if (S.active) {
+        btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
+    }
+    if (!S.active) home()
+    else if (S.end) {
+        sky();
+        art();
+        heading(S.end[0], 273);
+        paragraph(S.end[1], 310, 302, 15)
+        btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
+        row([
+            ['分享结局', share],
+            ['再来一局', reset]
+        ], 524)
+    } else play()
+    if (popup) {
+        buttons = [];
+        box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
+        heading(popup, 54)
+        if (popup === '菜单') choices([
+            ['继续游戏', () => popup = ''],
+            ['玩法说明', () => openPage('玩法说明')],
+            ['本局记录', () => openPage('本局记录')],
+            ['分享给好友', share],
+            ['返回首页', () => {
+                S.active = false;
+                popup = ''
+            }],
+            ['重新开始', () => openPage('重新开始')]
+        ], 120)
+        else if (popup === '重新开始') {
+            paragraph('当前进度会被清除，确认重新开始？', 222);
+            row([
+                ['保留进度', () => popup = ''],
+                ['确定重开', reset]
+            ], 345)
+        } else {
+            let lines = wrap(popup === '玩法说明' ? help : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            row([
+                ['上一页', () => page = Math.max(0, page - 1)],
+                ['返回', () => popup = ''],
+                ['下一页', () => page = Math.min(Math.ceil(lines.length / 16) - 1, page + 1)]
+            ], 540)
+            label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
+        }
+    }
+    if (Date.now() < until) {
+        box(22, 65, 316, 44, ink, 14);
+        label(notice, 180, 87, 15, dark)
+    }
+}
+let S
+try {
+    S = JSON.parse(wx.getStorageSync(title + '@1'))
+} catch (e) {}
+if (!S || !Array.isArray(S.history)) reset()
+
+function xy(p) {
+    return [(p.clientX - ox) / scale, (p.clientY - oy) / scale]
+}
+wx.onTouchStart(e => {
+    if (paused || !e.touches.length) return
+    let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
+    if (b) {
+        drag = null;
+        b.f(x, y);
+        save();
+        render()
+    }
+})
+wx.onTouchMove(e => {
+    if (drag && e.touches.length) drag(...xy(e.touches[0]))
+})
+wx.onTouchEnd(() => {
+    if (drag) save();
+    drag = null
+})
+wx.onTouchCancel?.(() => drag = null)
+wx.onHide(() => {
+    paused = true;
+    drag = null;
+    save()
+})
+wx.onShow(o => {
+    paused = false;
+    last = Date.now();
+    if (typeof invite === 'function') invite(o?.query?.room)
+})
+wx.showShareMenu?.({
+    withShareTicket: false
+});
+wx.onShareAppMessage?.(() => ({
+    title: shareText(),
+    query: S.room ? 'room=' + S.room : ''
+}))
+if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
+
+function frame() {
+    let now = Date.now()
+    if (!paused && now - last >= 32) {
+        let dt = Math.min(.08, (now - last) / 1000);
+        T += dt;
+        last = now
+        if (S.active && !S.end && !popup && typeof tick === 'function') tick(dt)
+        render()
+    }
+    requestAnimationFrame(frame)
+}
+render();
+frame()
