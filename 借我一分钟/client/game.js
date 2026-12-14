@@ -29,8 +29,7 @@ function passed(op) {
 
 function panel(r) {
     if (S.cover) return curtain()
-    sky();
-    art();
+    illustration();
     stats(['积蓄 ' + r.a[0], '亲情 ' + r.a[1], '梦想 ' + r.a[2]]);
     heading(r.q[0]);
     label('你是 ' + (r.i + 1) + ' 号 · 第 ' + (r.step + 1) + ' / 15 站', 180, 348, 15, dim)
@@ -146,8 +145,7 @@ function send(op, v) {
 }
 
 function enter() {
-    sky();
-    art();
+    illustration();
     heading('选择玩法')
     if (S.invitation) {
         choices([
@@ -419,50 +417,61 @@ function shelf() {
     return items.length ? '已收集 ' + items.length + ' 种结局\n' + items.join('  ·  ') + '\n\n最近一次通关\n' + (S.record || []).join('\n') : '完成第一局即可解锁结局收藏。'
 }
 
-function home() {
-    sky();
-    art();
-    heading(title, 278);
-    paragraph(intro, 320);
-    btn(S.active ? '继续本局' : '开始游戏', 413, () => {
-        S.active = true;
-        save()
-    }, 18, 324, true, 54)
-    row([
-        ['玩法说明', () => openPage('玩法说明')],
-        ['本局记录', () => openPage('本局记录')]
-    ], 480)
-    if (S.active) row([
-        ['结局收藏', () => openPage('结局收藏')],
-        ['重新开始', () => openPage('重新开始')]
-    ], 538);
-    else btn('结局收藏   ' + (S.album || []).length, 538, () => openPage('结局收藏'))
-    label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
+const genre='限时接力·共同写作'
+const scene = wx.createImage?.()
+let ready=false
+if(scene){
+ scene.onload=()=>{ready=true}
+ scene.src=wx.sceneURL||'scene.jpg'
 }
-
+function illustration(y=57,h=190){
+ if(!ready){sky();art();return}
+ const viewWidth=Math.min(553,272*360/h),viewHeight=Math.min(272,553*h/360)
+ c.drawImage(scene,(553-viewWidth)/2,(272-viewHeight)/2,viewWidth,viewHeight,0,y,360,h)
+ let fade=c.createLinearGradient(0,y,0,y+h)
+ fade.addColorStop(0,dark);fade.addColorStop(.18,'rgba(0,0,0,0)');fade.addColorStop(.58,'rgba(0,0,0,0)');fade.addColorStop(1,dark)
+ box(0,y,360,h,fade)
+ for(let j=0;j<17;j++){
+ let a=(T*(8+j%4)+j*31)%h;c.globalAlpha=Math.sin(a*Math.PI/h)*.72
+ dot((j*137+45+6*Math.sin(T+j))%360,y+h-a,.55+j%3*.48,accent)
+ }
+ c.globalAlpha=1
+}
+function home(){
+ illustration(0,244)
+ label(title,180,241,29,ink,'center',334,true)
+ label(genre,180,282,13,accent)
+ paragraph(intro,322)
+ if(S.paused) label('已保存进度  ·  '+(S.history[0]||'旅程刚刚开始'),180,384,13,dim,'center',299)
+ btn(S.paused?'继续本局':'开始游戏',413,()=>{S.active=true;S.paused=false;save()},18,324,true,54)
+ row([['玩法说明',()=>openPage('玩法说明')],['结局收藏  '+(S.album||[]).length,()=>openPage('结局收藏')]],480)
+ if(S.paused)row([['本局记录',()=>openPage('本局记录')],['重新开始',()=>openPage('重新开始')]],538)
+ else if(typeof extras==='function') extras()
+ else btn('上局回顾',538,()=>openPage('结局收藏'))
+ label('已完成 '+S.clears+' 局',180,607,13,dim)
+}
 function share() {
     wx.shareAppMessage({
         title: shareText(),
-        query: S.room ? 'room=' + S.room : ''
+        query: S.room && !S.end ? 'room=' + S.room : ''
     })
 }
 
 function shareText() {
-    return title + ' · ' + (S.room ? '加入我的房间' : S.end?.[0] || intro.split('\n')[0])
+    return title + ' · ' + (S.room && !S.end ? '加入我的房间' : S.end?.[0] || intro.split('\n')[0])
 }
 
 function render() {
     buttons = [];
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
-    label(title, 18, 27, 19, ink, 'left', 226, true)
+    if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
     if (S.active && S.invitation && typeof enter === 'function') enter();
     else if (!S.active) home()
     else if (S.end) {
-        sky();
-        art();
+        illustration();
         heading(S.end[0], 273);
         paragraph(S.end[1], 310, 302, 15)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
@@ -482,7 +491,7 @@ function render() {
             ['本局记录', () => openPage('本局记录')],
             ['分享给好友', share],
             ['返回首页', () => {
-                S.active = false;
+                S.active = false; S.paused=true;
                 popup = ''
             }],
             ['重新开始', () => openPage('重新开始')]
@@ -559,7 +568,7 @@ wx.showShareMenu?.({
 });
 wx.onShareAppMessage?.(() => ({
     title: shareText(),
-    query: S.room ? 'room=' + S.room : ''
+    query: S.room && !S.end ? 'room=' + S.room : ''
 }))
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
 

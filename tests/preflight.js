@@ -12,7 +12,7 @@ for (const dir of dirs) {
     const path = dir + '/' + config.miniprogramRoot
     assert.equal(JSON.parse(fs.readFileSync(path + 'game.json')).deviceOrientation, 'portrait')
     for (const name of fs.readdirSync(path)) {
-        assert(['game.json', 'game.js', 'rules.js'].includes(name), '请检查额外客户端文件 ' + name)
+        assert(['game.json', 'game.js', 'rules.js','scene.jpg'].includes(name), '请检查额外客户端文件 ' + name)
         if (name.endsWith('.js')) new vm.Script(fs.readFileSync(path + name, 'utf8'), {
             filename: path + name
         })

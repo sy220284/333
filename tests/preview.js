@@ -6,7 +6,8 @@ const scripts = names.map(n => ['rules', 'game'].map(file => {
     const path = n + '/client/' + file + '.js'
     return fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : ''
 }).join('\n'))
-const bundle = html.replace(/function load\(file,done\)[\s\S]+?(?=\n\}\)\(\))/, () => {
+const images=names.map(n=>'data:image/jpeg;base64,'+fs.readFileSync(n+'/client/scene.jpg').toString('base64'))
+const bundle = html.replace(/const images=.*\n/,()=> 'const images='+JSON.stringify(images)+'\n').replace(/function load\(file,done\)[\s\S]+?(?=\n\}\)\(\))/, () => {
     return 'const scripts=' + JSON.stringify(scripts).replace(/</g, '\\u003c') + ';const s=document.createElement("script");s.textContent=scripts[i];document.body.append(s);'
 })
 fs.writeFileSync(process.argv[2] || '试玩.html', bundle)
