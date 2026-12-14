@@ -118,7 +118,7 @@ function run(name, i) {
                 tap(453 + Math.floor(s.i / 2) % 3 * 55);
                 break
             case 9:
-                tap(s.i === 6 ? 460 : 435 + (s.orders?.['c' + s.i] || [0,1,2]).indexOf([1, 0, 2, 1, 2, 0][s.i]) * 55);
+                tap(s.i === 6 ? 460 : 435 + ((s.order && s.order[s.i]) || s.orders?.['c' + s.i] || [0,1,2]).indexOf([1, 0, 2, 1, 2, 0][s.i]) * 55);
                 break
             case 10:
                 if (!s.race) {
