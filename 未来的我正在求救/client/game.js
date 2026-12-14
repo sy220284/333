@@ -33,12 +33,13 @@ function art() {
 
 function reply(j) {
     let q = chapters[S.i];
-    log('档案 ' + (S.i + 1) + ' · ' + q[4][j])
+    log('档案 ' + (S.i + 1) + ' · ' + q[0] + ' ' + q[4][j] + ' / ' + q[1] + ' ' + q[2] + ' ' + q[3])
     if (j !== q[5]) {
         S.hint = q[6];
         if (!--S.hp) finish('信号中断', '你留下的线索：' + q[6]);
         return
     }
+    toast(['咖啡店的招牌重新亮起', '监控时间校准，事故尚未发生', '门后的合影多出一个人', '信封里是你自己的笔迹', '灰线撤回了第一条消息', '投递成功'][S.i]);
     S.i++;
     S.seen = 1;
     S.k = 0;
@@ -89,10 +90,22 @@ const ox = (W - 360 * scale) / 2,
 c.scale(d, d);
 c.translate(ox, oy);
 c.scale(scale, scale)
+const themes = {
+    '如果那天': ['#201c30', '#3c314b'],
+    '谁偷了我的时间': ['#0d242d', '#1c414a'],
+    '全群只有一个正常人': ['#20182d', '#393051'],
+    '我死后成了祖宗': ['#271e21', '#493235'],
+    '借我一分钟': ['#241e2b', '#443141'],
+    '消失的第13层': ['#171523', '#36304a'],
+    '万物有价': ['#221d25', '#44353a'],
+    '今天轮到你当神': ['#11272a', '#244544'],
+    '未来的我正在求救': ['#111e31', '#203858'],
+    '你画的它活了': ['#151f31', '#263957']
+}
 const ink = '#fff9ec',
     dim = '#b9c8d5',
-    dark = '#111726',
-    shade = '#233047'
+    dark = themes[title][0],
+    shade = themes[title][1]
 let buttons = [],
     T = 0,
     popup = '',
@@ -181,11 +194,17 @@ function hit(x, y, w, h, f) {
         f
     })
 }
+let pulse
 
 function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
     hit(x, y, w, h, f)
+    if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
+        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        box(x, y, w, h, ink, 14);
+        c.globalAlpha = 1
+    }
 }
 
 function row(a, y) {
@@ -251,7 +270,9 @@ function save() {
 function finish(s, desc) {
     S.end = [s, desc];
     log(s);
-    S.clears++;
+    S.clears++
+    S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
+    S.record = S.history.slice(0, 120);
     save()
 }
 
@@ -259,7 +280,9 @@ function reset() {
     S = {
         ...fresh(),
         history: [],
-        clears: S?.clears || 0
+        clears: S?.clears || 0,
+        album: S?.album || [],
+        record: S?.record || []
     };
     popup = '';
     drag = null;
@@ -270,6 +293,11 @@ function openPage(p) {
     popup = p;
     page = 0;
     drag = null
+}
+
+function shelf() {
+    let items = S.album || []
+    return items.length ? '已收集 ' + items.length + ' 种结局\n' + items.join('  ·  ') + '\n\n最近一次通关\n' + (S.record || []).join('\n') : '完成第一局即可解锁结局收藏。'
 }
 
 function home() {
@@ -285,7 +313,11 @@ function home() {
         ['玩法说明', () => openPage('玩法说明')],
         ['本局记录', () => openPage('本局记录')]
     ], 480)
-    if (S.active) btn('重新开始', 538, () => openPage('重新开始'))
+    if (S.active) row([
+        ['结局收藏', () => openPage('结局收藏')],
+        ['重新开始', () => openPage('重新开始')]
+    ], 538);
+    else btn('结局收藏   ' + (S.album || []).length, 538, () => openPage('结局收藏'))
     label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
 }
 
@@ -307,7 +339,8 @@ function render() {
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
-    if (!S.active) home()
+    if (S.active && S.invitation && typeof enter === 'function') enter();
+    else if (!S.active) home()
     else if (S.end) {
         sky();
         art();
@@ -317,7 +350,8 @@ function render() {
         row([
             ['分享结局', share],
             ['再来一局', reset]
-        ], 524)
+        ], 524);
+        label('已收集 ' + (S.album || []).length + ' 种结局', 180, 604, 14, accent)
     } else play()
     if (popup) {
         buttons = [];
@@ -341,7 +375,7 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup === '玩法说明' ? help : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            let lines = wrap(popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
             lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
@@ -360,7 +394,10 @@ let S
 try {
     S = JSON.parse(wx.getStorageSync(title + '@1'))
 } catch (e) {}
-if (!S || !Array.isArray(S.history)) reset()
+if (!S || !Array.isArray(S.history)) {
+    S = null;
+    reset()
+}
 
 function xy(p) {
     return [(p.clientX - ox) / scale, (p.clientY - oy) / scale]
@@ -369,6 +406,11 @@ wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
     if (b) {
+        pulse = {
+            x,
+            y,
+            t: Date.now()
+        };
         drag = null;
         b.f(x, y);
         save();
@@ -404,7 +446,7 @@ if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room
 
 function frame() {
     let now = Date.now()
-    if (!paused && now - last >= 32) {
+    if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
         last = now

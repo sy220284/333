@@ -1,0 +1,184 @@
+const fs = require('node:fs'),
+    vm = require('node:vm'),
+    assert = require('node:assert/strict')
+const names = ["如果那天", "谁偷了我的时间", "全群只有一个正常人", "我死后成了祖宗", "借我一分钟", "消失的第13层", "万物有价", "今天轮到你当神", "未来的我正在求救", "你画的它活了"]
+
+function run(name, i) {
+    let store = '',
+        now = 1800000000000,
+        ev = {},
+        f
+
+    function boot() {
+        let context = new Proxy({
+            createLinearGradient: () => ({
+                addColorStop() {}
+            }),
+            measureText: s => ({
+                width: s.length * 15
+            })
+        }, {
+            get: (a, k) => a[k] || (() => {})
+        })
+        let wx = {
+            getWindowInfo: () => ({
+                windowWidth: 390,
+                windowHeight: 844,
+                pixelRatio: 2
+            }),
+            createCanvas: () => ({
+                getContext: () => context
+            }),
+            getStorageSync: () => store,
+            setStorageSync: (_, s) => store = s
+        }
+        for (let k of ['TouchStart', 'TouchEnd', 'TouchMove', 'Show', 'Hide']) wx['on' + k] = a => ev[k] = a
+        let obj = {
+            wx,
+            requestAnimationFrame: a => f = a,
+            Date: {
+                now: () => now
+            },
+            require: () => require('../' + name + '/client/rules')
+        }
+        vm.runInNewContext(fs.readFileSync(name + '/client/game.js', 'utf8') + '\nthis.inspect=()=>({S,ox,oy,scale,popup,locations:typeof places==="undefined"?[]:places})', obj)
+        return obj.inspect
+    }
+    let read = boot()
+
+    function tap(y, x = 180, type = 'TouchStart') {
+        let {
+            ox,
+            oy,
+            scale
+        } = read();
+        ev[type]({
+            touches: [{
+                clientX: x * scale + ox,
+                clientY: y * scale + oy
+            }]
+        })
+    }
+    tap(436);
+    assert(read().S.active);
+    ev.Hide();
+    read = boot();
+    assert(read().S.active);
+    ev.Show({})
+    tap(26, 300);
+    assert.equal(read().popup, '菜单');
+    tap(141)
+    if (i === 3 || i === 5) tap(400)
+    if (i === 10) {
+        tap(200, 92);
+        for (let j = 1; j < 100; j++) tap(250 + 80 * Math.sin(j * .063), 180 - 88 * Math.cos(j * .063), 'TouchMove');
+        ev.TouchEnd()
+    }
+    let turns = 0
+    while (!read().S.end && turns++ < 1200) {
+        let {
+            S: s,
+            locations
+        } = read(), r = s.state
+        switch (i) {
+            case 1:
+                tap(405);
+                break
+            case 2:
+                if (s.clue < 3 && s.g >= 2) tap(562, 76);
+                else if (!s.b[2] && s.g >= 3) tap(497);
+                else if (s.g >= 3 + s.b[0]) tap(389);
+                else tap(130);
+                break
+            case 3:
+                tap(s.cover ? 405 : r.phase === 'lobby' ? 446 : r.phase === 'reveal' ? 450 : 363);
+                break
+            case 4:
+                tap(s.sel < 0 ? 399 : 567);
+                break
+            case 5:
+                tap(s.cover ? 405 : r.owner < 0 ? 420 : 424);
+                break
+            case 6:
+                if (s.bad === -2) {
+                    now += 1200;
+                    f();
+                    break
+                }
+                if (s.view || s.bad < 0) tap(550, 75);
+                else tap(locations[s.bad][1], locations[s.bad][0]);
+                break
+            case 7:
+                tap(522, 85);
+                break
+            case 8:
+                tap(140, s.i % 2 ? 248 : 100);
+                tap(453 + Math.floor(s.i / 2) % 3 * 55);
+                break
+            case 9:
+                tap(s.i === 6 ? 460 : 435 + [1, 0, 2, 1, 2, 0][s.i] * 55);
+                break
+            case 10:
+                if (!s.race) {
+                    tap(520, 85);
+                    assert(s.race)
+                } else {
+                    if (160 + s.passed * 176 - s.x < 38 && !s.h) tap(530);
+                    now += 75;
+                    f()
+                }
+                break
+        }
+    }
+    assert(read().S.end, name + ' 无法结束')
+    console.log(name, read().S.end[0], turns)
+    if (i === 6) assert.equal(read().S.hp, 3)
+    if (i === 10) assert.equal(read().S.stage, 3)
+    read = boot();
+    assert(read().S.end);
+    tap(545, 266);
+    assert(!read().S.active && !read().S.end)
+}
+names.forEach((n, i) => run(n, i + 1))
+for (let i of [2, 4]) {
+    let name = names[i],
+        p = name + '/cloud/room/rules.js'
+    assert.equal(fs.readFileSync(p, 'utf8'), fs.readFileSync(name + '/client/rules.js', 'utf8'))
+    let {
+        create,
+        act,
+        view
+    } = require('../' + p), r = create('a')
+
+    function apply(id, op, now = 10, step = 0) {
+        act(r, id, {
+            op,
+            round: 0,
+            step,
+            v: 0
+        }, now)
+    }
+    apply('b', 'join');
+    apply('c', 'join')
+    if (i === 2) {
+        assert.throws(() => apply('b', 'start'));
+        apply('a', 'start');
+        apply('a', 'vote')
+        assert.throws(() => apply('a', 'vote'));
+        assert.throws(() => apply('d', 'join'))
+        let v = view(r, 'b');
+        for (let k of ['ids', 'roles', 'votes', 'deck']) assert(!(k in v))
+        assert.throws(() => apply('b', 'timeout'));
+        apply('b', 'timeout', 180010);
+        assert.equal(r.phase, 'reveal')
+    } else {
+        apply('a', 'claim');
+        assert.throws(() => apply('b', 'claim'));
+        apply('a', 'move');
+        assert.throws(() => apply('a', 'move'))
+        apply('b', 'read', 60011);
+        assert.equal(r.owner, -1);
+        assert.throws(() => apply('a', 'move', 60012, 1))
+    }
+}
+console.log('多人权限、并发顺序、超时和重复请求检查通过')

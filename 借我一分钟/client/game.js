@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '三次选择，最多一分钟。\n下一位会如何续写你的人生？',
-    help = '同机三人传递，好友房至少两人轮换。抢到接力棒后在一分钟内作出最多三次选择。不能连续接棒，超时未完成的选择留给下一人。\n从六岁到八十岁，积蓄不足时需要牺牲梦想来还债。结局后可翻看所有玩家写成的人生。联网时点击刷新获取进度。'
+    help = '同机三人传递，好友房至少两人轮换。抢到接力棒后在一分钟内作出最多三次选择。不能连续接棒，超时未完成的选择留给下一人。\n从六岁到八十岁，积蓄不足时需要牺牲梦想来还债。结局后可翻看所有玩家写成的人生。联网时自动同步，也可手动刷新。'
 
 function fresh() {
     return {}
@@ -46,7 +46,17 @@ function panel(r) {
 
 const rules = require('./rules')
 let busy = false,
-    cloudReady = false
+    cloudReady = false,
+    pollAt = 0,
+    failures = 0
+
+function tick() {
+    if (S.room && S.state && !busy && !S.invitation && Date.now() > pollAt) {
+        let r = S.state
+        if (r.owner === r.i && remaining() > 0 || r.phase === 'vote' && !r.voted && remaining() > 0) return
+        send('read')
+    }
+}
 
 function invite(id) {
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
@@ -94,7 +104,8 @@ function send(op, v) {
     }
     if (!wx.cloud) return toast('请在微信正式 AppID 下接入云开发')
     let target = S;
-    busy = true
+    busy = true;
+    pollAt = Date.now() + 8000
     try {
         if (!cloudReady) {
             wx.cloud.init({
@@ -109,7 +120,11 @@ function send(op, v) {
             result: r
         }) => {
             if (S !== target) return
-            if (!r || r.error) return toast(r?.error || '无法进入房间')
+            if (!r || r.error) {
+                failures++;
+                return toast(r?.error || '无法进入房间')
+            }
+            failures = 0
             S.offset = r.now - Date.now();
             S.room = r.room;
             S.state = r.state;
@@ -117,8 +132,12 @@ function send(op, v) {
             delete S.invitation;
             passed(op);
             save()
-        }).catch(() => toast('联网失败，请检查云函数部署')).finally(() => {
-            busy = false
+        }).catch(() => {
+            failures++;
+            toast('联网失败，请检查云函数部署')
+        }).finally(() => {
+            busy = false;
+            pollAt = Date.now() + Math.min(60000, 6000 * 2 ** Math.min(4, failures))
         })
     } catch (e) {
         busy = false;
@@ -151,7 +170,7 @@ function enter() {
 }
 
 function play() {
-    if (busy) {
+    if (busy && !S.state) {
         heading('正在与房间同步…');
         return
     }
@@ -190,10 +209,22 @@ const ox = (W - 360 * scale) / 2,
 c.scale(d, d);
 c.translate(ox, oy);
 c.scale(scale, scale)
+const themes = {
+    '如果那天': ['#201c30', '#3c314b'],
+    '谁偷了我的时间': ['#0d242d', '#1c414a'],
+    '全群只有一个正常人': ['#20182d', '#393051'],
+    '我死后成了祖宗': ['#271e21', '#493235'],
+    '借我一分钟': ['#241e2b', '#443141'],
+    '消失的第13层': ['#171523', '#36304a'],
+    '万物有价': ['#221d25', '#44353a'],
+    '今天轮到你当神': ['#11272a', '#244544'],
+    '未来的我正在求救': ['#111e31', '#203858'],
+    '你画的它活了': ['#151f31', '#263957']
+}
 const ink = '#fff9ec',
     dim = '#b9c8d5',
-    dark = '#111726',
-    shade = '#233047'
+    dark = themes[title][0],
+    shade = themes[title][1]
 let buttons = [],
     T = 0,
     popup = '',
@@ -282,11 +313,17 @@ function hit(x, y, w, h, f) {
         f
     })
 }
+let pulse
 
 function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
     hit(x, y, w, h, f)
+    if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
+        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        box(x, y, w, h, ink, 14);
+        c.globalAlpha = 1
+    }
 }
 
 function row(a, y) {
@@ -352,7 +389,9 @@ function save() {
 function finish(s, desc) {
     S.end = [s, desc];
     log(s);
-    S.clears++;
+    S.clears++
+    S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
+    S.record = S.history.slice(0, 120);
     save()
 }
 
@@ -360,7 +399,9 @@ function reset() {
     S = {
         ...fresh(),
         history: [],
-        clears: S?.clears || 0
+        clears: S?.clears || 0,
+        album: S?.album || [],
+        record: S?.record || []
     };
     popup = '';
     drag = null;
@@ -371,6 +412,11 @@ function openPage(p) {
     popup = p;
     page = 0;
     drag = null
+}
+
+function shelf() {
+    let items = S.album || []
+    return items.length ? '已收集 ' + items.length + ' 种结局\n' + items.join('  ·  ') + '\n\n最近一次通关\n' + (S.record || []).join('\n') : '完成第一局即可解锁结局收藏。'
 }
 
 function home() {
@@ -386,7 +432,11 @@ function home() {
         ['玩法说明', () => openPage('玩法说明')],
         ['本局记录', () => openPage('本局记录')]
     ], 480)
-    if (S.active) btn('重新开始', 538, () => openPage('重新开始'))
+    if (S.active) row([
+        ['结局收藏', () => openPage('结局收藏')],
+        ['重新开始', () => openPage('重新开始')]
+    ], 538);
+    else btn('结局收藏   ' + (S.album || []).length, 538, () => openPage('结局收藏'))
     label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
 }
 
@@ -408,7 +458,8 @@ function render() {
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
-    if (!S.active) home()
+    if (S.active && S.invitation && typeof enter === 'function') enter();
+    else if (!S.active) home()
     else if (S.end) {
         sky();
         art();
@@ -418,7 +469,8 @@ function render() {
         row([
             ['分享结局', share],
             ['再来一局', reset]
-        ], 524)
+        ], 524);
+        label('已收集 ' + (S.album || []).length + ' 种结局', 180, 604, 14, accent)
     } else play()
     if (popup) {
         buttons = [];
@@ -442,7 +494,7 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup === '玩法说明' ? help : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            let lines = wrap(popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
             lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
@@ -461,7 +513,10 @@ let S
 try {
     S = JSON.parse(wx.getStorageSync(title + '@1'))
 } catch (e) {}
-if (!S || !Array.isArray(S.history)) reset()
+if (!S || !Array.isArray(S.history)) {
+    S = null;
+    reset()
+}
 
 function xy(p) {
     return [(p.clientX - ox) / scale, (p.clientY - oy) / scale]
@@ -470,6 +525,11 @@ wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
     if (b) {
+        pulse = {
+            x,
+            y,
+            t: Date.now()
+        };
         drag = null;
         b.f(x, y);
         save();
@@ -505,7 +565,7 @@ if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room
 
 function frame() {
     let now = Date.now()
-    if (!paused && now - last >= 32) {
+    if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
         last = now
