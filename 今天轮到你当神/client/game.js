@@ -85,10 +85,10 @@ const W = info.windowWidth,
     d = Math.min(info.pixelRatio || 1, 3)
 cv.width = W * d;
 cv.height = H * d
-const top = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
-const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - top) / 628)
+const safeTop = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
+const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - safeTop) / 628)
 const ox = (W - 360 * scale) / 2,
-    oy = top + (H - top - 628 * scale) / 3
+    oy = safeTop + (H - safeTop - 628 * scale) / 3
 c.scale(d, d);
 c.translate(ox, oy);
 c.scale(scale, scale)
