@@ -1,10 +1,52 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
-    intro = '你只能托梦，子孙却各有主意。\n让一块小小的祖田，撑过十二代。',
-    help = '每代选一位继承人，再花香火托梦。子孙有自己的志向，香火越足越容易听劝。\n经商积财，求学扬名，务农稳家。灾年与丰年改变收入。家产或人丁归零则家道中落。每代会继承上一代的一部分志向，记录可读族谱。'
+    intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人，再花 2 点香火托梦让他经商、求学或务农，也可以顺其自然。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。记录里是沈氏族谱。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
+const jobCol = ['#e8b64c', '#7ab8d9', '#8ac97a']
+// —— 水墨族谱文案：性格台词 / 志向 / 年景小剧情 / 托梦与顶嘴 ——
+const traitLines = [
+    ['账本翻得比经书快', '见了银子眼睛发亮', '说话先算三分利'],
+    ['夜里总留一盏灯', '书页边写满小字', '见了榜文走不动路'],
+    ['天不亮就下田', '手上的茧比话多', '见不得田里长草']
+]
+const wishLines = ['想把生意做大', '想金榜题名', '想守住祖田']
+const weatherStory = [
+    ['稻浪金黄，仓廪渐满，村里人走路都带笑。', '新谷入仓，祖田的土都透着甜香。', '晒谷场上笑声一片，今年的年景稳了。'],
+    ['井水见了底，田里的裂口能塞进手指。', '烈日晒得瓦都发烫，人人盼一场雨。', '河床露出白石，挑水的人排到了村口。'],
+    ['集市开张，灯笼从街头亮到街尾。', '商队进了镇子，算盘声响成一片。', '新铺子挂牌，街坊都来讨个彩头。'],
+    ['县衙门口贴了榜，读书人挤成一团。', '考期将近，村里夜夜有读书声。', '先生说今年的题，怕是要出在《孟子》里。']
+]
+const dreamLines = [
+    ['梦里指给他一条商路：货要活，账要清。', '托梦道：低买高卖，也别忘了留种粮。', '梦中拨了拨算盘：这一年，宜走货。'],
+    ['梦里把书推到他枕边：读，往死里读。', '托梦道：功名不在快，在不弃。', '梦中点亮一盏灯：灯下自有前程。'],
+    ['梦里指着祖田：土不负人，人别负土。', '托梦道：春播一粒，秋收一仓。', '梦中扶起倒伏的稻：守田就是守家。']
+]
+const obeyLines = ['孩儿记下了，祖宗放心。', '醒来便照梦里说的去做。', '对着牌位磕了个头：听祖宗的。']
+const disobeyLines = ['祖宗，时代变了。', '梦是好梦，可我有我的路。', '您那套，搁现在行不通啦。', '先斩后奏，回来再烧纸赔罪。']
+const endingNotes = {
+    '旧宅易主': '族谱批注：田契易手那日，牌位被请进祠堂角落。香火未断，只是换了人家。',
+    '百年世家': '族谱批注：十二代人，一块祖田。族谱合上时，满堂儿孙齐声喊了一声祖宗。',
+    '天下名门': '族谱批注：沈氏之名传遍州县，族谱的纸都比别家厚三分。',
+    '富甲一方': '族谱批注：仓里堆金，账上生银。只是夜里数钱时，总想起祖田的蛙鸣。',
+    '耕读传家': '族谱批注：不富不贵，耕读不辍。这样的日子，祖宗在天上看着也踏实。'
+}
+const decreeRows = [
+    ['勤俭持家', '一粥一饭，当思来处', '每代家产 +2'],
+    ['诗书传家', '腹有诗书，门第自高', '每代声望 +2'],
+    ['敬奉先人', '香火不断，祖宗常在', '每代香火 +1']
+]
+const allyRows = [
+    ['江南陆家', '船队走四方，货通南北', '经商多得 5 家产'],
+    ['杏林顾家', '医馆施药，子孙康健', '每代多留 2 人丁'],
+    ['北地裴家', '义仓存粮，旱年开仓', '免旱灾家产损失']
+]
+// 动画用 fx + 本地临时量（不改规则状态结构）
+let resFrom = null,
+    lastDream = null,
+    booted = false
 
 function heirs(i, t) {
     return [0, 1, 2].map((_, j) => ({
@@ -42,22 +84,428 @@ function art() {
     }
 }
 
-const houses=['江南陆家','杏林顾家','北地裴家']
-function kinship(){
- heading('两姓之约 · 第'+(S.i+1)+'代')
- label('选择姻亲，盟约持续三代',180,343,15,accent)
- choices(['陆氏船队 · 经商多得 5 家产','顾氏医馆 · 每代多留 2 人丁','裴氏义仓 · 免旱灾家产损失'].map((s,k)=>[s,()=>{S.ally=k;S.betrothal=false;log('与'+houses[k]+'结亲，'+s)}]))
+// —— 程序化绘制小工具 ——
+function ell(x, y, rx, ry, col) {
+    c.save();
+    c.translate(x, y);
+    c.scale(1, ry / rx);
+    c.beginPath();
+    c.arc(0, 0, rx, 0, Math.PI * 2);
+    c.fillStyle = col;
+    c.fill();
+    c.restore()
+}
+function clipPanel(x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.clip()
+}
+function jobIcon(x, y, s, j) { // 算盘 / 书卷 / 锄头
+    if (j === 0) {
+        box(x - s, y - s * .72, s * 2, s * 1.44, '#8a5a33', 3);
+        box(x - s * .82, y - s * .54, s * 1.64, s * 1.08, '#e8d9b0', 2);
+        line(x - s * .82, y, x + s * .82, y, '#8a5a33', 2);
+        for (let k = -2; k <= 2; k++) {
+            dot(x + k * s * .36, y - s * .3 + (k % 2 ? s * .14 : 0), s * .15, '#b03a2e');
+            dot(x + k * s * .36, y + s * .3 - (k % 2 ? 0 : s * .14), s * .15, '#33526e')
+        }
+    } else if (j === 1) {
+        box(x - s * .9, y - s * .66, s * 1.8, s * 1.32, '#f3e9cf', 3);
+        line(x, y - s * .66, x, y + s * .66, '#c9b98a', 2);
+        for (let k = 0; k < 3; k++) {
+            line(x - s * .68, y - s * .36 + k * s * .36, x - s * .18, y - s * .36 + k * s * .36, '#7a6a4a', 2);
+            line(x + s * .18, y - s * .36 + k * s * .36, x + s * .68, y - s * .36 + k * s * .36, '#7a6a4a', 2)
+        }
+        box(x + s * .42, y + s * .3, s * .34, s * .34, '#b03a2e', 2)
+    } else {
+        line(x - s * .7, y + s * .85, x + s * .45, y - s * .55, '#8a5a33', s * .22);
+        poly([x + s * .2, y - s * .85, x + s * .95, y - s * .6, x + s * .7, y - s * .05, x + s * .3, y - s * .3], '#9aa7bd');
+        ell(x - s * .55, y + s * .92, s * .5, s * .16, '#6e5136')
+    }
+}
+function incense(x, y, n) { // 香炉 + 上升香火粒子
+    ell(x, y, 15, 5, '#7a4a2e');
+    box(x - 13, y - 6, 26, 8, '#a96a3a', 3);
+    for (let k = -1; k <= 1; k++) {
+        line(x + k * 6, y - 5, x + k * 6, y - 17, '#c98a5e', 2);
+        dot(x + k * 6, y - 18, 2, '#ff8a4e')
+    }
+    for (let j = 0; j < (n || 12); j++) {
+        let ph = (T * .22 + j / (n || 12)) % 1;
+        c.globalAlpha = (1 - ph) * .75;
+        dot(x + Math.sin(ph * 7 + j * 1.7) * 9, y - 20 - ph * 66, 1 + ph * 2.2, j % 3 ? '#ffe9b8' : accent)
+    }
+    c.globalAlpha = 1
+}
+function bubble(x, y, w, text, tailDown) {
+    box(x - w / 2, y - 14, w, 28, 'rgba(255,249,236,.95)', 12);
+    if (tailDown) poly([x - 6, y + 13, x + 8, y + 13, x, y + 24], 'rgba(255,249,236,.95)');
+    label(text, x, y + 1, 12.5, '#4a3626', 'center', w - 12, true)
+}
+function heirSeed(k, i) {
+    return (k.name.charCodeAt(1) + k.name.charCodeAt(2) + i * 7) % 24
+}
+
+// —— 场景：家族树（左）+ 年景（右），画在 illustration 区 y57-247 ——
+function drawTree() {
+    let cx = 76,
+        baseY = 240,
+        topY = 130 - Math.min(S.i, 11) * 1.2,
+        grow = easeBack(anim('grow', 850))
+    // 年轮：根盘同心椭圆，随代数增加
+    for (let k = 0; k <= Math.min(S.i, 11); k++) {
+        c.globalAlpha = .5 - k * .03;
+        ell(cx, baseY - 2, 12 + k * 2.6, 3.4 + k * .8, k % 2 ? '#8a6a44' : '#6e5136')
+    }
+    c.globalAlpha = 1;
+    // 树干（随代数变粗）+ 年轮纹
+    let bw = 7 + S.i * .9;
+    poly([cx - bw, baseY, cx - 3.4, topY, cx + 3.4, topY, cx + bw, baseY], '#5a4030');
+    for (let k = 0; k <= Math.min(S.i, 11); k++) {
+        let y = baseY - 8 - k * 7.5;
+        if (y > topY + 4) line(cx - bw * .55, y, cx + bw * .55, y - 2, 'rgba(232,201,150,.45)', 1.6)
+    }
+    for (let k = -2; k <= 2; k++) line(cx, baseY - 4, cx + k * 15, baseY + 4, '#4a3626', 3);
+    // 枝条与每代节点：过去代头像挂枝、当前代发光、未来代是芽
+    for (let g = 0; g < 12; g++) {
+        let ang = g * 2.4 + .6,
+            rad = 9 + g * 3.4,
+            nx = cx + Math.cos(ang) * rad * 1.18,
+            ny = 102 + Math.sin(ang) * rad * .8,
+            sway = Math.sin(T * 1.6 + g * 1.3) * 1.6
+        if (g === S.i) { // 当前代枝条生长动画
+            nx = cx + (nx - cx) * grow;
+            ny = topY + (ny - topY) * grow
+        }
+        c.globalAlpha = g > S.i ? .28 : .9;
+        line(cx, topY + 6, nx, ny, '#4a3626', g === S.i ? 3.4 : 2.2);
+        c.globalAlpha = 1;
+        if (g < S.i) {
+            dot(nx + sway, ny, 10.5, 'rgba(122,160,90,.55)');
+            avatar(nx + sway, ny, 7.6, g * 3 + 1, 1)
+        } else if (g === S.i) {
+            let pulse = .5 + .3 * Math.sin(T * 4);
+            c.globalAlpha = pulse;
+            dot(nx + sway, ny, 17 + 3 * Math.sin(T * 4), accent);
+            c.globalAlpha = 1;
+            dot(nx + sway, ny, 13.5, 'rgba(90,130,70,.8)');
+            avatar(nx + sway, ny, 11 * Math.max(.3, grow), S.i * 3 + 2, 0);
+            label('第' + (S.i + 1) + '代', nx + sway, ny + 24, 10.5, accent, 'center', 60, true)
+        } else {
+            c.globalAlpha = .55;
+            dot(nx, ny, 2.6, '#a8c98a');
+            c.globalAlpha = 1
+        }
+    }
+    // 祖宗魂影 + 香炉
+    let bob = Math.sin(T * 1.8) * 3;
+    c.globalAlpha = .35;
+    dot(30, 82 + bob, 21, accent);
+    c.globalAlpha = .92;
+    poly([18, 104 + bob, 42, 104 + bob, 36, 84 + bob, 24, 84 + bob], 'rgba(240,230,210,.85)');
+    avatar(30, 78 + bob, 12.5, 7, 0);
+    c.globalAlpha = 1;
+    label('祖宗', 30, 112 + bob, 10.5, accent, 'center', 50, true);
+    incense(cx, 236, 9)
+}
+function drawWeather() {
+    let w = S.w,
+        p = easeOut(anim('weather', 750));
+    c.save();
+    c.globalAlpha = .25 + .75 * p;
+    if (w === 0) { // 丰收：金色麦浪
+        c.globalAlpha *= .5;
+        dot(312, 92, 30, '#ffd97a');
+        c.globalAlpha = .25 + .75 * p;
+        dot(312, 92, 19, '#ffe9a8');
+        house(168, 216, 17, '#a95343');
+        for (let x = 150; x <= 344; x += 10) {
+            let sway = Math.sin(T * 2.2 + x * .14) * 4,
+                h = 30 + (x * 7 % 17);
+            line(x, 240, x + sway, 240 - h, '#d9a84e', 2.2);
+            ell(x + sway, 238 - h, 3.4, 7, '#f0c96a');
+            ell(x + sway - 4, 244 - h, 2.6, 5.4, '#e0b455');
+            ell(x + sway + 4, 244 - h, 2.6, 5.4, '#e0b455')
+        }
+    } else if (w === 1) { // 大旱：烈日裂地
+        for (let k = 0; k < 12; k++) {
+            let a = T * .25 + k * Math.PI / 6;
+            line(302 + Math.cos(a) * 30, 90 + Math.sin(a) * 30, 302 + Math.cos(a) * 42, 90 + Math.sin(a) * 42, '#ffb066', 3)
+        }
+        dot(302, 90, 25, '#ff9a4e');
+        dot(302, 90, 18, '#ffc078');
+        // 枯树
+        line(338, 238, 334, 196, '#4a3626', 5);
+        line(334, 206, 316, 186, '#4a3626', 3);
+        line(334, 200, 348, 182, '#4a3626', 3);
+        line(320, 192, 308, 180, '#4a3626', 2);
+        // 裂地
+        for (let k = 0; k < 7; k++) {
+            let x = 158 + k * 27,
+                y = 224 + (k % 3) * 6;
+            line(x, y, x + 12, y + 4, 'rgba(40,24,14,.85)', 2.4);
+            line(x + 12, y + 4, x + 20, y - 2, 'rgba(40,24,14,.85)', 2);
+            line(x + 12, y + 4, x + 15, y + 11, 'rgba(40,24,14,.7)', 1.8)
+        }
+        // 热浪 + 空井
+        for (let k = 0; k < 5; k++) {
+            c.globalAlpha = (.25 + .75 * p) * (.35 + .2 * Math.sin(T * 3 + k));
+            line(176 + k * 26, 196, 180 + k * 26 + Math.sin(T * 4 + k) * 3, 168, ink, 2)
+        }
+        c.globalAlpha = .25 + .75 * p;
+        box(196, 214, 34, 22, '#6e6258', 3);
+        ell(213, 214, 17, 5, '#2e2620')
+    } else if (w === 2) { // 开市：灯笼街市
+        for (let s = 0; s < 2; s++) {
+            let y0 = 76 + s * 30;
+            for (let k = 0; k <= 6; k++) {
+                let x = 152 + k * 32,
+                    y = y0 + Math.sin(k / 6 * Math.PI) * 13 + Math.sin(T * 2 + k + s * 2) * 2;
+                if (k < 6) line(x, y, x + 32, y0 + Math.sin((k + 1) / 6 * Math.PI) * 13, 'rgba(255,233,184,.5)', 1.6);
+                c.globalAlpha = (.25 + .75 * p) * .4;
+                dot(x, y + 9, 13, '#ff9a4e');
+                c.globalAlpha = .25 + .75 * p;
+                ell(x, y + 9, 8.5, 10.5, k % 2 ? '#e8b64c' : '#c94a3a');
+                label('福', x, y + 10, 10, '#fff3d0', 'center', 18, true)
+            }
+        }
+        // 摊位 + 人群
+        for (let s = 0; s < 2; s++) {
+            let x = 176 + s * 104;
+            poly([x - 42, 196, x + 42, 196, x + 30, 178, x - 30, 178], s ? '#33526e' : '#a95343');
+            box(x - 36, 196, 72, 34, '#7a5a3a', 3);
+            for (let k = 0; k < 5; k++) dot(x - 26 + k * 13, 208, 5, ['#e8b64c', '#c94a3a', '#8ac97a', '#f3e9cf', '#7ab8d9'][k])
+        }
+        for (let k = 0; k < 7; k++) {
+            let x = 156 + k * 30,
+                bob = Math.abs(Math.sin(T * 3 + k * 1.4)) * 3;
+            dot(x, 226 - bob, 5.5, '#f6cfa5');
+            box(x - 5, 231 - bob, 10, 11, ['#33526e', '#a95343', '#3a6e4f', '#7a4a72'][k % 4], 3)
+        }
+    } else { // 科举：榜文
+        dot(160, 84, 15, '#e8ecf5');
+        dot(154, 80, 13, 'rgba(51,69,110,.9)');
+        box(232, 88, 104, 92, '#6e5136', 4);
+        box(238, 94, 92, 80, '#f3e9cf', 2);
+        box(238, 94, 92, 20, '#b03a2e', 2);
+        label('金榜', 284, 105, 15, '#fff3d0', 'center', 80, true);
+        for (let colI = 0; colI < 4; colI++)
+            for (let rI = 0; rI < 4; rI++) {
+                let x = 312 - colI * 20,
+                    y = 128 + rI * 12;
+                if (colI === 0 && rI === 0) {
+                    box(x - 6, y - 6, 12, 12, '#b03a2e', 2);
+                    label('沈', x, y + 1, 10, ink, 'center', 14, true)
+                } else line(x - 5, y, x + 5, y, 'rgba(58,44,30,.75)', 2.4)
+            }
+        // 桂枝 + 读书人
+        line(150, 238, 158, 190, '#4a3626', 5);
+        for (let k = 0; k < 9; k++) dot(146 + (k * 37 % 34), 168 + (k * 23 % 30), 6.5, k % 3 ? '#5a7a4a' : '#e8c96a');
+        avatar(196, 204, 13, 5, 1);
+        poly([182, 238, 210, 238, 204, 216, 188, 216], '#33526e');
+        jobIcon(196, 228, 11, 1)
+    }
+    c.restore();
+    // 年景牌
+    box(286, 60, 60, 24, 'rgba(20,14,10,.55)', 12);
+    label(weather[w] + '之年', 316, 73, 12.5, accent, 'center', 56, true)
+}
+function drawBeamHeir(x, groundY, k, mood, shake, alpha) {
+    let p = easeOut(anim('sel', 750));
+    c.save();
+    c.globalAlpha = alpha;
+    let g = c.createLinearGradient(0, 57, 0, groundY);
+    g.addColorStop(0, 'rgba(255,233,168,' + (.55 * p) + ')');
+    g.addColorStop(1, 'rgba(255,233,168,.06)');
+    poly([x - 13, 57, x + 13, 57, x + 52, groundY, x - 52, groundY], g);
+    for (let j = 0; j < 12; j++) {
+        let ph = (T * .3 + j / 12) % 1;
+        c.globalAlpha = alpha * (1 - ph) * .8 * p;
+        dot(x + Math.sin(j * 2.4) * (10 + ph * 30), 66 + ph * (groundY - 90), 1.8, '#ffe9b8')
+    }
+    c.globalAlpha = alpha;
+    ell(x, groundY + 2, 40, 8, 'rgba(255,217,122,.35)');
+    let pop = Math.max(.3, easeBack(anim('sel', 520))),
+        hx = x + (shake || 0);
+    poly([hx - 26 * pop, groundY, hx + 26 * pop, groundY, hx + 15 * pop, groundY - 46 * pop, hx - 15 * pop, groundY - 46 * pop], jobCol[k.t]);
+    box(hx - 15 * pop, groundY - 30 * pop, 30 * pop, 6, 'rgba(20,14,10,.5)', 3);
+    avatar(hx, groundY - 62 * pop, 23 * pop, heirSeed(k, S.i), mood);
+    jobIcon(hx + 30 * pop, groundY - 34 * pop, 12 * pop, k.t);
+    incense(x, groundY + 4, 12);
+    c.restore()
+}
+function drawScene() {
+    illustration();
+    let skies = [
+            ['#7a5426', '#3a2a1c'],
+            ['#9a6a35', '#4a2e1e'],
+            ['#5a3550', '#2e1e33'],
+            ['#33456e', '#1e2438']
+        ][S.w],
+        g = c.createLinearGradient(0, 57, 0, 247);
+    g.addColorStop(0, skies[0]);
+    g.addColorStop(1, skies[1]);
+    c.save();
+    clipPanel(8, 57, 344, 190, 18);
+    c.globalAlpha = .94;
+    box(8, 57, 344, 190, g);
+    c.globalAlpha = 1;
+    ell(180, 256, 200, 44, ['#6e5a2e', '#7a5a38', '#4a3644', '#2e3a52'][S.w]);
+    drawWeather();
+    drawTree();
+    if (S.sel >= 0 && S.kids[S.sel]) {
+        drawBeamHeir(248, 232, S.kids[S.sel], 0, 0, 1);
+        bubble(248, 104, 118, '祖宗……是您吗？', true)
+    } else if (lastDream && anim('dreamFx', 1800) < 1) {
+        // 托梦结果：光柱罩住子孙，听劝点头、不听劝摇头
+        let p = anim('dreamFx', 1800),
+            fade = p < .75 ? 1 : 1 - (p - .75) / .25,
+            shake = lastDream.obeyed ? 0 : Math.sin(T * 34) * 4.5 * (1 - p),
+            nod = lastDream.obeyed ? Math.abs(Math.sin(T * 7)) * 4 * (1 - p) : 0;
+        c.globalAlpha = .38 * fade;
+        box(8, 57, 344, 190, '#140e0a');
+        c.globalAlpha = 1;
+        drawBeamHeir(216, 232 + nod, lastDream.kid, lastDream.obeyed ? 1 : -1, shake, fade);
+        c.globalAlpha = fade;
+        bubble(216, 100, 172, '「' + lastDream.line + '」', true);
+        c.globalAlpha = 1
+    }
+    c.restore();
+    if (S.ally != null) {
+        box(128, 60, 118, 23, 'rgba(20,14,10,.55)', 11);
+        label(houses[S.ally] + ' · 姻亲', 187, 72, 11.5, accent, 'center', 112, true)
+    }
+}
+// 四条资源条（动画过渡 + 增减飘字）
+function drawRes() {
+    let names = ['家产', '人丁', '声望', '香火'],
+        vals = [S.g, S.p, S.r, S.f],
+        maxs = [80, 25, 60, 15],
+        cols = ['#e8b64c', '#8ac97a', '#b49ae0', '#ff9a5e'];
+    if (!resFrom) resFrom = vals.slice();
+    let p = easeOut(anim('res', 780));
+    vals.forEach((v, i) => {
+        let x = 14 + i * 86,
+            shown = resFrom[i] + (v - resFrom[i]) * p;
+        label(names[i] + ' ' + v, x + 38, 261, 12.5, cols[i], 'center', 80, true);
+        bar(x, 270, 76, 8, clamp(shown / maxs[i], 0, 1), cols[i]);
+        let d = v - resFrom[i];
+        if (d && anim('res', 1500) < 1) {
+            c.globalAlpha = 1 - anim('res', 1500);
+            label((d > 0 ? '+' : '') + d, x + 38, 290, 11.5, d > 0 ? '#9fe08a' : '#ff9d8a', 'center', 70, true);
+            c.globalAlpha = 1
+        }
+    })
+}
+// 按钮行卡片（坐标与原 choices 完全一致：x18 w324，y380 起每 55）
+function cardRow(y, f, draw) {
+    btn('', y, f, 18, 324, false);
+    draw(y)
+}
+function drawHeirCard(k, i, y) {
+    let p = clamp((anim('cards', 700) - i * .16) / .68, 0, 1),
+        dx = (1 - easeBack(p)) * 30;
+    c.save();
+    c.globalAlpha = Math.max(0, p);
+    c.translate(dx, 0);
+    box(18, y, 7, 46, jobCol[k.t], 3);
+    dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
+    avatar(50, y + 23 + Math.sin(T * 2.4 + i * 2) * 1.4, 16.5, heirSeed(k, S.i), i === 1 ? 1 : 0);
+    label(k.name, 76, y + 15, 16, ink, 'left', 120, true);
+    label(traits[k.t] + ' · ' + traitLines[k.t][(S.i + i) % 3], 76, y + 33, 12, dim, 'left', 148);
+    jobIcon(238, y + 23, 13, k.t);
+    bubble(297, y + 23, 78, wishLines[k.t], false);
+    c.restore()
+}
+function drawDreamRow(j, y) {
+    let last = j === 3,
+        afford = last || S.f >= 2;
+    box(18, y, 7, 46, last ? '#a8c98a' : jobCol[j], 3);
+    dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
+    if (last) {
+        ell(50, y + 23, 13, 7, '#8ac97a');
+        line(40, y + 30, 60, y + 16, '#4a6e3a', 2)
+    } else jobIcon(50, y + 23, 14, j);
+    label(last ? '顺其自然' : '托梦 · ' + jobs[j], 76, y + 15, 16, ink, 'left', 150, true);
+    label(last ? '不花香火，看他自己的造化' : dreamLines[j][S.i % 3], 76, y + 33, 12, dim, 'left', 180);
+    box(262, y + 11, 68, 24, afford ? 'rgba(248,206,120,.22)' : 'rgba(201,74,58,.3)', 12);
+    label(last ? '免费' : afford ? '听劝' + Math.min(90, (S.f + 3) * 10) + '% · -2香火' : '香火不足', 296, y + 24, 11, afford ? accent : '#ffb0a0', 'center', 64, true)
+}
+function drawInfoRow(row, i, y, icon) {
+    let p = clamp((anim('cards', 700) - i * .16) / .68, 0, 1);
+    c.save();
+    c.globalAlpha = Math.max(0, p);
+    c.translate((1 - easeBack(p)) * 30, 0);
+    dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
+    icon(50, y + 23);
+    label(row[0], 76, y + 15, 16, ink, 'left', 150, true);
+    label(row[1], 76, y + 33, 12, dim, 'left', 190);
+    box(252, y + 11, 78, 24, 'rgba(248,206,120,.22)', 12);
+    label(row[2], 291, y + 24, 11, accent, 'center', 74, true);
+    c.restore()
+}
+
+const houses = ['江南陆家', '杏林顾家', '北地裴家']
+function kinship() {
+    box(12, 292, 336, 304, 'rgba(24,16,18,.88)', 16);
+    // 红线与双人
+    avatar(140, 322, 14, 3, 1);
+    avatar(220, 322, 14, 11, 1);
+    c.strokeStyle = '#c94a3a';
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(154, 322);
+    c.bezierCurveTo(172, 306 + Math.sin(T * 3) * 3, 188, 338 - Math.sin(T * 3) * 3, 206, 322);
+    c.stroke();
+    dot(180, 322, 6, '#c94a3a');
+    label('两姓之约 · 第' + (S.i + 1) + '代', 180, 352, 19, ink, 'center', 300, true);
+    // 按钮 y 与原 choices 一致（380/435/490），标题上移让位红线图
+    allyRows.forEach((row, k) => cardRow(380 + k * 55, () => {
+        S.ally = k;
+        S.betrothal = false;
+        setFx('cards');
+        log('第' + (S.i + 1) + '代 · 与' + houses[k] + '结亲，' + row[1] + '（' + row[2] + '）');
+        toast('红线系定：' + houses[k])
+    }, y => drawInfoRow(row, k, y, (x, yy) => {
+        if (k === 0) { // 船队
+            poly([x - 14, yy + 8, x + 14, yy + 8, x + 8, yy + 15, x - 8, yy + 15], '#8a5a33');
+            line(x, yy + 8, x, yy - 14, '#6e5136', 2.4);
+            poly([x + 2, yy - 14, x + 2, yy + 4, x + 13, yy + 4], '#f3e9cf')
+        } else if (k === 1) { // 医馆
+            box(x - 4, yy - 13, 8, 26, '#8ac97a', 2);
+            box(x - 13, yy - 4, 26, 8, '#8ac97a', 2)
+        } else { // 义仓
+            box(x - 13, yy - 2, 26, 15, '#c9a45e', 2);
+            poly([x - 16, yy - 2, x, yy - 15, x + 16, yy - 2], '#a95343');
+            label('仓', x, yy + 6, 11, '#4a3626', 'center', 20, true)
+        }
+    })));
+    label('盟约持续三代，姻亲会照拂沈氏子孙', 180, 566, 12.5, dim)
 }
 function dream(j) {
     let k = S.kids[S.sel],
         cost = j === 3 ? 0 : 2;
     if (S.f < cost) return toast('香火不足，试试顺其自然')
-    let job = cost && rnd(10) < Math.min(9, S.f + 3) ? j : k.t
-    if(S.ally===0&&job===0) S.g+=5
-    if(S.ally===1)S.p+=2
-    if(S.ally===2&&S.w===1)S.g+=6
-    let same=job===S.trade;S.chain=same?(S.chain||1)+1:1;S.trade=job
-    if(S.chain===3){S.relics=(S.relics||0)+1;S.r+=5;S.f+=2;log('三代传承 · 获得'+['鎏金算盘','松烟古墨','稻穗玉佩'][job]+'，声望 +5，香火 +2')}
+    resFrom = [S.g, S.p, S.r, S.f];
+    let job = cost && rnd(10) < Math.min(9, S.f + 3) ? j : k.t,
+        obeyed = !cost || job === j;
+    if (S.ally === 0 && job === 0) S.g += 5
+    if (S.ally === 1) S.p += 2
+    if (S.ally === 2 && S.w === 1) S.g += 6
+    let same = job === S.trade;
+    S.chain = same ? (S.chain || 1) + 1 : 1;
+    S.trade = job
+    if (S.chain === 3) {
+        S.relics = (S.relics || 0) + 1;
+        S.r += 5;
+        S.f += 2;
+        burst(180, 150, accent, 26);
+        log('三代传承 · 获得传家宝「' + ['鎏金算盘', '松烟古墨', '稻穗玉佩'][job] + '」，声望 +5，香火 +2')
+    }
     if (S.legacy === 1) S.g += 2;
     if (S.legacy === 2) S.r += 2;
     if (S.legacy === 3) S.f++;
@@ -65,10 +513,29 @@ function dream(j) {
     S.r += [1, 6, 2][job];
     S.p += (job === 2 ? 3 : 1) - (S.w === 1 ? 3 : 0);
     S.f += 1 + Math.floor(S.r / 12) - cost
-    let result = k.name + (cost && job !== j ? ' 没听劝（子孙：祖宗，时代变了），' : ' 选择了') + jobs[job];if(cost&&job!==j){sfx('bad');buzz()}else sfx('good');floatText('家产 '+S.g+' 人丁 '+S.p,accent)
-    log('第' + (S.i + 1) + '代 · ' + weather[S.w] + ' · ' + result + '，家产' + S.g + '，人丁' + S.p);
-    toast(result)
-    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics>=2?'百年世家':S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', '传承 ' + S.i + ' 代，家产 ' + S.g + '，声望 ' + S.r + '。\n翻开本局记录，读一读沈氏族谱。')
+    let line = cost ? (obeyed ? obeyLines[S.i % 3] : disobeyLines[(S.i + S.sel) % 4]) : '没等到托梦，他自己拿了主意。',
+        result = k.name + (cost && !obeyed ? ' 没听劝，' : ' 选择了') + jobs[job];
+    lastDream = {
+        kid: k,
+        obeyed,
+        line
+    };
+    setFx('dreamFx');
+    setFx('res');
+    setFx('grow');
+    setFx('weather');
+    setFx('cards');
+    if (cost && !obeyed) {
+        sfx('bad');
+        buzz()
+    } else {
+        sfx('good');
+        burst(216, 150, jobCol[job], 18)
+    }
+    floatText(jobs[job] + ' · 家产' + S.g + ' 人丁' + S.p, accent);
+    log('第' + (S.i + 1) + '代 · ' + weather[S.w] + '年。' + weatherStory[S.w][S.i % 3] + k.name + '（' + traits[k.t] + '）' + (cost ? (obeyed ? '听了托梦' : '没听劝：「' + line + '」') : '顺其自然') + '，选择了' + jobs[job] + '。家产' + S.g + '，人丁' + S.p + '，声望' + S.r + '，香火' + S.f + '。');
+    toast(result + '「' + line + '」')
+    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', endingNotes[S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p + ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') + '\n翻开本局记录，读一读沈氏族谱。')
     if (S.i % 3 === 0) S.decree = true;
     S.sel = -1;
     S.kids = heirs(S.i, job);
@@ -76,24 +543,64 @@ function dream(j) {
 }
 
 function play() {
-    illustration();
-    stats(['家产 ' + S.g, '人丁 ' + S.p, '声望 ' + S.r, '香火 ' + S.f]);
-    heading('第 ' + (S.i + 1) + ' 代 · ' + weather[S.w]);
-    label(S.sel < 0 ? '挑选一位继承人' : S.kids[S.sel].name + ' 正在梦中', 180, 345, 15, dim)
-    if(S.betrothal){box(14,285,332,309,dark);return kinship()}
-    if(S.ally!=null)label(houses[S.ally]+' · '+jobs[S.trade]+'已传 '+S.chain+' 代',180,602,13,accent)
+    if (!booted) {
+        booted = true;
+        setFx('cards');
+        setFx('weather')
+    }
+    drawScene();
+    drawRes();
+    if (S.betrothal) return kinship();
     if (S.decree) {
-        box(15, 324, 330, 270, dark);
-        label('修订祖训，影响后续每一代', 180, 349, 15, accent);
-        choices(['勤俭持家 · 每代家产 +2', '诗书传家 · 每代声望 +2', '敬奉先人 · 每代香火 +1'].map((s, i) => [s, () => {
+        box(12, 292, 336, 304, 'rgba(24,16,18,.88)', 16);
+        // 祖训卷轴
+        box(56, 302, 248, 52, '#f3e9cf', 4);
+        box(48, 298, 12, 60, '#8a5a33', 5);
+        box(300, 298, 12, 60, '#8a5a33', 5);
+        label('修订祖训', 168, 320, 19, '#4a3626', 'center', 200, true);
+        label('一字一句，管着往后每一代', 168, 342, 12, '#7a6a4a');
+        box(272, 312, 26, 26, '#b03a2e', 4);
+        label('祖', 285, 326, 15, ink, 'center', 22, true);
+        decreeRows.forEach((row, i) => cardRow(380 + i * 55, () => {
             S.decree = false;
-            S.legacy = i + 1;S.betrothal=true;
-            log('立下祖训 · ' + s)
-        }]));
+            S.legacy = i + 1;
+            S.betrothal = true;
+            setFx('cards');
+            log('立下祖训 · ' + row[0] + '：「' + row[1] + '」');
+            toast('祖训已刻上祠堂匾额')
+        }, y => drawInfoRow(row, i, y, (x, yy) => {
+            if (i === 0) { // 钱袋
+                ell(x, yy + 4, 12, 11, '#c9a45e');
+                poly([x - 5, yy - 12, x + 5, yy - 12, x + 3, yy - 5, x - 3, yy - 5], '#a97e3a');
+                label('俭', x, yy + 5, 11, '#4a3626', 'center', 20, true)
+            } else if (i === 1) jobIcon(x, yy, 13, 1);
+            else incense(x, yy + 12, 5)
+        })));
+        label('祖训立下之后，还要为子孙定一门姻亲', 180, 566, 12.5, dim);
         return
     }
-    if (S.sel < 0) choices(S.kids.map((k, i) => [k.name + '     ' + traits[k.t] + ' · 想' + jobs[k.t], () => S.sel = i]))
-    else choices([...jobs, '顺其自然'].map((j, i) => [i === 3 ? j : '托梦' + j + ' −2香火 · 听劝' + Math.min(90,(S.f+3)*10) + '%', () => dream(i)]))
+    heading('第 ' + (S.i + 1) + ' 代 · ' + weather[S.w] + '之年');
+    if (S.sel < 0) {
+        label(weatherStory[S.w][S.i % 3], 180, 334, 13, dim, 'center', 330);
+        label('挑一位子孙，今夜托梦给他', 180, 356, 13, accent);
+        S.kids.forEach((k, i) => cardRow(380 + i * 55, () => {
+            S.sel = i;
+            setFx('sel');
+            buzz()
+        }, y => drawHeirCard(k, i, y)));
+        // 底部族谱信息条
+        box(14, 548, 332, 62, 'rgba(24,16,18,.72)', 14);
+        label(S.legacy ? '祖训 · ' + decreeRows[S.legacy - 1][0] : '祖训未立 · 每三代修订一次', 96, 568, 12.5, ink, 'center', 160, true);
+        label(S.trade != null ? jobs[S.trade] + '已传 ' + (S.chain || 1) + ' 代' + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') : '行当未定 · 连传三代得传家宝', 96, 590, 12, dim, 'center', 170);
+        incense(292, 598, 7);
+        label('香火 ' + S.f, 292, 562, 12, '#ff9a5e', 'center', 80, true)
+    } else {
+        let k = S.kids[S.sel];
+        label(k.name + ' 正在梦中 · ' + traits[k.t] + '，' + wishLines[k.t], 180, 334, 13.5, dim, 'center', 330);
+        label('托梦要花 2 点香火，香火越足越听劝', 180, 356, 13, accent);
+        [...jobs, '顺其自然'].forEach((j, i) => cardRow(380 + i * 55, () => dream(i), y => drawDreamRow(i, y)));
+        if (S.ally != null) label(houses[S.ally] + '照拂中 · ' + jobs[S.trade] + '已传 ' + S.chain + ' 代', 180, 606, 12, dim)
+    }
 }
 
 
@@ -272,6 +779,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -502,6 +1053,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

@@ -1,48 +1,334 @@
 const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
-    intro = '三次选择，最多一分钟。\n下一位会如何续写你的人生？',
-    help = '同机三人传递，好友房至少两人轮换。抢到接力棒后在一分钟内作出最多三次选择。不能连续接棒，超时未完成的选择留给下一人。\n从六岁到八十岁，积蓄不足时需要牺牲梦想来还债。结局后可翻看所有玩家写成的人生。联网时自动同步，也可手动刷新。'
+    intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
+    help = '同机三人传递，单人模式有两位 AI 队友，好友房至少两人轮换。\n抢到接力棒后，在一分钟内作出最多三次选择；不能连续接棒，超时未完成的选择留给下一人。\n人生胶片共 15 站，从六岁走到八十岁。早年的选择会在多年后回响，积蓄不足时需要牺牲梦想来还债。\n结局后可翻看所有玩家共同写成的人生小传。联网时自动同步，也可手动刷新。'
 
 function fresh() {
     return {}
 }
 
-function art() {
-    for (let j = 0; j < 3; j++) {
-        let x = 80 + j * 100,
-            y = 151 + Math.sin(T * 4 + j) * 6;
-        dot(x, y - 30, 13, accent);
-        for (let a of [-1, 1]) {
-            line(x, y + 15, x + a * Math.sin(T * 6) * 19, y + 45, ink, 7);
-            line(x, y - 6, x + a * 21, y + a * Math.sin(T * 6) * 14, accent, 6)
-        }
-        line(x, y - 14, x, y + 15, accent, 9)
+// —— 人生胶片文案层（只改 client 显示，不动 rules 接口）——
+// [新标题, 选项一, 选项二, 旁白, 是否回响]
+const evCopy = {
+    '六岁 · 捡到一只小狗': ['六岁 · 雨巷里的小狗', '抱回家藏起来', '替它找主人', '它跟了你三条街，尾巴摇得像在求职。'],
+    '十二岁 · 夏天太漫长': ['十二岁 · 蝉鸣震耳的夏天', '去小卖部打工', '躲进画室学画', '暑假长得像一辈子，总得塞点什么进去。'],
+    '十八岁 · 海边来了封信': ['十八岁 · 海风寄来的信', '坐船去远方看看', '留在老家过日子', '信封上沾着盐，字迹是没见过的远方。'],
+    '二十岁 · 旧友想创业': ['二十岁 · 旧友深夜来敲门', '把积蓄借给他', '干脆加入团队', '他眼睛发亮，像揣着一整张藏宝图。'],
+    '二十四岁 · 房租涨价': ['二十四岁 · 房东涨了房租', '搬去更远的郊外', '和朋友挤一挤', '城市的灯火很贵，合租的笑声便宜些。'],
+    '二十八岁 · 遇见心上人': ['二十八岁 · 雨天共撑一把伞', '把心意说出口', '先把工作做完', '伞向她那边倾了大半，你的肩膀全湿了。'],
+    '三十岁 · 闲置老宅': ['三十岁 · 祖宅的门锁生了锈', '改成一间书店', '改成临海民宿', '推开门，灰尘在阳光里像一场慢雪。'],
+    '三十五岁 · 父亲退休': ['三十五岁 · 父亲交回了工牌', '陪他去看海', '送他一台相机', '他站在阳台上，忽然不知道手该放哪。'],
+    '四十岁 · 地铁口的人群': ['四十岁 · 地铁口的人潮', '停下画一张速写', '赶去开那场会', '人潮里每个人的脸，都像一页没读完的书。'],
+    '四十五岁 · 老同学来访': ['四十五岁 · 老同学拎着酒来', '下厨做一桌菜', '聊聊新项目', '他胖了，你也一样，笑起来还是少年。'],
+    '五十岁 · 雨季漏水': ['五十岁 · 雨季，屋顶漏了', '爬上去修好它', '搬去南方晒太阳', '脸盆接水的声音，敲了一整夜的鼓。'],
+    '五十五岁 · 一笔遗产': ['五十五岁 · 一笔意外的遗产', '捐给山里的学校', '投进一片茶园', '钱来得突然，像命运临时改了剧本。'],
+    '六十岁 · 退休生活': ['六十岁 · 闹钟终于失业了', '在社区教孩子画画', '坐船周游列岛', '清晨醒来不用赶路，日子忽然变宽了。'],
+    '七十岁 · 整理相册': ['七十岁 · 相册里的旧时光', '去找回老朋友', '办一场摄影展', '照片里的人都在笑，好像从未走散。'],
+    '八十岁 · 最后的信': ['八十岁 · 写给世界的信', '写给家人', '写给世界', '笔尖有点抖，但每个字都站得很稳。'],
+    '二十岁 · 老狗陪你搬家': ['二十岁 · 老狗陪你搬家', '租带院子的房子', '干脆回家住', '回响：六岁抱回家的那只狗，如今陪你挑房子。', 1],
+    '二十岁 · 狗主人寄来感谢信': ['二十岁 · 一封迟到的感谢信', '和他一起创业', '拜他为师学手艺', '回响：替小狗找主人的那天，埋下了这封信。', 1],
+    '二十八岁 · 旧老板想挽留你': ['二十八岁 · 旧老板亲自挽留', '留下当店长', '开自己的小店', '回响：打工的夏天没白过，老板记得你的好。', 1],
+    '二十八岁 · 第一幅画被看中': ['二十八岁 · 第一幅画被看中', '卖掉它还债', '送给心上人', '回响：十二岁躲进画室的少年，终于被看见了。', 1],
+    '三十岁 · 再次收到海岛来信': ['三十岁 · 海岛又来信了', '去住进灯塔', '把故事拍成电影', '回响：十八岁那封信，原来还有下文。', 1],
+    '三十岁 · 祖宅屋檐漏雨': ['三十岁 · 祖宅屋檐漏雨', '开一家民宿', '改成社区书屋', '回响：留在老家的选择，在屋檐下生了根。', 1],
+    '四十五岁 · 郊外通了地铁': ['四十五岁 · 郊外通了地铁', '开一间花店', '卖房去远行', '回响：当年搬去的远郊，如今成了热闹地段。', 1],
+    '四十五岁 · 旧室友成了作家': ['四十五岁 · 旧室友成了作家', '和他合作出版', '陪他去采风', '回响：合租时挤过的那间小屋，写进了书里。', 1],
+    '五十五岁 · 父亲想再看海': ['五十五岁 · 父亲想再看海', '搬去海边陪他', '复原那条旧渡轮', '回响：三十五岁陪他看的那片海，他一直记得。', 1],
+    '五十五岁 · 相机里有卷旧底片': ['五十五岁 · 一卷没冲洗的底片', '办家庭影展', '寻访照片里的人', '回响：送父亲的相机，替你们留住了时间。', 1],
+    '七十岁 · 那张地铁速写上了报纸': ['七十岁 · 速写登上了报纸', '寻找画中人', '捐给美术馆', '回响：四十岁停下画的那张速写，走了三十年。', 1],
+    '七十岁 · 老同事来信': ['七十岁 · 老同事的信', '和他重聚', '把经验传下去', '回响：赶去开的那场会，换来了一生的交情。', 1]
+}
+const ages = [6, 12, 18, 20, 24, 28, 30, 35, 40, 45, 50, 55, 60, 70, 80]
+const seasons = [
+    { sky: '#7fb2d9', ground: '#5d8a5a', tree: '#e8a7bf', name: '春' },
+    { sky: '#5aa7c7', ground: '#4e7d4a', tree: '#3a7d4f', name: '夏' },
+    { sky: '#c98a5e', ground: '#8a6a45', tree: '#d97b3f', name: '秋' },
+    { sky: '#8fa3bf', ground: '#dfe6ee', tree: '#eef3f8', name: '冬' }
+]
+const statMeta = [['积蓄', 'coin', '#e8b64c'], ['亲情', 'heart', '#ff8fab'], ['梦想', 'star', '#8ecae6']]
+
+function ell(x, y, rx, ry, color) {
+    c.save(); c.translate(x, y); c.scale(rx, ry); c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.restore()
+}
+function ringArc(x, y, r, frac, color, w) {
+    c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(frac, 0, 1)); c.strokeStyle = color; c.lineWidth = w || 4; c.lineCap = 'round'; c.stroke()
+}
+function fullRing(x, y, r, color, w) {
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.strokeStyle = color; c.lineWidth = w || 3; c.stroke()
+}
+function glyph(kind, x, y, s, color) {
+    if (kind === 'dog') {
+        ell(x, y + s * .25, s * .95, s * .58, color); dot(x + s * .85, y - s * .3, s * .52, color)
+        poly([x + s * .5, y - s * .62, x + s * .78, y - s * 1.05, x + s * .95, y - s * .5], color)
+        dot(x + s * 1.02, y - s * .38, s * .1, dark); dot(x + s * 1.32, y - s * .18, s * .14, dark)
+        line(x - s * .85, y, x - s * 1.3, y - s * .55 + Math.sin(T * 9) * s * .18, color, 4)
+        line(x - s * .55, y + s * .7, x - s * .55, y + s * 1.15, color, 4); line(x + s * .55, y + s * .7, x + s * .55, y + s * 1.15, color, 4)
+    } else if (kind === 'letter') {
+        box(x - s, y - s * .68, s * 2, s * 1.36, ink, 4); poly([x - s, y - s * .68, x + s, y - s * .68, x, y + s * .25], color); dot(x, y + s * .05, s * .2, '#ff5a76')
+    } else if (kind === 'camera') {
+        box(x - s, y - s * .62, s * 2, s * 1.3, color, 6); box(x - s * .35, y - s * .92, s * .7, s * .34, color, 3)
+        dot(x, y + s * .05, s * .48, dark); dot(x, y + s * .05, s * .26, '#8ecae6'); dot(x + s * .72, y - s * .35, s * .13, '#ff5a76')
+    } else if (kind === 'house') { house(x, y + s * .9, s * .95, color) }
+    else if (kind === 'boat') {
+        poly([x - s, y + s * .35, x + s, y + s * .35, x + s * .6, y + s * .9, x - s * .6, y + s * .9], color)
+        line(x, y + s * .35, x, y - s * .95, color, 3); poly([x, y - s * .95, x, y + s * .2, x + s * .75, y + s * .2], ink)
+        line(x - s * 1.1, y + s * 1.15, x + s * 1.1, y + s * 1.15, '#8ecae6', 3)
+    } else if (kind === 'book') {
+        box(x - s * .78, y - s * .9, s * 1.56, s * 1.8, color, 3); line(x, y - s * .9, x, y + s * .9, dark, 2)
+        line(x - s * .58, y - s * .45, x - s * .16, y - s * .45, dark, 2); line(x + s * .16, y - s * .45, x + s * .58, y - s * .45, dark, 2)
+    } else if (kind === 'heart') { dot(x - s * .38, y - s * .25, s * .42, color); dot(x + s * .38, y - s * .25, s * .42, color); poly([x - s * .78, y - s * .05, x + s * .78, y - s * .05, x, y + s * .95], color) }
+    else if (kind === 'coin') { dot(x, y, s, '#e8b64c'); fullRing(x, y, s * .68, '#b8860b', 2); label('¥', x, y + 1, s * 1.05, '#8a5a00', 'center', s * 2, true) }
+    else if (kind === 'train') {
+        box(x - s * .95, y - s * .85, s * 1.9, s * 1.45, color, 7); box(x - s * .72, y - s * .62, s * 1.44, s * .55, dark, 4)
+        dot(x - s * .45, y + s * .85, s * .22, ink); dot(x + s * .45, y + s * .85, s * .22, ink); line(x - s * 1.15, y + s * 1.12, x + s * 1.15, y + s * 1.12, dim, 3)
+    } else if (kind === 'paint') {
+        box(x - s * .85, y - s * .95, s * 1.7, s * 1.35, ink, 3); dot(x - s * .35, y - s * .45, s * .26, '#ffd166')
+        poly([x - s * .8, y + s * .4, x - s * .1, y - s * .25, x + s * .35, y + s * .4], '#5d8a5a'); poly([x + s * .05, y + s * .4, x + s * .55, y - s * .1, x + s * .85, y + s * .4], '#3a6e4f')
+        line(x - s * .5, y + s * .4, x - s * .75, y + s * 1.1, color, 4); line(x + s * .5, y + s * .4, x + s * .75, y + s * 1.1, color, 4)
+    } else if (kind === 'tea') {
+        box(x - s * .75, y - s * .35, s * 1.5, s * .95, color, 6); fullRing(x + s * .92, y + s * .12, s * .34, color, 4)
+        for (let k = -1; k <= 1; k++) { c.strokeStyle = 'rgba(255,249,236,.65)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + k * s * .38, y - s * .6); c.bezierCurveTo(x + k * s * .38 - 5, y - s * .95, x + k * s * .38 + 5, y - s * 1.1, x + k * s * .38, y - s * 1.4); c.stroke() }
+    } else if (kind === 'phone') { box(x - s * .48, y - s * .9, s * .96, s * 1.8, color, 5); box(x - s * .34, y - s * .68, s * .68, s * 1.15, dark, 3); dot(x, y + s * .68, s * .12, dark) }
+    else if (kind === 'key') { fullRing(x - s * .45, y, s * .48, color, 5); line(x - s * .05, y, x + s * .95, y, color, 5); line(x + s * .65, y, x + s * .65, y + s * .45, color, 5); line(x + s * .95, y, x + s * .95, y + s * .55, color, 5) }
+    else if (kind === 'sun') { dot(x, y, s * .55, '#ffd166'); for (let k = 0; k < 8; k++) { let a = k * Math.PI / 4; line(x + Math.cos(a) * s * .72, y + Math.sin(a) * s * .72, x + Math.cos(a) * s, y + Math.sin(a) * s, '#ffd166', 3) } }
+    else if (kind === 'moon') { dot(x, y, s * .85, color); dot(x + s * .42, y - s * .3, s * .72, shade) }
+    else { for (let k = 0; k < 5; k++) { let a = -Math.PI / 2 + k * Math.PI * 2 / 5; line(x, y, x + Math.cos(a) * s, y + Math.sin(a) * s, color, 3.4) } dot(x, y, s * .3, color) }
+}
+function iconFor(text, fallback) {
+    const t = String(text)
+    if (/狗/.test(t)) return 'dog'
+    if (/信|底片|相册|照片/.test(t)) return 'letter'
+    if (/相机|摄影|影展|电影/.test(t)) return 'camera'
+    if (/船|海|岛|灯塔|渡轮/.test(t)) return 'boat'
+    if (/地铁|火车/.test(t)) return 'train'
+    if (/画|速写|美术/.test(t)) return 'paint'
+    if (/茶/.test(t)) return 'tea'
+    if (/书店|书屋|出版|作家|学校/.test(t)) return 'book'
+    if (/房|宅|家|民宿|院子|屋顶|漏/.test(t)) return 'house'
+    if (/心上人|心意|家人|朋友|父亲|同学|室友|同事/.test(t)) return 'heart'
+    if (/积蓄|遗产|卖|投资|打工|店长|创业|花店|项目/.test(t)) return 'coin'
+    if (/手机/.test(t)) return 'phone'
+    if (/南方|太阳|夏天/.test(t)) return 'sun'
+    return fallback || 'star'
+}
+function copyOf(r) {
+    let q = r.q || []
+    return evCopy[q[0]] || [q[0] || '', q[1] || '', q[2] || '', '']
+}
+// 人物剪影：随年龄长高、成年挺拔、老年佝偻拄杖
+function person(x, ground, age, coat) {
+    let h = age <= 6 ? 46 : age <= 12 ? 60 : age <= 18 ? 76 : age <= 55 ? 84 : age <= 70 ? 78 : 70
+    let bend = age >= 70 ? 9 : age >= 60 ? 4 : 0
+    let swing = Math.sin(T * 5.2) * (age >= 70 ? 4 : 8)
+    let hipY = ground - h * .48, shY = ground - h * .82, headR = age <= 12 ? h * .17 : h * .135
+    ell(x, ground + 3, h * .34, 5, 'rgba(0,0,0,.3)')
+    line(x, hipY, x + swing, ground, '#2c2c3a', 6); line(x, hipY, x - swing, ground, '#3a3a4d', 6)
+    poly([x - h * .17, hipY + 4, x + h * .17, hipY + 4, x + bend + h * .13, shY, x + bend - h * .13, shY], coat)
+    line(x + bend, shY + 4, x + bend - swing * .8, hipY + 8, coat, 6)
+    line(x + bend, shY + 4, x + bend + swing * .8, hipY + 8, coat, 6)
+    // 围巾随风
+    poly([x + bend - 3, shY + 2, x + bend - 20 - Math.sin(T * 6) * 4, shY + 10, x + bend - 4, shY + 13], accent)
+    avatar(x + bend, shY - headR - 2, headR, age >= 60 ? 2 : 1, age >= 80 ? 0 : 1)
+    if (age >= 60) line(x + bend + swing * .8, hipY + 8, x + bend + 16, ground, '#8a5a33', 4)
+    if (age <= 18) box(x - h * .3, shY + 2, h * .2, h * .3, '#e8b64c', 4)
+}
+function filmStrip(r, es) {
+    box(0, 54, 360, 44, 'rgba(8,8,14,.88)')
+    for (let k = 0; k < 13; k++) {
+        let x = ((k * 30 - es * 38) % 390 + 390) % 390 - 15
+        box(x, 58, 15, 7, 'rgba(255,249,236,.85)', 2); box(x, 87, 15, 7, 'rgba(255,249,236,.85)', 2)
     }
+    line(14, 76, 346, 76, 'rgba(255,154,136,.45)', 2)
+    for (let k = 0; k < 15; k++) {
+        let x = 180 + (k - es) * 38
+        if (x < 8 || x > 352) continue
+        let cur = k === r.step, past = k < r.step
+        let rad = cur ? 13 + Math.sin(T * 4) * 1.2 : 8
+        if (cur) { c.globalAlpha = .35; dot(x, 76, rad + 7, accent); c.globalAlpha = 1 }
+        dot(x, 76, rad, cur ? accent : past ? '#57d977' : 'rgba(255,249,236,.25)')
+        label(cur ? ages[k] + '岁' : String(ages[k]), x, 76, cur ? 10 : 8, cur || past ? dark : dim, 'center', 30, true)
+    }
+}
+function lifeScene(r) {
+    let step = clamp(r.step, 0, 14), age = ages[step], sea = seasons[step % 4]
+    if (fx.stepSeen === undefined) { fx.stepSeen = r.step; fx.fromStep = r.step }
+    if (fx.stepSeen !== r.step) {
+        fx.fromStep = fx.stepSeen; fx.stepSeen = r.step; setFx('stepAnim')
+        burst(180, 76, accent, 12)
+    }
+    let es = fx.fromStep + (r.step - fx.fromStep) * easeOut(anim('stepAnim', 760))
+    sky(sea.sky, 54, 198)
+    // 远景：村庄随年龄长成城市
+    let city = step / 14
+    for (let k = 0; k < 7; k++) {
+        let bx = 18 + k * 50, bh = 22 + city * (34 + (k * 37) % 44)
+        box(bx, 216 - bh, 34, bh, 'rgba(30,34,52,.55)')
+        for (let wy = 0; wy < 3; wy++) for (let wx2 = 0; wx2 < 2; wx2++)
+            if ((k + wy + wx2) % 2) box(bx + 6 + wx2 * 15, 222 - bh + wy * 16, 7, 9, 'rgba(255,209,102,.8)')
+    }
+    if (step <= 3) { house(52, 218, 17, '#b03a2e'); house(306, 218, 14, '#5d6e8c') }
+    dot(316, 118, 17, sea.name === '冬' ? ink : '#ffd166')
+    for (let k = 0; k < 3; k++) {
+        let cx = ((k * 137 + T * (7 + k * 3)) % 400) - 20
+        ell(cx, 112 + k * 17, 26, 8, 'rgba(255,249,236,.75)'); ell(cx + 16, 108 + k * 17, 17, 7, 'rgba(255,249,236,.75)')
+    }
+    ell(180, 268, 250, 58, sea.ground)
+    poly([150, 252, 210, 252, 196, 216, 170, 216], 'rgba(255,249,236,.35)')
+    tree(46, 232, 34 + step, sea.tree)
+    if (sea.name === '冬') for (let k = 0; k < 16; k++) dot((k * 67 + T * 14) % 360, 100 + ((k * 43 + T * 22) % 130), 2, ink)
+    if (sea.name === '秋') for (let k = 0; k < 10; k++) dot((k * 83 + T * 18) % 360, 120 + ((k * 51 + T * 16) % 110), 2.6, '#d97b3f')
+    filmStrip(r, es)
+    let coat = ['#e86a5e', '#5aa7c7', '#3a6e8c', '#33526e', '#4a5d8c', '#8c4a6e', '#5d8a5a', '#6e5a3a', '#3a3a4d', '#5a4a6e', '#7d6a4a', '#4a6e5d', '#8c8c8c', '#6e6e7d', '#5a5a6e'][step]
+    person(142, 226, age, coat)
+    label(age + ' 岁 · ' + sea.name, 142, 120, 12, ink, 'center', 90, true)
+    // 回响/主题物品图标，发光呼吸
+    let cp = copyOf(r), echo = !!cp[4]
+    let ix = 258, iy = 172 + Math.sin(T * 2.6) * 4
+    if (echo) {
+        let key = 'echo' + r.step + '-' + r.q[0]
+        if (!fx[key]) { setFx(key); burst(ix, iy, '#ffd166', 14); floatText('命运回响', '#ffd166') }
+        c.globalAlpha = .3 + .16 * Math.sin(T * 4.4); dot(ix, iy, 34 + Math.sin(T * 4.4) * 4, '#ffd166'); c.globalAlpha = 1
+        fullRing(ix, iy, 30, '#ffd166', 2.5)
+        box(ix - 24, iy - 52, 48, 18, '#ffd166', 9); label('回 响', ix, iy - 43, 11, dark, 'center', 44, true)
+    }
+    glyph(iconFor(r.q[0] + cp[0]), ix, iy, 21, echo ? '#ffd166' : ink)
+    // 60 秒倒计时环（持棒时）
+    if (r.owner >= 0) {
+        let left = remaining(), frac = left / 60
+        dot(322, 216, 21, 'rgba(8,8,14,.72)')
+        fullRing(322, 216, 18, 'rgba(255,249,236,.2)', 5)
+        ringArc(322, 216, 18, frac, left <= 10 ? '#ff5a4e' : accent, 5)
+        label(String(left), 322, 216, 14, left <= 10 ? '#ff5a4e' : ink, 'center', 34, true)
+    }
+    // 历史字幕条
+    box(14, 228, 332, 24, 'rgba(9,13,25,.78)', 11)
+    label(r.history.length ? r.history[0] : '胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
+}
+function playerCount(r) {
+    return S.local ? seats : Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
+}
+function playerName(r, i) {
+    if (S.solo && i > 0) return aiNames[i]
+    return (i + 1) + '号'
+}
+function seatX(i, n) { return 180 + (i - (n - 1) / 2) * Math.min(88, 330 / Math.max(n, 1)) }
+// 接力头像行 + 接力棒飞行 + 持棒者倒计时环
+function relayRow(r) {
+    let n = playerCount(r), cy = 364
+    let targetKey = r.owner >= 0 ? 'o' + r.owner : 'center'
+    if (fx.batonKey === undefined) { fx.batonKey = targetKey; fx.batonFrom = [180, cy - 26] }
+    if (fx.batonKey !== targetKey) {
+        let prev = fx.batonKey
+        fx.batonFrom = prev === 'center' ? [180, cy - 26] : [seatX(Number(prev.slice(1)), n), cy - 24]
+        fx.batonKey = targetKey; setFx('batonFly')
+    }
+    for (let i = 0; i < n; i++) {
+        let x = seatX(i, n), own = i === r.owner
+        if (own) {
+            c.globalAlpha = .3 + .15 * Math.sin(T * 4.4); dot(x, cy, 27, accent); c.globalAlpha = 1
+            let left = remaining()
+            fullRing(x, cy, 23, 'rgba(255,249,236,.18)', 4)
+            ringArc(x, cy, 23, left / 60, left <= 10 ? '#ff5a4e' : accent, 4)
+        }
+        let ar = Math.min(19, 150 / Math.max(n, 1))
+        dot(x, cy, ar, own ? accent : shade)
+        avatar(x, cy, ar - 2.5, i + 1, own ? 1 : 0)
+        if (S.solo && i > 0) { box(x + 8, cy - 24, 24, 13, '#8ecae6', 6); label('AI', x + 20, cy - 17, 9, dark, 'center', 22, true) }
+        if (i === r.i) { box(x - 30, cy - 27, 26, 14, accent, 7); label('你', x - 17, cy - 20, 10, dark, 'center', 24, true) }
+        if (n <= 6 || own || i === r.i) label(playerName(r, i), x, cy + 29, 11, own ? accent : dim, 'center', 80, own)
+        if (own) for (let k = 0; k < 3; k++) dot(x + 26 + k * 7, cy - 14 + Math.sin(T * 6 + k) * 2, 2.4, accent)
+    }
+    let to = r.owner >= 0 ? [seatX(r.owner, n), cy - 24] : [180, cy - 28 + Math.sin(T * 3.2) * 4]
+    let p = easeOut(anim('batonFly', 780))
+    let bx = fx.batonFrom[0] + (to[0] - fx.batonFrom[0]) * p
+    let by = fx.batonFrom[1] + (to[1] - fx.batonFrom[1]) * p - Math.sin(p * Math.PI) * 34
+    for (let k = 1; k <= 3; k++) { c.globalAlpha = .35 / k; dot(bx - (to[0] - fx.batonFrom[0]) * .05 * k, by + k * 3, 4, accent) }
+    c.globalAlpha = 1
+    c.save(); c.translate(bx, by); c.rotate(-.7 + Math.sin(T * 3) * .12)
+    box(-19, -4.5, 38, 9, '#e8b64c', 4.5); box(-19, -4.5, 10, 9, accent, 4); box(9, -4.5, 10, 9, accent, 4); c.restore()
+}
+function bigCard(text, sub, y, fn, icon, color, idx) {
+    btn('', y, fn, 18, 324)
+    let p = clamp(anim('opt' + fx.stepSeen + '-' + (fx.batonKey || ''), 900) * 1.5 - (idx || 0) * .16, 0, 1)
+    if (!fx['opt' + fx.stepSeen + '-' + (fx.batonKey || '')]) { setFx('opt' + fx.stepSeen + '-' + (fx.batonKey || '')); p = 0 }
+    let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 44 : -44)
+    box(18 + dx, y, 324, 46, shade, 14)
+    box(18 + dx, y, 8, 46, color, 4)
+    dot(52 + dx, y + 23, 16, color)
+    glyph(icon, 52 + dx, y + 23, 10, dark)
+    label(text, 80 + dx, sub ? y + 16 : y + 23, 16, ink, 'left', 238, true)
+    if (sub) label(sub, 80 + dx, y + 34, 11, dim, 'left', 238)
+    label('›', 326 + dx, y + 23, 22, color, 'center', 20, true)
+}
+function statCards(r) {
+    let joined = r.a.join(',')
+    if (fx.prevA && fx.prevA !== joined) {
+        let prev = fx.prevA.split(',').map(Number)
+        r.a.forEach((v, k) => { if (v !== prev[k]) floatText(statMeta[k][0] + ' ' + (v > prev[k] ? '+' : '') + (v - prev[k]), statMeta[k][2]) })
+        setFx('statPop')
+    }
+    fx.prevA = joined
+    let pop = 1 + .22 * (1 - anim('statPop', 480)) * (fx.statPop ? 1 : 0)
+    statMeta.forEach((m, k) => {
+        let x = 18 + k * 110
+        box(x, 260, 104, 40, shade, 12)
+        glyph(m[1], x + 20, 276, 10, m[2])
+        label(m[0], x + 36, 274, 12, dim, 'left', 40)
+        label(String(r.a[k]), x + 88, 275, 17 * pop, m[2], 'center', 36, true)
+        bar(x + 12, 290, 80, 6, clamp(r.a[k] / 18, 0, 1), m[2])
+    })
+}
+
+function art() {
+    box(0, 62, 360, 34, 'rgba(8,8,14,.85)')
+    for (let k = 0; k < 12; k++) { box(10 + k * 30, 66, 15, 7, ink, 2); box(10 + k * 30, 85, 15, 7, ink, 2) }
+    ell(180, 262, 250, 52, '#4e7d4a')
+    ;[6, 18, 35, 60, 80].forEach((age, i) => person(56 + i * 62, 238, age, ['#e86a5e', '#3a6e8c', '#5d8a5a', '#8c8c8c', '#5a5a6e'][i]))
+    glyph('dog', 96, 224, 13, '#c98a5e')
 }
 
 function passed(op) {
     let r = S.state
-    if (r.phase === 'end') return finish(['小城首富', '团圆之家', '追梦旅人'][r.a.indexOf(Math.max(...r.a))], '接棒 ' + r.round + ' 次，走完 15 个路口。\n积蓄、亲情、梦想为 ' + r.a.join(' / ') + '。\n本局记录里有完整人生。')
+    if (r.phase === 'end') {
+        let best = r.a.indexOf(Math.max(...r.a))
+        let title2 = ['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
+        let bio = [
+            '他攒下的不只是钱，还有在每个路口停下来算一算的底气。',
+            '他这一生最值钱的，是饭桌上永远多摆的那副碗筷。',
+            '他把日子过成了远行，行囊里装满没兑现完的梦。'
+        ][best]
+        sfx('win'); burst(180, 150, accent, 26)
+        return finish(title2, '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
+    }
     if (S.local && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
 }
 
 function panel(r) {
     if (S.cover) return curtain()
-    illustration();
-    stats(['积蓄 ' + r.a[0], '亲情 ' + r.a[1], '梦想 ' + r.a[2]]);
-    heading(r.q[0]);
-    if(r.history.length){box(23,190,314,41,'rgba(9,13,25,.86)',11);label(r.history[0],180,211,14,ink,'center',296)}
-    label('你是 ' + (r.i + 1) + ' 号 · 第 ' + (r.step + 1) + ' / 15 站', 180, 348, 15, dim)
+    lifeScene(r)
+    statCards(r)
+    let cp = copyOf(r)
+    heading(cp[0], 320)
+    label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 342, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
+    relayRow(r)
     if (r.owner < 0) {
-        if (r.last === r.i) paragraph('请将接力棒交给好友。', 426);
-        else btn('接棒 · 开始一分钟', 403, () => send('claim'), 18, 324, true)
-    } else if (!remaining()) btn('时间到，交棒', 414, () => send('read'))
-    else if (r.owner === r.i) {
-        label('剩余 ' + remaining() + ' 秒', 180, 382, 15, accent);
-        choices([0, 1].map(j => [r.q[j + 1], () => send('move', j)]), 404)
-    } else paragraph((r.owner + 1) + ' 号正在选择 · 还剩 ' + remaining() + ' 秒', 420)
-    btn('离开本局（释放接力棒）', 560, () => send('leave'), 90, 180, false, 34)
+        if (r.last === r.i) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
+        else {
+            btn('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
+            glyph('key', 52, 426, 12, dark)
+            label(['这一站，轮到你替他做决定了', '六十秒，三次选择，手别抖', '人生不等人，顶多等你一分钟'][r.step % 3], 180, 472, 12, dim)
+        }
+    } else if (!remaining()) {
+        label('一分钟到，胶片先停在这里', 180, 400, 12, '#ff5a4e')
+        btn('时间到，交棒', 414, () => send('read'))
+        glyph('moon', 52, 437, 12, accent)
+    } else if (r.owner === r.i) {
+        ;[0, 1].forEach(j => bigCard(cp[j + 1], ['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
+        label('剩余 ' + remaining() + ' 秒 · 最多三次选择', 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
+    } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
+    btn('离开本局', 560, () => send('leave'), 90, 180, false, 34)
+    glyph('house', 122, 577, 9, dim)
 }
 
 const rules = require('./rules')
@@ -70,19 +356,19 @@ function invite(id) {
 }
 
 
-const aiNames=['稳健派AI','亲情派AI','追梦派AI']
-function solo(){S.solo=true;local(3);S.user=0;S.state=rules.view(S.local,0);toast('单人模式：两位AI队友陪你接力')}
-function aiTurn(){
- if(!S.solo||!S.local||S.end)return
- let r=S.local;if(r.step>=15)return
- if(r.owner<0&&r.last!==1&&r.last!==2){rules.act(r,1,{op:'claim',round:r.turn,step:r.step},Date.now())}
- if(r.owner===1||r.owner===2){
-  let fav=r.owner===1?1:2 // 亲情/梦想
-  for(let n=0;n<3&&r.owner>=0&&r.step<15;n++){
-   let q=rules.view(r,r.owner).q;rules.act(r,r.owner,{op:'move',round:r.turn,step:r.step,v:Math.random()<.7?fav%2:1-fav%2},Date.now())
-  }
-  S.state=rules.view(r,0);S.history=S.state.history;passed('move');save()
- }
+const aiNames = ['稳健派AI', '亲情派AI', '追梦派AI']
+function solo() { S.solo = true; local(3); S.user = 0; S.state = rules.view(S.local, 0); toast('单人模式：亲情派与追梦派 AI 陪你接力') }
+function aiTurn() {
+    if (!S.solo || !S.local || S.end) return
+    let r = S.local; if (r.step >= 15) return
+    if (r.owner < 0 && r.last !== 1 && r.last !== 2) { rules.act(r, 1, { op: 'claim', round: r.turn, step: r.step }, Date.now()) }
+    if (r.owner === 1 || r.owner === 2) {
+        let fav = r.owner === 1 ? 1 : 2 // 亲情/梦想
+        for (let n = 0; n < 3 && r.owner >= 0 && r.step < 15; n++) {
+            let q = rules.view(r, r.owner).q; rules.act(r, r.owner, { op: 'move', round: r.turn, step: r.step, v: Math.random() < .7 ? fav % 2 : 1 - fav % 2 }, Date.now())
+        }
+        S.state = rules.view(r, 0); S.history = S.state.history; passed('move'); save()
+    }
 }
 
 function local(n) {
@@ -167,23 +453,19 @@ function enter() {
     illustration();
     heading('选择玩法')
     if (S.invitation) {
-        choices([
-            ['接受邀请并替换本局', () => {
-                let id = S.invitation;
-                reset();
-                S.active = true;
-                S.invitation = id;
-                send('join')
-            }],
-            ['取消', () => delete S.invitation]
-        ], 380);
+        bigCard('接受邀请并替换本局', '接过这根棒，续写他的人生', 380, () => {
+            let id = S.invitation;
+            reset();
+            S.active = true;
+            S.invitation = id;
+            send('join')
+        }, 'heart', accent, 0)
+        bigCard('取消', '先让胶片停一停', 435, () => delete S.invitation, 'moon', '#8ecae6', 1)
         return
     }
-    choices([
-        ['单人模式 · AI队友', solo],
-        ['同机传递 · ' + seats + ' 人', () => local(seats)],
-        ['微信好友 · 创建房间', () => send('create')]
-    ], 380)
+    bigCard('单人模式 · AI队友', '亲情派与追梦派陪你接力', 380, solo, 'star', accent, 0)
+    bigCard('同机传递 · ' + seats + ' 人', '一台手机，三个人过一生', 435, () => local(seats), 'phone', '#ffd166', 1)
+    bigCard('微信好友 · 创建房间', '拉好友一起续写人生', 490, () => send('create'), 'heart', '#8ecae6', 2)
     label('好友房间保留 24 小时，需要已部署云开发', 180, 580, 13, dim)
 }
 
@@ -204,10 +486,34 @@ function switchUser(i) {
     S.user = i;
     S.state = rules.view(S.local, i);
     S.cover = true
+    fx.curtainKey = 'cur' + Date.now() + '-' + i
+    setFx(fx.curtainKey)
 }
 
 function curtain() {
+    let p = easeOut(anim(fx.curtainKey || 'cur', 620))
+    ell(180, 196, 118, 96, 'rgba(255,154,136,.13)')
+    for (let side of [-1, 1]) {
+        let w = 26 + 58 * p, x = side < 0 ? 0 : 360 - w
+        box(x, 46, w, 584, '#4a2c33')
+        for (let k = 1; k < 5; k++) line(x + w * k / 5, 46, x + w * k / 5 + side * 4, 630, 'rgba(0,0,0,.35)', 5)
+        box(side < 0 ? w - 5 : x, 46, 5, 584, '#ffd166')
+    }
+    box(0, 46, 360, 30, '#4a2c33')
+    for (let k = 0; k < 12; k++) dot(15 + k * 30, 76, 9, '#4a2c33')
+    line(0, 82, 360, 82, '#ffd166', 3)
+    // 接力棒从上一人飞到下一人头像
+    let fly = easeOut(clamp(p * 1.25, 0, 1))
+    avatar(96, 210, 24, ((S.user + seats - 1) % seats) + 1, 0)
+    let pop = easeBack(clamp(p * 1.3 - .2, 0, 1))
+    avatar(264, 210, 30 * pop, S.user + 1, 1)
+    fullRing(264, 210, 37 * pop, accent, 3)
+    let bx = 96 + fly * 168, by = 176 - Math.sin(fly * Math.PI) * 34
+    c.save(); c.translate(bx, by); c.rotate(-.7 + fly * .5)
+    box(-20, -5, 40, 10, '#e8b64c', 5); box(-20, -5, 11, 10, accent, 4); box(9, -5, 11, 10, accent, 4); c.restore()
+    label('胶片换人，故事继续', 180, 262, 13, '#ffd166')
     heading('请交给 ' + (S.user + 1) + ' 号玩家');
+    label(['「这一分钟，交给你了。」', '「替他好好选，别回头。」', '「我走到的地方，你接着走。」'][S.user % 3], 180, 340, 13, dim)
     btn('我已接过手机', 380, () => S.cover = false, 18, 324, true)
 }
 
@@ -386,6 +692,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -616,6 +966,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

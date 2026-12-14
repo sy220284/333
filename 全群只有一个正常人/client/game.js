@@ -1,28 +1,182 @@
 const title = "全群只有一个正常人"
 const accent = '#d5b6ff',
     seats = 4,
-    intro = '五轮匿名选择，人人都有秘密任务。\n你有多了解身边这群人？',
-    help = '同机四人轮流传递，好友房支持 3 至 20 人。房主开始后锁定座位。\n按自己的秘密任务投票，每轮成功得一分，最后一席的下一位是 1 号。三分钟后可结算未完成投票，缺席不得分。\n揭晓三十秒后，任一席均可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
+    intro = '五轮匿名投票，人人揣着秘密任务。\n到底谁在装正常，谁是真·显眼包？',
+    help = '同机四人轮流传递，好友房支持 3 至 20 人，房主开始后锁定座位。\n每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓会公布票数、翻开全员任务，并点名本轮「最像正常人」的席位。\n揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
 
 function fresh() {
     return {}
 }
 
-function art() {
-    for (let i = 0; i < 5; i++) {
-        let x = 55 + i * 62,
-            y = 146 + Math.sin(T * 2 + i) * 14;
-        box(x - 25, y - 32, 50, 74, [accent, '#ed8793', '#65baba', '#ffbd64', '#8895ff'][i], 24);
-        for (let j of [-1, 1]) dot(x + 8 * j, y, 4, dark);
-        line(x - 6, y + 16, x + 6, y + 14, dark)
+// —— 派对吐槽风文案层（只改 client 显示，不动 rules 接口）——
+const qPolish = {
+    '只能留下一种超能力': '超能力大清仓，只能带走一种',
+    '全群一起开店，你做什么': '全群合伙开店，你负责哪一摊',
+    '独自住进古堡，最怕听到': '一个人住古堡，半夜最怕听见',
+    '聚会有人迟到一小时': '饭局有人迟到整整一小时',
+    '突然中奖，第一件事': '突然中了大奖，第一件事是',
+    '醒来发现成了猫': '一觉醒来，你变成了一只猫',
+    '只剩一张船票，你给谁': '船要开了，只剩最后一张票',
+    '老板发来“在吗”': '深夜，老板发来一句「在吗」',
+    '用一年假期做一件事': '白捡一年假期，你拿它干什么',
+    '朋友把你忘了怎么办': '好朋友突然不记得你了',
+    '你们三人合租一座岛，谁先醒？': '三人合租一座岛，谁先睁眼',
+    '穿回古代，只能带一样东西': '穿越回古代，行李只能带一件',
+    '哪条朋友圈最想删掉？': '哪条朋友圈是你的人生污点',
+    '假如时间静止十分钟': '全世界暂停十分钟，你先干嘛',
+    '只能在群里保留一种功能': '群功能大裁员，只能留一个',
+    '如果猫会说话，第一句是？': '你家猫开口说话，第一句是',
+    '朋友开了火锅店，你会': '朋友火锅店开业，你怎么捧场',
+    '凌晨收到神秘包裹': '凌晨三点，门口多了个包裹',
+    '十年后的聚会，谁最晚到？': '十年后聚会，谁压轴迟到',
+    '全员参加运动会，你报哪项？': '全群运动会，你报哪个项目',
+    '你变成了群里的一个物件': '你变成了群聊里的一个物件',
+    '大家一起拍电影，你抢什么岗位？': '全群拍电影，你抢哪个岗位',
+    '一次免单机会给谁？': '天降一次免单，你送给谁',
+    '突然失去手机一天': '手机被没收整整一天',
+    '必须放弃一种味道': '味觉大清仓，必须扔掉一种',
+    '世界只剩一种天气': '天气预报只剩一种天气',
+    '朋友在台上忘词，你会': '朋友在台上忘词，空气凝固了',
+    '从明天开始，哪种天赋最有用？': '明天起白送一种天赋，选哪个',
+    '聚餐只剩最后一块蛋糕': '桌上只剩最后一块蛋糕',
+    '在博物馆过夜，选哪个展厅？': '博物馆过夜，你睡哪个展厅'
+}
+const taskFlavor = {
+    '孤胆派': ['全场就你一个显眼包', '选一个没人跟你撞的答案，孤独但得分'],
+    '随大流': ['混在人群里最安全', '选中票数最高的那项，装得越像越好'],
+    '默契派': ['跟下家心有灵犀', '和下一席选得一模一样，默契拉满'],
+    '双生派': ['找个搭子一起显眼', '恰好两个人选这一项，多一个都不行'],
+    '逆流派': ['偏不跟大部队走', '选票数低于最高票的那项，低调得分'],
+    '镜像派': ['跟上家划清界限', '和上一席选得不一样，拒绝复制粘贴']
+}
+const seatCols = ['#ff8fab', '#ffd166', '#8ecae6', '#b8f1cc', '#d5b6ff', '#ffb38a']
+const optCols = ['#ff8fab', '#ffd166', '#8ecae6']
+
+function ell(x, y, rx, ry, color) {
+    c.save(); c.translate(x, y); c.scale(rx, ry); c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.restore()
+}
+function ringArc(x, y, r, frac, color, w) {
+    c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(frac, 0, 1)); c.strokeStyle = color; c.lineWidth = w || 4; c.lineCap = 'round'; c.stroke()
+}
+function fullRing(x, y, r, color, w) {
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.strokeStyle = color; c.lineWidth = w || 3; c.stroke()
+}
+function glyph(kind, x, y, s, color) {
+    if (kind === 'clock') { fullRing(x, y, s, color, 3); line(x, y, x, y - s * .62, color, 3); line(x, y, x + s * .45, y + s * .2, color, 3) }
+    else if (kind === 'heart') { dot(x - s * .38, y - s * .25, s * .42, color); dot(x + s * .38, y - s * .25, s * .42, color); poly([x - s * .78, y - s * .05, x + s * .78, y - s * .05, x, y + s * .95], color) }
+    else if (kind === 'cat') { dot(x, y + s * .15, s * .72, color); poly([x - s * .65, y - s * .25, x - s * .5, y - s * .95, x - s * .05, y - s * .45], color); poly([x + s * .65, y - s * .25, x + s * .5, y - s * .95, x + s * .05, y - s * .45], color); dot(x - s * .26, y + s * .1, s * .1, dark); dot(x + s * .26, y + s * .1, s * .1, dark) }
+    else if (kind === 'coin') { dot(x, y, s, '#e8b64c'); fullRing(x, y, s * .68, '#b8860b', 2); label('¥', x, y + 1, s * 1.05, '#8a5a00', 'center', s * 2, true) }
+    else if (kind === 'boat') { poly([x - s, y + s * .35, x + s, y + s * .35, x + s * .62, y + s * .85, x - s * .62, y + s * .85], color); line(x, y + s * .35, x, y - s * .9, color, 3); poly([x, y - s * .9, x, y + s * .2, x + s * .72, y + s * .2], ink) }
+    else if (kind === 'cake') { box(x - s * .85, y - s * .1, s * 1.7, s * .8, color, 4); box(x - s * .85, y - s * .42, s * 1.7, s * .34, ink, 4); dot(x, y - s * .72, s * .26, '#ff5a76'); line(x, y - s * .5, x, y - s * .85, color, 2) }
+    else if (kind === 'phone') { box(x - s * .48, y - s * .9, s * .96, s * 1.8, color, 5); box(x - s * .34, y - s * .68, s * .68, s * 1.15, dark, 3); dot(x, y + s * .68, s * .12, dark) }
+    else if (kind === 'moon') { dot(x, y, s * .85, color); dot(x + s * .42, y - s * .3, s * .72, shade) }
+    else if (kind === 'book') { box(x - s * .75, y - s * .85, s * 1.5, s * 1.7, color, 3); line(x, y - s * .85, x, y + s * .85, dark, 2); line(x - s * .55, y - s * .4, x - s * .15, y - s * .4, dark, 2); line(x + s * .15, y - s * .4, x + s * .55, y - s * .4, dark, 2) }
+    else if (kind === 'sun') { dot(x, y, s * .55, '#ffd166'); for (let k = 0; k < 8; k++) { let a = k * Math.PI / 4; line(x + Math.cos(a) * s * .72, y + Math.sin(a) * s * .72, x + Math.cos(a) * s, y + Math.sin(a) * s, '#ffd166', 3) } }
+    else if (kind === 'chat') { box(x - s, y - s * .72, s * 2, s * 1.35, color, s * .45); poly([x - s * .3, y + s * .6, x + s * .35, y + s * .6, x - s * .05, y + s * 1.05], color); dot(x - s * .45, y - s * .05, s * .14, dark); dot(x, y - s * .05, s * .14, dark); dot(x + s * .45, y - s * .05, s * .14, dark) }
+    else if (kind === 'crown') { poly([x - s, y + s * .6, x - s, y - s * .35, x - s * .42, y + s * .08, x, y - s * .75, x + s * .42, y + s * .08, x + s, y - s * .35, x + s, y + s * .6], '#ffd166'); box(x - s, y + s * .6, s * 2, s * .28, '#e8b64c', 2) }
+    else if (kind === 'users') { avatar(x - s * .45, y, s * .62, 1, 1); avatar(x + s * .5, y + s * .12, s * .55, 3, 1) }
+    else if (kind === 'bolt') { poly([x + s * .25, y - s, x - s * .55, y + s * .15, x - s * .02, y + s * .15, x - s * .25, y + s, x + s * .55, y - s * .18, x + s * .02, y - s * .18], color) }
+    else { for (let k = 0; k < 5; k++) { let a = -Math.PI / 2 + k * Math.PI * 2 / 5; line(x, y, x + Math.cos(a) * s, y + Math.sin(a) * s, color, 3) } dot(x, y, s * .3, color) }
+}
+function optIcon(text, i) {
+    const t = String(text)
+    if (/时间|昨天|暂停|静止|迟到|一小时/.test(t)) return 'clock'
+    if (/猫/.test(t)) return 'cat'
+    if (/钱|中奖|免单|红包|辞职|会员/.test(t)) return 'coin'
+    if (/船|岛|海/.test(t)) return 'boat'
+    if (/吃|蛋糕|火锅|餐|试吃|试菜|盒饭|甜|辣|咸/.test(t)) return 'cake'
+    if (/手机|语音|表情|撤回|红点|朋友圈/.test(t)) return 'phone'
+    if (/睡|躺|觉|夜|躲/.test(t)) return 'moon'
+    if (/书|公告|百科|合照/.test(t)) return 'book'
+    if (/晴|天气|雪|雨/.test(t)) return 'sun'
+    if (/朋友|群|人心|认识|陌生人|聚会|客人|上门/.test(t)) return 'heart'
+    return ['bolt', 'star', 'chat'][i % 3]
+}
+function checkBadge(x, y, p) {
+    let s = easeBack(clamp(p, 0, 1))
+    if (s <= 0) return
+    dot(x, y, 9 * s, '#57d977'); fullRing(x, y, 9 * s, ink, 2)
+    line(x - 4 * s, y, x - 1 * s, y + 3.4 * s, dark, 2.6); line(x - 1 * s, y + 3.4 * s, x + 4.6 * s, y - 3.6 * s, dark, 2.6)
+}
+function seatXY(i, n, cx, cy, rx, ry) {
+    let a = -Math.PI / 2 + i * Math.PI * 2 / Math.max(n, 1)
+    return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]
+}
+// 投票桌：圆桌 + 席位头像围坐；active 高亮呼吸，votedFn 决定打勾，emptyFrom 起画空席
+function tableScene(r, cy, active, votedFn, emptyFrom) {
+    let n = Math.max(r.scores.length, emptyFrom || 0)
+    let rad = n <= 4 ? 20 : n <= 8 ? 16 : n <= 12 ? 12 : 9
+    ell(180, cy + 6, 132, 46, 'rgba(0,0,0,.35)')
+    ell(180, cy, 130, 45, '#5a3d63'); ell(180, cy - 3, 118, 39, '#7a5484'); ell(180, cy - 3, 96, 30, '#66456f')
+    for (let k = 0; k < 14; k++) { let a = k * Math.PI * 2 / 14 + T * .12; dot(180 + Math.cos(a) * 108, cy - 3 + Math.sin(a) * 34, 1.8, 'rgba(255,214,140,.75)') }
+    // 桌心票箱 + 问号卡
+    box(156, cy - 22, 48, 34, '#3c2a4d', 7); box(166, cy - 27, 28, 7, accent, 3)
+    label('?', 180, cy - 4, 20, accent, 'center', 40, true)
+    for (let i = 0; i < n; i++) {
+        let [x, y] = seatXY(i, n, 180, cy, 132, 47)
+        let bob = Math.sin(T * 2.4 + i * 1.6) * 2
+        if (emptyFrom && i >= r.scores.length) {
+            c.save(); c.setLineDash && c.setLineDash([4, 4]); fullRing(x, y, rad, dim, 2); c.restore()
+            label('空席', x, y, 10, dim); continue
+        }
+        if (i === active) {
+            let pulse = 1 + Math.sin(T * 4.2) * .09
+            c.globalAlpha = .32 + .18 * Math.sin(T * 4.2); dot(x, y + bob, (rad + 9) * pulse, accent); c.globalAlpha = 1
+            fullRing(x, y + bob, (rad + 5) * pulse, accent, 3)
+        }
+        dot(x, y + bob, rad + 2.5, seatCols[i % 6])
+        avatar(x, y + bob, rad, i + 1, votedFn && votedFn(i) ? 1 : 0)
+        if (n <= 10 || i === active) label(((r.names || [])[i] || (i + 1) + '号'), x, y + bob + rad + 10, 10, i === active ? accent : dim, 'center', 62, i === active)
+        if (votedFn && votedFn(i)) {
+            let key = 'chk' + r.round + '-' + i + '-' + (r.deadline || 0)
+            if (!fx[key]) setFx(key)
+            checkBadge(x + rad * .78, y + bob - rad * .78, anim(key, 420))
+        }
     }
+}
+function topBar(r) {
+    for (let k = 0; k < 5; k++) {
+        let x = 34 + k * 24
+        dot(x, 72, k === r.round ? 9 : 6.5, k < r.round ? '#57d977' : k === r.round ? accent : 'rgba(255,249,236,.22)')
+        if (k === r.round) label(String(k + 1), x, 72, 10, dark, 'center', 18, true)
+        if (k < 4) line(x + 9, 72, x + 15, 72, 'rgba(255,249,236,.3)', 2)
+    }
+    label(r.round >= 5 ? '决胜轮' : '第 ' + (r.round + 1) + ' / 5 轮', 34, 90, 11, dim, 'left', 110)
+    avatar(282, 74, 13, r.i + 1, 0)
+    label('你是 ' + ((r.names || [])[r.i] || (r.i + 1) + '号'), 300, 74, 13, accent, 'left', 56, true)
+}
+function bigCard(text, sub, y, fn, icon, color, delayKey, idx) {
+    btn('', y, fn, 18, 324)
+    let p = delayKey ? clamp(anim(delayKey, 950) * 1.45 - (idx || 0) * .17, 0, 1) : 1
+    let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 44 : -44)
+    box(18 + dx, y, 324, 46, shade, 14)
+    box(18 + dx, y, 8, 46, color, 4)
+    dot(52 + dx, y + 23, 16, color)
+    glyph(icon, 52 + dx, y + 23, 10, dark)
+    label(text, 80 + dx, sub ? y + 16 : y + 23, 16, ink, 'left', 238, true)
+    if (sub) label(sub, 80 + dx, y + 34, 11, dim, 'left', 238)
+    label('›', 326 + dx, y + 23, 22, color, 'center', 20, true)
+}
+
+function art() {
+    ell(180, 158, 128, 42, '#5a3d63'); ell(180, 154, 104, 33, '#7a5484')
+    box(154, 128, 52, 38, '#3c2a4d', 8); label('?', 180, 147, 24, accent, 'center', 44, true)
+    for (let i = 0; i < 5; i++) {
+        let [x, y] = seatXY(i, 5, 180, 152, 128, 46)
+        let bob = Math.sin(T * 2.6 + i * 1.7) * 3
+        dot(x, y + bob, 21, seatCols[i]); avatar(x, y + bob, 18.5, i + 1, i === 2 ? 0 : 1)
+        if (i % 2 === 0) glyph('chat', x + 26, y + bob - 22, 9, ink)
+    }
+    glyph('crown', 180, 84 + Math.sin(T * 3) * 3, 13, '#ffd166')
 }
 
 function passed(op) {
     let r = S.state
     if (r.phase === 'end') {
-        let m = Math.max(...r.scores);
-        sfx('win');return finish(r.scores.map((s, i) => s === m ? ((r.names||[])[i]||(i+1)+'号') : '').filter(Boolean).join('、') + ' 获胜', '最高 ' + m + ' 分。\n各席得分 ' + r.scores.join(' · ') + '。\n打开记录查看五轮身份与选择。')
+        let m = Math.max(...r.scores)
+        let winners = r.scores.map((s, i) => s === m ? ((r.names || [])[i] || (i + 1) + '号') : '').filter(Boolean).join('、')
+        sfx('win'); burst(180, 150, accent, 26)
+        return finish(winners + ' · 全群认证正常人', '主持人宣布：' + winners + ' 以 ' + m + ' 分封神，装得最像、算得最准。\n各席得分 ' + r.scores.join(' · ') + '，其余人等请自觉交出显眼包徽章。\n打开本局记录，复盘每一轮的任务与选择。')
     }
     if (S.local) {
         if (r.phase === 'vote' && ['vote', 'next', 'start'].includes(op)) switchUser(r.total);
@@ -33,31 +187,150 @@ function passed(op) {
     }
 }
 
+function revealData(r) {
+    let n = r.scores.length
+    let at = r.history.findIndex(s => s.indexOf('第' + (r.round + 1) + '轮') === 0)
+    let lines = at >= 0 ? r.history.slice(at + 1, at + 1 + n) : []
+    let counts = [0, 0, 0], rows = []
+    for (let j = 0; j < n; j++) {
+        let s = lines[j] || ''
+        let v = r.q[1].findIndex(o => s.indexOf(o) >= 0)
+        if (v >= 0) counts[v]++
+        rows.push({ task: s.split(' ')[1] || '？？？', choice: v >= 0 ? r.q[1][v] : '缺席', scored: /\+1$/.test(s) })
+    }
+    return { counts, rows }
+}
+function hostQuip(r, counts, rows) {
+    let n = r.scores.length, top = Math.max(...counts), scored = rows.filter(x => x.scored).length
+    if (top === n) return '主持人：全员一致！你们是不是提前对过答案？'
+    if (counts.every(x => x === counts[0])) return '主持人：票数打平，群聊当场裂成几派。'
+    if (scored === 0) return '主持人：全员任务翻车，这轮没人是正常人。'
+    if (scored >= Math.ceil(n / 2)) return '主持人：过半人任务达成，演技集体在线。'
+    return ['主持人：有人装得很像，有人已经露馅了。', '主持人：这一票投得，比剧本杀还刺激。', '主持人：正常人的面具，正在悄悄松动。'][r.round % 3]
+}
+
 function panel(r) {
     if (S.cover) return curtain()
     if (r.phase === 'lobby') {
-        illustration();
+        sky('#2e2145', 54, 246)
+        tableScene(r, 168, r.i, null, Math.max(4, r.scores.length))
+        label('派对圆桌 · 等人上桌', 180, 84, 15, accent, 'center', 300, true)
         heading('已有 ' + r.scores.length + ' 人入座');
-        paragraph('你是 ' + (r.i + 1) + ' 号，满三人后由房主开局。', 354)
-        if (!r.i) btn('开始五轮博弈', 425, () => r.scores.length < 3 ? toast('请再邀请好友') : send('start'), 18, 324, true);
+        paragraph('你是 ' + (r.i + 1) + ' 号，满三人房主就能敲锣开局。', 354)
+        if (!r.i) btn('开始五轮博弈', 425, () => r.scores.length < 3 ? toast('人还没齐，再拉几个倒霉蛋') : send('start'), 18, 324, true);
+        else {
+            box(18, 425, 324, 46, shade, 14)
+            label('等房主敲锣' + '·'.repeat(1 + Math.floor(T * 2) % 3), 180, 448, 15, dim)
+        }
+        for (let k = 0; k < 3; k++) dot(156 + k * 24, 502, 7, k < r.scores.length ? '#57d977' : 'rgba(255,249,236,.2)')
+        label(r.scores.length >= 3 ? '人齐了，好戏开场' : '还差 ' + (3 - r.scores.length) + ' 人才能开局', 180, 528, 13, dim)
         return
     }
-    stats([(r.round >= 5 ? '决胜轮' : '第 ' + (r.round + 1) + ' / 5 轮'), '你是 ' + ((r.names||[])[r.i] || (r.i + 1) + '号')], 87)
     if (r.phase === 'reveal') {
-        heading('本轮揭晓', 154);
-        paragraph(r.history.slice(0, 1 + r.scores.length).join('\n'), 190);
+        let n = r.scores.length, data = revealData(r), counts = data.counts, rows = data.rows
+        sky('#2e2145', 54, 302)
+        topBar(r)
+        heading('本轮揭晓', 104)
+        label(hostQuip(r, counts, rows), 180, 128, 13, '#ffd166', 'center', 324)
+        let key = 'rev' + r.round + '-' + (r.deadline || 0)
+        if (!fx[key]) setFx(key)
+        let rp = anim(key, 1900)
+        r.q[1].forEach((o, i) => {
+            let y = 146 + i * 27, p = easeOut(clamp(rp * 1.7 - i * .14, 0, 1))
+            dot(34, y + 9, 11, optCols[i]); glyph(optIcon(o, i), 34, y + 9, 7, dark)
+            label(o, 52, y + 9, 13, ink, 'left', 96, true)
+            bar(152, y + 2, 138, 14, n ? counts[i] / n * p : 0, optCols[i])
+            if (p > .55) label(counts[i] + ' 票', 312, y + 9, 13 + 4 * easeBack(clamp((p - .55) / .45, 0, 1)), optCols[i], 'center', 52, true)
+        })
+        let top = Math.max(...counts)
+        let normals = rows.map((x, j) => counts[r.q[1].indexOf(x.choice)] === top && top > 0 ? ((r.names || [])[j] || (j + 1) + '号') : '').filter(Boolean)
+        let np = easeOut(clamp(rp * 1.6 - .45, 0, 1))
+        if (np > 0) {
+            c.globalAlpha = np; box(18, 230, 324, 26, 'rgba(255,209,102,.16)', 13)
+            glyph('crown', 42, 243, 9, '#ffd166')
+            label(counts.every(x => x === counts[0]) ? '本轮最像正常人：全员（卧底狂喜）' : '本轮最像正常人：' + normals.join('、'), 188, 243, 13, '#ffd166', 'center', 282, true)
+            c.globalAlpha = 1
+        }
+        let leader = r.scores.indexOf(Math.max(...r.scores))
+        let cols = n <= 6 ? n : n <= 12 ? Math.ceil(n / 2) : 5, cardW = (324 - (cols - 1) * 8) / cols
+        let cardH = n <= 6 ? 92 : n <= 12 ? 42 : 20
+        rows.forEach((row, j) => {
+            let cx = 18 + (j % cols) * (cardW + 8), cy = 264 + Math.floor(j / cols) * (cardH + 6)
+            let p = clamp(rp * 1.55 - .35 - j * .09, 0, 1)
+            let front = flipCard(cx, cy, cardW, cardH, easeOut(p), p > .5 ? shade : accent)
+            if (!front) { if (p > .04) label('?', cx + cardW / 2, cy + cardH / 2, 20, dark, 'center', cardW * .6, true); return }
+            let jump = row.scored ? Math.abs(Math.sin(T * 5 + j)) * 6 : 0
+            if (n <= 6) {
+                if (j === leader) glyph('crown', cx + cardW / 2, cy + 12 - jump * .4, 9, '#ffd166')
+                avatar(cx + cardW / 2, cy + 30 - jump, 15, j + 1, row.scored ? 1 : -1)
+                label(((r.names || [])[j] || (j + 1) + '号'), cx + cardW / 2, cy + 52, 11, ink, 'center', cardW - 6, true)
+                label(row.task, cx + cardW / 2, cy + 66, 11, accent, 'center', cardW - 4, true)
+                label(row.choice + (row.scored ? ' +1' : ''), cx + cardW / 2, cy + 80, 10, row.scored ? '#57d977' : dim, 'center', cardW - 4)
+                label('累计 ' + r.scores[j], cx + cardW - 4, cy + 11, 9, dim, 'right', 44)
+            } else if (n > 12) {
+                avatar(cx + 13, cy + cardH / 2, 8, j + 1, row.scored ? 1 : 0)
+                label((j + 1) + '号 ' + row.task.slice(0, 2) + (row.scored ? ' +1' : ''), cx + 25, cy + cardH / 2, 9, row.scored ? '#57d977' : ink, 'left', cardW - 27, true)
+            } else {
+                avatar(cx + 16, cy + cardH / 2 - jump * .5, 12, j + 1, row.scored ? 1 : 0)
+                label((j + 1) + '号 ' + row.task + (row.scored ? ' +1' : ''), cx + 32, cy + 15, 10, ink, 'left', cardW - 34, true)
+                label(row.choice + ' · 累计' + r.scores[j], cx + 32, cy + 30, 9, dim, 'left', cardW - 34)
+            }
+            if (row.scored) checkBadge(cx + cardW - 11, cy + 11, clamp(p * 2 - .8, 0, 1))
+        })
+        if (rp > .82 && !fx[key + 'burst']) { setFx(key + 'burst'); burst(18 + (leader % cols) * (cardW + 8) + cardW / 2, 282, '#ffd166', 22); sfx('good') }
         btn('查看全员答案', 364, () => openPage('本局记录'));
-        label('累计得分  '+r.scores.join(' · '),180,322,14,accent)
-        if (!r.i||Date.now()+(S.offset||0)>=r.handoff) btn('下一轮', 431, () => send('next'), 18, 324, true);
+        if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) btn('下一轮', 431, () => send('next'), 18, 324, true);
+        else {
+            let wait = Math.max(0, Math.ceil((r.handoff - Date.now() - (S.offset || 0)) / 1000))
+            box(18, 431, 324, 46, shade, 14); label(wait + ' 秒后全员可推进下一轮', 180, 454, 14, dim)
+        }
+        for (let k = 0; k < 18; k++) { c.globalAlpha = .55; box((k * 61) % 360, 492 + ((k * 37 + T * 30) % 52), 5, 8, seatCols[k % 6], 2) }
+        c.globalAlpha = 1
+        label('累计得分  ' + r.scores.join(' · '), 180, 562, 13, accent)
         return
     }
-    box(18, 130, 324, 77, shade, 18);
-    label(r.role, 180, 168, 17, accent);
-    heading(r.q[0], 247);
-    label(r.total + ' / ' + r.scores.length + ' 已投票 · 剩余 ' + remaining() + ' 秒', 180, 293, 14, dim)
-    if (!remaining()) btn('结算本轮', 380, () => send('timeout'), 18, 324, true)
-    else if (r.voted) paragraph('已锁定，刷新查看其他人的进度。', 383)
-    else choices(r.q[1].map((s, i) => [s, () => send('vote', i)]), 343)
+    // 投票阶段：圆桌 + 秘密任务翻牌 + 三张选项大卡
+    sky('#2e2145', 54, 284)
+    topBar(r)
+    let votedFn = i => S.local ? i < r.total : (i === r.i && r.voted)
+    tableScene(r, 140, r.i, votedFn, 0)
+    let tkey = 'task' + (r.deadline || 0) + '-' + r.i
+    if (!fx[tkey]) setFx(tkey)
+    let tp = easeOut(anim(tkey, 680))
+    let roleName = (r.role || '').slice(0, 3), flavor = taskFlavor[roleName] || ['', r.role || '']
+    flipCard(18, 198, 324, 48, tp, tp > .5 ? shade : accent)
+    if (tp <= .5) label('秘密任务 · 封印解除中', 180, 222, 14, dark, 'center', 300 * Math.max(.2, Math.abs(Math.cos(tp * Math.PI))), true)
+    else {
+        box(18, 198, 8, 48, accent, 4); glyph('chat', 48, 222, 12, accent)
+        label('秘密任务 · ' + roleName + '「' + flavor[0] + '」', 72, 214, 14, accent, 'left', 262, true)
+        label(flavor[1], 72, 233, 12, ink, 'left', 262)
+    }
+    heading(qPolish[r.q[0]] || r.q[0], 268)
+    let n = r.scores.length, left = remaining()
+    label('已投 ' + r.total + '/' + n, 18, 300, 13, dim, 'left', 80, true)
+    bar(86, 294, 176, 12, n ? r.total / n : 0, '#57d977')
+    fullRing(306, 300, 15, 'rgba(255,249,236,.2)', 4)
+    ringArc(306, 300, 15, left / 180, left <= 30 ? '#ff5a76' : accent, 4)
+    label(String(left), 306, 300, 11, left <= 30 ? '#ff5a76' : ink, 'center', 28, true)
+    label(r.total >= n ? '票齐了，马上开奖' : '还差 ' + (n - r.total) + ' 票，主持人已经在嗑瓜子了', 180, 324, 12, dim)
+    if (!left) {
+        label('时间到，没投票的自动缺席', 180, 360, 13, '#ff5a76')
+        btn('结算本轮', 380, () => send('timeout'), 18, 324, true)
+        glyph('clock', 52, 403, 13, dark)
+    } else if (r.voted) {
+        let key = 'stamp' + (r.deadline || 0) + '-' + r.i
+        if (!fx[key]) { setFx(key); floatText('票已进箱！', '#57d977') }
+        let sp = easeBack(anim(key, 520))
+        let drop = clamp(anim(key, 900), 0, 1)
+        box(126, 452, 108, 44, '#3c2a4d', 9); box(158, 444, 44, 10, accent, 4)
+        box(150, 356 + easeOut(drop) * 82, 60, 38, ink, 5); poly([150, 356 + easeOut(drop) * 82, 210, 356 + easeOut(drop) * 82, 180, 380 + easeOut(drop) * 82], dim)
+        c.save(); c.translate(258, 402); c.rotate(-.22); c.globalAlpha = clamp(sp, 0, 1)
+        box(-52 * sp, -20 * sp, 104 * sp, 40 * sp, 'rgba(87,217,119,.16)', 8); fullRing(0, 0, 1, 'rgba(0,0,0,0)', 0)
+        label('已锁定', 0, 0, 19 * sp, '#57d977', 'center', 100, true); c.restore(); c.globalAlpha = 1
+        paragraph('票已进箱，想反悔？门都没有。\n等其他人投完，马上翻牌揭晓。', 516)
+    } else {
+        r.q[1].forEach((s, i) => bigCard(s, ['选它的人，通常有点故事', '这一票，投的是态度', '别犹豫，犹豫就露馅'][i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
+    }
 }
 
 const rules = require('./rules')
@@ -165,22 +438,18 @@ function enter() {
     illustration();
     heading('选择玩法')
     if (S.invitation) {
-        choices([
-            ['接受邀请并替换本局', () => {
-                let id = S.invitation;
-                reset();
-                S.active = true;
-                S.invitation = id;
-                send('join')
-            }],
-            ['取消', () => delete S.invitation]
-        ], 380);
+        bigCard('接受邀请并替换本局', '上桌！别让全群等你', 380, () => {
+            let id = S.invitation;
+            reset();
+            S.active = true;
+            S.invitation = id;
+            send('join')
+        }, 'users', optCols[0], null, 0)
+        bigCard('取消', '先在门外偷听一会儿', 435, () => delete S.invitation, 'moon', optCols[2], null, 1)
         return
     }
-    choices([
-        ['同机传递 · ' + seats + ' 人', () => local(seats)],
-        ['微信好友 · 创建房间', () => send('create')]
-    ], 380)
+    bigCard('同机传递 · ' + seats + ' 人', '一台手机，轮流装正常', 380, () => local(seats), 'phone', optCols[0], null, 0)
+    bigCard('微信好友 · 创建房间', '拉全群下水，3 至 20 人', 435, () => send('create'), 'users', optCols[1], null, 1)
     label('好友房间保留 24 小时，需要已部署云开发', 180, 525, 13, dim)
 }
 
@@ -201,10 +470,31 @@ function switchUser(i) {
     S.user = i;
     S.state = rules.view(S.local, i);
     S.cover = true
+    fx.curtainKey = 'cur' + Date.now() + '-' + i
+    setFx(fx.curtainKey)
 }
 
 function curtain() {
+    let p = easeOut(anim(fx.curtainKey || 'cur', 620))
+    ell(180, 196, 118, 96, 'rgba(213,182,255,.13)')
+    // 两侧幕布滑入合拢，只遮边缘不挡标题与按钮
+    for (let side of [-1, 1]) {
+        let w = 26 + 58 * p, x = side < 0 ? 0 : 360 - w
+        box(x, 46, w, 584, '#4a2440')
+        for (let k = 1; k < 5; k++) line(x + w * k / 5, 46, x + w * k / 5 + side * 4, 630, 'rgba(0,0,0,.35)', 5)
+        box(side < 0 ? w - 5 : x, 46, 5, 584, '#ffd166')
+    }
+    box(0, 46, 360, 30, '#4a2440')
+    for (let k = 0; k < 12; k++) dot(15 + k * 30, 76, 9, '#4a2440')
+    line(0, 82, 360, 82, '#ffd166', 3)
+    let pop = easeBack(clamp(p * 1.25, 0, 1))
+    avatar(180, 196, 40 * pop, S.user + 1, 1)
+    fullRing(180, 196, 47 * pop, accent, 3)
+    let fly = easeOut(clamp(p * 1.3 - .15, 0, 1))
+    glyph('phone', 66 + fly * 228, 118 - Math.sin(fly * Math.PI) * 26, 13, ink)
+    label('幕布落下，秘密交接中', 180, 262, 13, '#ffd166')
     heading('请交给 ' + (S.user + 1) + ' 号玩家');
+    label('其他人自觉转头，偷看的自动变显眼包', 180, 340, 12, dim)
     btn('我已接过手机', 380, () => S.cover = false, 18, 324, true)
 }
 
@@ -383,6 +673,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -613,6 +947,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

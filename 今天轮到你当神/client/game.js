@@ -1,7 +1,7 @@
 const title = "今天轮到你当神"
 const accent = '#9fe9af',
-    intro = '山海之间，住着两支小小的部族。\n你降下的神迹，会成为他们的神话。',
-    help = '点星球左右两侧选择部族，赐予雨水、火种或白鸭，每次推进一百年。\n雨水恢复森林，火种提升知识但消耗森林，白鸭带来信仰与食物。森林过少时人口会锐减。两族信仰太悬殊会引发迁徙。\n让两族共同活过 20 个世纪，并把知识提升到合计 15。'
+    intro = '山海初开，两支小小的部族隔海相望。\n西岸拜青芦，东岸敬燧石——而你，是他们头顶唯一的神。',
+    help = '点星球左右两侧选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。森林枯竭时人口锐减；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，知识合计达到 15，神话才算写完。'
 
 function fresh() {
     return {
@@ -11,45 +11,255 @@ function fresh() {
             [12, 7, 1, 0],
             [12, 7, 1, 0]
         ],
-        event: '点星球左侧或右侧，选中部族',
+        event: '神谕未至：点星球左侧或右侧，选中一族',
         seed: Math.floor(Date.now()/86400000)
     }
 }
 
-function art() {
-    dot(180, 153, 91, '#374765');
-    dot(180, 153, 85, '#508caa')
-    S.tribes.forEach(([p, f, k, b], i) => {
-        let x = 139 + i * 82;
-        dot(x, 154, 39, f < 4 ? '#b49169' : '#67a577')
-        for (let j = 0; j < Math.min(f, 9); j++) tree(x - 23 + j * 37 % 48, 136 + j * 17 % 48, 9, '#b1df86')
-        if (p) house(x, 165, 10 + Math.min(7, k), i ? '#e97859' : '#8271a1')
-        for (let j = 0; j < Math.min(10, p / 4); j++) dot(x - 23 + j * 13 % 45, 175 + Math.sin(T * 4 + j) * 3, 3, ink)
-        if (b) {
-            dot(x + 13, 149, 7, accent);
-            dot(x + 18, 143, 4, accent);
-            box(x + 20, 143, 5, 2, '#ee8834')
-        }
-        if (i === S.k) poly([x - 7, 94, x + 7, 94, x, 104], accent)
+// —— 神话叙事层：部族名号/图腾/神迹台词（只改文案，不改规则数值）——
+const TRIBES = [
+    { name: '西岸 · 芦汀族', short: '芦汀族', totem: '青芦', col: '#7fd8b0', roof: '#8271a1', ground: ['#b49169', '#7fae6d', '#4f9e63'] },
+    { name: '东岸 · 燧原族', short: '燧原族', totem: '赤燧', col: '#ffb37a', roof: '#e97859', ground: ['#b98a5e', '#93a95e', '#5d9e57'] }
+]
+const MIRACLE_TXT = [
+    ['雨幕垂落，干裂的大地张口饮水', '圣湖涨起，芦苇向天空行礼', '甘霖敲打屋顶，像神在数人头', '溪流改道，鱼群游进祭坛'],
+    ['第一簇火在陶窑里睁开眼睛', '火光爬上山脊，夜晚退后一步', '燧石相击，星星落进人间', '窑火不熄，孩子学会了数数'],
+    ['白鸭振翅而降，嘎声如雷', '鸭先知巡游圣湖，众人屏息', '白羽飘落，被供上祭坛', '鸭掌印留在泥里，是神的签名']
+]
+const COUNCIL_TXT = [
+    '芦汀长老说：「水往低处走，人往活处走。」',
+    '燧原长老说：「火要分着用，才不会烧到自己。」',
+    '鸭先知嘎了一声，长老们点头如捣蒜。'
+]
+
+// —— 动画状态（fx，不进存档、不改规则）——
+const G = { t: 0, type: -1, tribe: 0, mig: 0, migFrom: 0, cent: 0, sel: 0, parts: [] }
+const gProg = (t, dur) => t ? clamp((Date.now() - t) / dur, 0, 1) : 1
+const gEase = p => 1 - Math.pow(1 - p, 3)
+const gBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function gBurst(x, y, col, n = 16) {
+    for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: (Math.random() - .5) * 180, vy: -Math.random() * 160 - 30, t: Date.now(), col })
+    G.parts = G.parts.slice(-140)
+}
+function gDrawParts() {
+    G.parts = G.parts.filter(b => Date.now() - b.t < 900)
+    G.parts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.col)
     })
-    dot(180 + 135 * Math.sin(T * .55), 154 + 35 * Math.cos(T * .55), 7, ink)
+    c.globalAlpha = 1
+}
+function gPerson(x, y, s, col, ph) {
+    const bob = Math.abs(Math.sin(T * 6 + ph)) * 2, sw = Math.sin(T * 6 + ph) * 3 * s
+    dot(x, y - 9 * s - bob, 3 * s, '#f6cfa5')
+    line(x, y - 6 * s - bob, x, y - bob, col, 3 * s)
+    line(x, y - bob, x - sw, y + 5 * s, col, 2.4 * s)
+    line(x, y - bob, x + sw, y + 5 * s, col, 2.4 * s)
+    line(x, y - 4 * s - bob, x + sw, y - 1 * s - bob, col, 2 * s)
+}
+function gDuck(x, y, s, flap, dir = 1) {
+    c.save(); c.translate(x, y); c.scale(dir * s, s)
+    c.fillStyle = '#fff9ec'; c.beginPath(); c.ellipse(0, 0, 13, 8, 0, 0, Math.PI * 2); c.fill()
+    poly([-12, -2, -19, -8, -11, 3], '#f1e6cf')
+    dot(11, -8, 6, '#fff9ec')
+    dot(13, -9, 1.4, dark)
+    poly([16, -9, 23, -7, 16, -5], '#ee8834')
+    const w = Math.sin(flap) * 9
+    c.fillStyle = '#efe3c8'; c.beginPath(); c.ellipse(-2, -3 - Math.max(0, w) * .5, 9, 4.4, -.5 - w * .05, 0, Math.PI * 2); c.fill()
+    c.restore()
+}
+function gBar(x, y, w, frac, col) {
+    box(x, y, w, 7, 'rgba(0,0,0,.42)', 3.5)
+    if (frac > 0) box(x, y, Math.max(7, w * clamp(frac, 0, 1)), 7, col, 3.5)
+}
+
+function art() {
+    // 日月轮转：随世纪推进，世纪动画期间日月加速划过天幕
+    const centP = gEase(gProg(G.cent, 1400))
+    const phase = ((S.i % 4) + centP) / 4
+    const sunA = Math.PI * (0.08 + 0.84 * phase)
+    const sunX = 180 + 138 * Math.cos(sunA), sunY = 168 - 92 * Math.sin(sunA)
+    c.globalAlpha = .28; dot(sunX, sunY, 21, '#ffd166'); c.globalAlpha = 1
+    dot(sunX, sunY, 13, '#ffe29a')
+    const moonX = 180 - 138 * Math.cos(sunA), moonY = 168 - 92 * Math.sin(Math.PI - sunA) * .72
+    dot(moonX, Math.max(76, moonY), 9, ink); dot(moonX - 4, Math.max(76, moonY) - 3, 7.4, shade)
+    // 漂移的云
+    for (let j = 0; j < 4; j++) {
+        const cx = ((j * 97 + T * (5 + j * 2)) % 400) - 20, cy = 78 + (j % 3) * 17
+        c.globalAlpha = .5; dot(cx, cy, 11, ink); dot(cx + 13, cy + 2, 8, ink); dot(cx - 13, cy + 3, 8, ink); c.globalAlpha = 1
+    }
+    // 中央海峡与波浪
+    box(12, 196, 336, 50, '#2e6f8e', 16)
+    for (let j = 0; j < 9; j++) {
+        const wx = 34 + j * 37, wy = 208 + (j % 3) * 11
+        c.strokeStyle = 'rgba(255,249,236,.4)'; c.lineWidth = 2; c.beginPath()
+        c.arc(wx + 6 * Math.sin(T * 2 + j), wy, 8, Math.PI * 1.08, Math.PI * 1.92); c.stroke()
+    }
+    // 石桥（迁徙之路）
+    c.strokeStyle = '#c9b18c'; c.lineWidth = 5; c.beginPath(); c.arc(180, 232, 34, Math.PI * 1.12, Math.PI * 1.88); c.stroke()
+    for (let j = 0; j <= 6; j++) {
+        const a = Math.PI * (1.14 + j * .12)
+        line(180 + 34 * Math.cos(a), 232 + 34 * Math.sin(a) - 4, 180 + 34 * Math.cos(a), 232 + 34 * Math.sin(a) + 3, '#a98f68', 3)
+    }
+    // 双岸实时演化
+    S.tribes.forEach(([p, f, k, b], i) => {
+        const cx = i ? 264 : 96, tr = TRIBES[i]
+        const gcol = tr.ground[f < 3 ? 0 : f < 8 ? 1 : 2]
+        if (i === 0) poly([14, 246, 20, 198, 52, 168, 118, 160, 154, 188, 162, 246], gcol)
+        else poly([346, 246, 340, 198, 308, 168, 242, 160, 206, 188, 198, 246], gcol)
+        // 信仰光柱：信仰越高，光柱越粗越亮，粒子向上升腾
+        if (b > 0 && p > 0) {
+            const h = 34 + Math.min(66, b * 7), w = 9 + Math.min(13, b * 1.4)
+            const gr = c.createLinearGradient(0, 172 - h, 0, 172)
+            gr.addColorStop(0, 'rgba(255,220,130,0)'); gr.addColorStop(1, 'rgba(255,220,130,' + Math.min(.62, .18 + b * .045) + ')')
+            box(cx - w / 2, 172 - h, w, h, gr, w / 2)
+            for (let j = 0; j < Math.min(10, b + 2); j++) {
+                const yy = 170 - ((T * 26 + j * 23) % h)
+                c.globalAlpha = .75 * (1 - (170 - yy) / h)
+                dot(cx + 7 * Math.sin(T * 3 + j * 2.1), yy, 1.9, '#ffe29a')
+            }
+            c.globalAlpha = 1
+        }
+        // 森林：随林地数值增减，枯竭时只剩枯桩
+        const trees = Math.min(14, Math.max(0, f))
+        for (let j = 0; j < trees; j++) {
+            const tx = cx - 54 + (j * 31 + i * 13) % 108, ty = 178 + (j * 19) % 40
+            tree(tx, ty, 7 + (j % 3) * 2.4, f < 4 ? '#a8a86a' : '#3f8f57')
+        }
+        if (f < 3) for (let j = 0; j < 4; j++) line(cx - 40 + j * 27, 196 + (j % 2) * 14, cx - 42 + j * 27, 184 + (j % 2) * 14, '#8a6a4a', 3)
+        // 聚落：房屋数量/大小随人口与知识生长，图腾柱立于中央
+        if (p > 0) {
+            const houses = 1 + Math.min(4, Math.floor(k / 3) + Math.floor(p / 26))
+            for (let j = 0; j < houses; j++) {
+                const hx = cx - 34 + j * 24 + (j % 2) * 6, hy = 196 + (j % 2) * 13
+                house(hx, hy, 8 + Math.min(6, k * .65), tr.roof)
+            }
+            line(cx, 190, cx, 158, '#8a5a33', 5)
+            if (i === 0) { line(cx, 160, cx - 8, 148, '#7fd8b0', 3); line(cx, 160, cx + 8, 148, '#7fd8b0', 3); line(cx, 158, cx, 144, '#b1df86', 3) }
+            else poly([cx, 142, cx + 7, 156, cx, 162, cx - 7, 156], '#ff8a5c')
+            // 知识星火绕图腾旋转
+            for (let j = 0; j < Math.min(7, k); j++) {
+                const a = T * 1.4 + j * 6.28 / Math.max(1, Math.min(7, k))
+                dot(cx + 17 * Math.cos(a), 156 + 8 * Math.sin(a), 2, '#ffe29a')
+            }
+        } else {
+            label('遗 迹', cx, 196, 15, dim, 'center', 90, true)
+            poly([cx - 22, 214, cx - 8, 190, cx + 4, 214], 'rgba(0,0,0,.35)')
+            poly([cx + 2, 214, cx + 16, 196, cx + 26, 214], 'rgba(0,0,0,.28)')
+        }
+        // 人口小人在岸边走动
+        const folks = Math.min(12, Math.ceil(p / 3))
+        for (let j = 0; j < folks; j++) {
+            const span = 104, raw = (j * 37 + T * (7 + j % 4) * (j % 2 ? 1 : -1)) % span
+            const fx2 = cx - 52 + (raw + span) % span
+            gPerson(fx2, 220 + (j % 3) * 8, .85, j % 3 ? tr.col : ink, j * 1.7 + i * 3)
+        }
+        // 本族圣鸭（信仰达标后常驻岸边）
+        if (b >= 3 && p > 0) gDuck(cx + (i ? -52 : 52), 232 + 2 * Math.sin(T * 2.4 + i), .72, T * (Math.sin(T * .8 + i) > .75 ? 16 : 2), i ? -1 : 1)
+        // 选中标记：呼吸光环 + 跳动箭头
+        if (i === S.k && p > 0) {
+            const pulse = 1 + .05 * Math.sin(T * 4) + .35 * (1 - gBack(gProg(G.sel, 450)))
+            c.save(); c.translate(cx, 202); c.scale(pulse, pulse * .42)
+            c.strokeStyle = accent; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 66, 0, Math.PI * 2); c.stroke(); c.restore()
+            const ay = 84 + 5 * Math.abs(Math.sin(T * 3.4))
+            poly([cx - 9, ay, cx + 9, ay, cx, ay + 12], accent)
+            label(tr.totem + '图腾', cx, 72, 12, accent, 'center', 110, true)
+        }
+    })
+    // 白鸭吉祥物：海峡游泳，偶尔振翅
+    const duckDir = Math.cos(T * .45) >= 0 ? 1 : -1
+    const flapFast = Math.sin(T * .7) > .72
+    c.strokeStyle = 'rgba(255,249,236,.45)'; c.lineWidth = 2
+    c.beginPath(); c.ellipse(180 + 36 * Math.sin(T * .45), 233 + 3 * Math.sin(T * 2), 17 + 4 * Math.sin(T * 3), 4.5, 0, 0, Math.PI * 2); c.stroke()
+    gDuck(180 + 36 * Math.sin(T * .45), 226 + 3 * Math.sin(T * 2), 1, T * (flapFast ? 18 : 2.4), duckDir)
+    // 神迹落点特效
+    const mp = gProg(G.t, 1600)
+    if (G.type >= 0 && mp < 1) {
+        const cx = G.tribe ? 264 : 96, a = 1 - mp
+        if (G.type === 0) { // 甘霖雨幕
+            c.globalAlpha = .85 * a
+            dot(cx - 26, 88, 17, '#5a6e82'); dot(cx, 80, 21, '#66798e'); dot(cx + 26, 88, 17, '#5a6e82')
+            c.strokeStyle = '#a8dcff'; c.lineWidth = 2.4
+            for (let j = 0; j < 34; j++) {
+                const rx = cx - 58 + (j * 37) % 116, ry = 96 + ((T * 300 + j * 53) % 96)
+                c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - 3, ry + 13); c.stroke()
+            }
+            for (let j = 0; j < 7; j++) {
+                c.strokeStyle = 'rgba(168,220,255,.7)'; c.beginPath()
+                c.ellipse(cx - 44 + j * 15, 214 + (j % 3) * 9, 4 + 7 * ((T * 1.6 + j * .3) % 1), 2.2, 0, 0, Math.PI * 2); c.stroke()
+            }
+            c.globalAlpha = 1
+        } else if (G.type === 1) { // 火种火光扩散
+            const gr = c.createRadialGradient(cx, 188, 4, cx, 188, 30 + 74 * gEase(mp))
+            gr.addColorStop(0, 'rgba(255,190,90,' + .8 * a + ')'); gr.addColorStop(1, 'rgba(255,110,50,0)')
+            dot(cx, 188, 30 + 74 * gEase(mp), gr)
+            for (let j = 0; j < 22; j++) {
+                const sx = cx - 40 + (j * 29) % 80, sy = 200 - ((T * 90 + j * 37) % 78)
+                c.globalAlpha = a * (1 - (200 - sy) / 84)
+                dot(sx + 6 * Math.sin(T * 5 + j), sy, 2.4, j % 3 ? '#ffb37a' : '#ffe29a')
+            }
+            c.globalAlpha = 1
+            const fh = 16 + 7 * Math.sin(T * 11)
+            poly([cx, 188 - fh, cx + 9, 190, cx - 9, 190], '#ff8a5c')
+            poly([cx, 188 - fh * .62, cx + 5, 190, cx - 5, 190], '#ffe29a')
+        } else { // 白鸭飞落
+            const e = gEase(mp)
+            const dx = 180 + (cx - 180) * e, dy = 66 + (206 - 66) * e - 44 * Math.sin(e * Math.PI)
+            for (let j = 1; j <= 6; j++) {
+                const fe = Math.max(0, e - j * .045)
+                c.globalAlpha = .65 * a
+                dot(180 + (cx - 180) * fe + 8 * Math.sin(T * 4 + j * 2), 66 + 140 * fe - 44 * Math.sin(fe * Math.PI) + j * 4, 2.6, ink)
+            }
+            c.globalAlpha = 1
+            gDuck(dx, dy, 1.25, T * 20, cx >= 180 ? 1 : -1)
+            if (mp > .78) {
+                c.strokeStyle = 'rgba(255,249,236,' + a + ')'; c.lineWidth = 2.4; c.beginPath()
+                c.ellipse(cx, 216, 12 + 30 * (mp - .78) * 4, 5 + 8 * (mp - .78) * 4, 0, 0, Math.PI * 2); c.stroke()
+            }
+        }
+    }
+    // 迁徙小人沿桥移动
+    const migP = gProg(G.mig, 2400)
+    if (migP < 1) {
+        const fromX = G.migFrom ? 264 : 96, toX = G.migFrom ? 96 : 264
+        for (let j = 0; j < 3; j++) {
+            const e = clamp(migP * 1.25 - j * .12, 0, 1), ee = gEase(e)
+            const mx = fromX + (toX - fromX) * ee
+            const my = 222 - 26 * Math.sin(clamp((mx - 146) / 68, 0, 1) * Math.PI) + j * 5
+            gPerson(mx, my, .95, TRIBES[G.migFrom].col, j * 2.2)
+            dot(mx + 6, my - 16, 2.6, ink) // 怀抱的鸭羽
+        }
+        label('渡海朝圣', 180, 176, 13, accent, 'center', 120, true)
+    }
+    gDrawParts()
 }
 
 
-const events=[['旱灾','两岸森林-2',t=>t[1]-=2],['丰年','两岸人口+3',t=>t[0]+=3],['瘟疫','人口-4',t=>t[0]=Math.max(0,t[0]-4)],['陨石','知识+2森林-1',t=>{t[2]+=2;t[1]--}],['潮汐','森林+2',t=>t[1]+=2],['流星雨','信仰+2',t=>t[3]+=2],['商队','知识+1',t=>t[2]++],['野火','森林-3',t=>t[1]-=3],['甘泉','人口+2森林+1',t=>{t[0]+=2;t[1]++}],['极光','信仰+3',t=>t[3]+=3],['渔汛','人口+2',t=>t[0]+=2],['地动','森林-1人口-2',t=>{t[1]--;t[0]=Math.max(0,t[0]-2)}]]
+const events=[['旱灾','大地龟裂·两岸森林-2',t=>t[1]-=2],['丰年','穗浪金黄·两岸人口+3',t=>t[0]+=3],['瘟疫','咳声过海·人口-4',t=>t[0]=Math.max(0,t[0]-4)],['陨石','天火坠林·知识+2森林-1',t=>{t[2]+=2;t[1]--}],['潮汐','海神还礼·森林+2',t=>t[1]+=2],['流星雨','群星垂泪·信仰+2',t=>t[3]+=2],['商队','驼铃过桥·知识+1',t=>t[2]++],['野火','山火夜行·森林-3',t=>t[1]-=3],['甘泉','石缝涌泉·人口+2森林+1',t=>{t[0]+=2;t[1]++}],['极光','天幕织锦·信仰+3',t=>t[3]+=3],['渔汛','银鳞满湾·人口+2',t=>t[0]+=2],['地动','大地翻身·森林-1人口-2',t=>{t[1]--;t[0]=Math.max(0,t[0]-2)}]]
 function seedRnd(n){let x=(S.seed||1)+n*7919;x=(x*9301+49297)%233280;return x/233280}
 function council(){
  const stage=S.i/5-1
- const projects=[['梯田 · 每回合两岸森林 +1','渡口 · 每四百年互换学识'],['灯塔 · 每次降雨带来移民','星图 · 赐火时传授对岸知识'],['神庙 · 白鸭赐予额外智慧','粮仓 · 避免森林枯竭时的饥荒']]
+ const projects=[['梯田 · 大地之阶（每回合两岸森林 +1）','渡口 · 双声之桥（每四百年互换学识）'],['灯塔 · 归航之眼（降雨带来移民）','星图 · 群星之书（赐火传授对岸知识）'],['神庙 · 白羽之殿（白鸭赐予额外智慧）','粮仓 · 丰年之腹（免于森林枯竭饥荒）']]
  box(12,310,336,300,dark)
- heading('两岸议会',345)
- paragraph('选择一项永久工程，每次只能建一项。',388)
- choices(projects[stage].map((s,k)=>[s,()=>{S.tech=(S.tech||[]).concat(stage*2+k);S.council=false;log('两岸合建'+s)}]),440)
+ heading('两岸议会 · 长老们的梦',345)
+ // 两位长老头像（程序化）分坐两侧
+ ;[0,1].forEach(i=>{
+   const ex=i?312:48, ey=352+2*Math.sin(T*2+i*2)
+   dot(ex,ey,17,'#f6cfa5')
+   c.save();c.beginPath();c.arc(ex,ey,17,Math.PI,0);c.fillStyle=i?'#8c8c8c':'#5a3a22';c.fill();c.restore()
+   dot(ex-6,ey+2,2,dark);dot(ex+6,ey+2,2,dark)
+   c.strokeStyle='#e8e2d4';c.lineWidth=4;c.beginPath();c.arc(ex,ey+9,8,.15*Math.PI,.85*Math.PI);c.stroke()
+   label(TRIBES[i].short+'长老',ex,378,11,TRIBES[i].col,'center',90,true)
+ })
+ paragraph(COUNCIL_TXT[stage]+'\n选择一项永久工程，每次只能建一项。',398,300,14)
+ choices(projects[stage].map((s,k)=>[s,()=>{S.tech=(S.tech||[]).concat(stage*2+k);S.council=false;log('两岸合建'+s);floatText('工程落成 · '+s.split('（')[0]);gBurst(180,470,accent,22)}]),440)
+ label('工程将写进两族共同的神话',180,566,13,dim)
 }
 function age(j) {
     let a = S.tribes[S.k],
         b = S.tribes[1 - S.k];
-    if (!a[0]) return toast('此地已经无人，请选择另一族')
+    if (!a[0]) return toast('此地只剩遗迹，请选择另一族')
     a[1] += [6, -2, 1][j];
     a[2] += [0, 3, 0][j];
     a[3] += [0, 0, 3][j]
@@ -60,13 +270,14 @@ function age(j) {
     if(has(3)&&j===1&&b[0])b[2]+=2
     if(has(4)&&j===2)a[2]+=3
     if(has(5))for(let t of S.tribes)if(t[0])t[1]=Math.max(4,t[1])
-    let msg = ['雨水汇成圣湖', '陶窑点燃了夜空', '白鸭被奉为月神'][j]
-    if (j === 2 && a[3] >= 6) msg = '鸭神的羽毛成了货币'
-    if (a[2] > 8 && a[3] > 3) msg = '学者开始用鸭羽绘制星图'
+    let msg = MIRACLE_TXT[j][(S.i + j) % MIRACLE_TXT[j].length]
+    if (j === 2 && a[3] >= 6) msg = '鸭羽成了货币，嘎声定价天下'
+    if (a[2] > 8 && a[3] > 3) msg = '学者以鸭羽为笔，绘制星图'
     if (a[3] - b[3] > 4 && b[0] > 4) {
         b[0] -= 3;
         a[0] += 3;
-        msg = '三人渡海来朝圣'
+        msg = '三人抱羽渡海：「神在对岸睁眼」'
+        G.mig = Date.now(); G.migFrom = 1 - S.k
     }
     for (let t of S.tribes) {
         if (!t[0]) continue;
@@ -75,27 +286,57 @@ function age(j) {
     }
     if (++S.i % 4 === 0 && a[0] && b[0]) {
         b[2]++;
-        msg += '，商旅带走了新知识'
+        msg += '，商旅带走新知识'
     }
     if(S.i%3===0&&S.i<20){let ev=events[Math.floor(seedRnd(S.i)*events.length)];S.tribes.forEach(t=>{if(t[0])ev[2](t)});msg+='；'+ev[0]+'：'+ev[1]}
-    if(S.i%5===0&&S.i<20)S.council=true;S.event = (S.k ? '东岸' : '西岸') + ' · ' + msg;
-    log(S.i * 100 + ' 年 ' + S.event)
-    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 ? (a[3]+b[3]>=24?'白羽神国':a[2]+b[2]>=55?'群星航路':'双星文明') : '海上遗迹', '人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '。\n' + S.event)
+    if(S.i%5===0&&S.i<20)S.council=true;S.event = TRIBES[S.k].short + ' · ' + msg;
+    log('第' + S.i + '世纪（' + S.i * 100 + '年）' + S.event)
+    G.t = Date.now(); G.type = j; G.tribe = S.k; G.cent = Date.now()
+    sfx(j === 1 ? 'good' : 'click'); if (j === 1) buzz()
+    floatText(['甘霖降临', '火种点亮', '白鸭临世'][j] + ' · ' + TRIBES[S.k].short, ['#a8dcff', '#ffb37a', ink][j])
+    gBurst(S.k ? 264 : 96, 186, ['#a8dcff', '#ffb37a', ink][j], 20)
+    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 ? (a[3]+b[3]>=24?'白羽神国':a[2]+b[2]>=55?'群星航路':'双星文明') : '海上遗迹', (a[0] && b[0] ? '两千年后，两岸灯火在海峡上连成一串星。\n芦汀的芦苇与燧原的火，写进了同一部神话。' : '潮水漫过祭坛，鸭羽沉入海底。\n神话没有写完，只剩遗迹替他们开口。') + '\n人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '，信仰 ' + (a[3] + b[3]) + '。\n' + S.event)
 }
 
 function play() {
-    sky();
+    sky(['#2b4a6b', '#3a5a7a', '#54486e', '#1d2f4a'][S.i % 4]);
     art();
     S.tribes.forEach((t, i) => {
-        hit(18 + i * 162, 64, 162, 180, () => S.k = i);
-        label((S.k === i ? '◆ ' : '') + (i ? '东岸' : '西岸') + '   人口 ' + t[0] + '   林 ' + t[1] + '   知 ' + t[2] + '   信 ' + t[3], 180, 269 + i * 26, 15, i === S.k ? accent : dim)
+        hit(18 + i * 162, 64, 162, 180, () => { S.k = i; G.sel = Date.now() });
+        // 两族数值条对照面板
+        const px = 18 + i * 168, tr = TRIBES[i], sel = S.k === i
+        box(px, 254, 156, 62, sel ? shade : 'rgba(0,0,0,.28)', 12)
+        if (sel) { c.strokeStyle = accent; c.lineWidth = 2; c.strokeRect(px + 1, 255, 154, 60) }
+        label((sel ? '◆ ' : '') + tr.name, px + 8, 267, 14, sel ? accent : dim, 'left', 104, true)
+        label('人口 ' + t[0], px + 148, 267, 13, ink, 'right', 62, true)
+        ;[['林', t[1], 15, '#7fd8b0'], ['知', t[2], 22, '#ffe29a'], ['信', t[3], 15, '#ffb3d9']].forEach(([n, v, mx, col], r) => {
+            label(n, px + 12, 284 + r * 12, 11, dim, 'center', 20)
+            gBar(px + 24, 280 + r * 12, 104, v / mx, col)
+            label(String(v), px + 146, 284 + r * 12, 11, col, 'right', 24, true)
+        })
     })
-    if(S.council)return council();heading('纪元 ' + S.i * 100 + ' / 2000 年', 336);
+    if(S.council)return council();heading('第 ' + S.i + ' 世纪 · 纪元 ' + S.i * 100 + ' / 2000 年', 336);
     paragraph(S.event, 371, 300, 14)
     let know=S.tribes[0][2]+S.tribes[1][2],faith=S.tribes[0][3]+S.tribes[1][3]
-    label('目标：双族存活 · 知识 '+know+'/15（群星55）· 信仰 '+faith+'/24',180,414,13,dim)
+    label('神谕目标：双族存活 · 知识 '+know+'/15（群星55）· 信仰 '+faith+'/24',180,414,13,dim)
     choices(['降下甘霖', '赐予火种', '放飞白鸭'].map((s, i) => [s, () => age(i)]), 436)
-    if(!S.tribes[0][0]||!S.tribes[1][0])btn('进入遗迹结算',610,()=>finish('海上遗迹','一族已消亡，神话在遗迹中沉睡。\n知识 '+know+'，信仰 '+faith),90,180,false,34)
+    // 神迹按钮图标与效果标注（只画不改点击区）
+    ;[459, 514, 569].forEach((cy, i) => {
+        if (i === 0) {
+            dot(46, cy - 5, 10, '#a8dcff'); dot(58, cy - 3, 8, '#a8dcff')
+            for (let j = 0; j < 3; j++) line(42 + j * 8, cy + 6 + 3 * Math.sin(T * 6 + j), 40 + j * 8, cy + 13 + 3 * Math.sin(T * 6 + j), '#a8dcff', 2.4)
+            label('森林 +6', 318, cy, 12, dim, 'right', 70)
+        } else if (i === 1) {
+            const fh = 15 + 4 * Math.sin(T * 10)
+            poly([52, cy - fh, 62, cy + 11, 42, cy + 11], '#ff8a5c')
+            poly([52, cy - fh * .55, 58, cy + 11, 46, cy + 11], '#ffe29a')
+            label('知识 +3 · 林 -2', 318, cy, 12, dim, 'right', 92)
+        } else {
+            gDuck(52, cy + 2 * Math.sin(T * 3), .85, T * 14, 1)
+            label('信仰 +3', 318, cy, 12, dim, 'right', 70)
+        }
+    })
+    if(!S.tribes[0][0]||!S.tribes[1][0])btn('为遗迹合上神话',610,()=>finish('海上遗迹','一族已消亡，潮水替神话合上最后一页。\n知识 '+know+'，信仰 '+faith),90,180,false,34)
 }
 
 
@@ -274,6 +515,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -504,6 +789,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

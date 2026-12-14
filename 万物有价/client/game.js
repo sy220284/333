@@ -1,7 +1,7 @@
 const title = "万物有价"
 const accent = '#eec888',
-    intro = '今晚，唯一的货币是寿命。\n落槌之前，你愿意为爱多付几年？',
-    help = '你有 80 年时间，十场暗拍。每轮先看两名对手的偏好，再调整出价。高于所有对手才成交，同价流拍。\n每场拍卖另耗一年。爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。同时获得序号相差三的两件拍品时，全项额外加二。\n每局可探价两次：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。拍品每局洗牌抽取，下方清单可看剩余拍品与目标缺口。'
+    intro = '槌声一落，余生易主。\n今晚十件拍品，件件拿命来换——你敢为哪一件，多付几年？',
+    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，两位对手各有偏爱，先看气泡再调整出价。高于所有对手才成交，同价流拍；每场拍卖另耗一年。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n每局可探价两次：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。拍品每局洗牌抽取，下方清单可看剩余拍品。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
 const lots = [
     ['一次久别重逢', 9, 0, 1],
     ['过目不忘', 0, 2, 8],
@@ -16,6 +16,20 @@ const lots = [
 ]
 
 const pool=[['一次久别重逢',9,0,1],['过目不忘',0,2,8],['永不熄灭的灵感',0,9,1],['故乡的一场雪',5,0,4],['无名画室',1,7,2],['环游世界的船票',1,0,9],['一次被原谅的机会',8,1,0],['一双巧手',2,8,0],['一封未来的回信',3,0,6],['和家人的最后一餐',9,1,0],['初恋的最后一面',8,0,2],['写完那本小说',0,9,2],['听懂所有语言',1,0,9],['童年夏天的蝉鸣',6,1,2],['一间面朝大海的书房',2,6,3],['登顶一次雪山',0,2,8],['被所有人原谅',7,1,1],['即兴演奏的天赋',0,8,2],['知道明天的天气',0,1,7],['与祖辈对谈一夜',7,0,4],['永不迷路',1,0,8],['画出梦里的颜色',0,9,1],['一次重返十八岁',6,2,2],['读完所有想读的书',0,2,9],['让花为你而开',5,4,1],['发明一件小东西',0,8,3],['看遍四季的海',4,1,6],['说出那句对不起',8,1,0],['一双看透谎言的眼睛',1,0,9],['与自己和解',7,2,3]]
+const midnight=[['把一场噩梦还给海',6,0,4],['时间停止的十秒',0,4,7],['让陌生人记住你的名字',3,7,0],['找回忘记的生日',8,1,1],['失落古城的钥匙',0,3,8],['会做梦的画笔',0,9,0],['永远有人等你回家',10,0,0],['读懂动物的语言',2,1,8],['创造一种新颜色',0,10,0],['和十年前的自己谈话',4,4,4]]
+// 每件拍品一句小传，槌爷上拍前念的那种
+const lore={'一次久别重逢':'站台上等了十年的人，终于回头','过目不忘':'看过的每一页，都刻进脑子','永不熄灭的灵感':'深夜三点，它替你睁着眼','故乡的一场雪':'落在老屋顶上，化在心里','无名画室':'没人知道地址，颜料管够','环游世界的船票':'单程的，风景管够','一次被原谅的机会':'那句对不起，终于有人听','一双巧手':'木头在它手里会唱歌','一封未来的回信':'十年后的你，字迹潦草但真诚','和家人的最后一餐':'菜还是热的，人都还在','初恋的最后一面':'她站在梧桐树下，和当年一样','写完那本小说':'烂尾的青春，这次有结局','听懂所有语言':'连猫的抱怨都听得明明白白','童年夏天的蝉鸣':'外婆的蒲扇，和冰镇西瓜','一间面朝大海的书房':'窗外是潮汐，桌上是远方','登顶一次雪山':'云海在脚下，喘气都带光','被所有人原谅':'欠下的，今晚一笔勾销','即兴演奏的天赋':'手指一落，旋律自己来','知道明天的天气':'带不带伞，再不用赌','与祖辈对谈一夜':'他们讲的故事，你从没听过','永不迷路':'再深的巷子，也走得出去','画出梦里的颜色':'那种蓝，现实里不存在','一次重返十八岁':'校服还合身，心跳还吵','读完所有想读的书':'书单清零，人生开卷','让花为你而开':'你走过的地方，春天跟随','发明一件小东西':'改变世界的那种小','看遍四季的海':'春潮夏浪，秋雾冬雪','说出那句对不起':'憋了半辈子的话，今晚落地','一双看透谎言的眼睛':'谁在说谎，一眼分明','与自己和解':'和那个拧巴的自己，握个手','把一场噩梦还给海':'潮起潮落，梦归深海','时间停止的十秒':'足够看清一张脸','让陌生人记住你的名字':'擦肩而过，也被记住','找回忘记的生日':'蛋糕不大，蜡烛正好','失落古城的钥匙':'门后是宝藏还是往事','会做梦的画笔':'它画的，你都梦见过','永远有人等你回家':'灯亮着，饭热着','读懂动物的语言':'猫说：罐头，谢谢','创造一种新颜色':'调色盘上从未有过的那一格','和十年前的自己谈话':'他问：后来过得好吗'}
+const attrs=[{n:'爱情',c:'#ef8e86'},{n:'创造',c:'#79ccca'},{n:'见识',c:'#a8b8ff'}]
+// 两位常客对手：顾长风儒雅克制，钱多多咋咋呼呼
+const rivalsInfo=[
+ {name:'顾长风',seed:3,suit:'#33526e',low:'不急，慢慢来。',mid:'这位朋友，有眼光。',high:'命，要省着花。',won:'承让，承让。',lost:'恭喜，好眼力。',skip:'明智之举。'},
+ {name:'钱多多',seed:5,suit:'#7a3a4d',low:'就这？加钱啊！',mid:'哼，我志在必得！',high:'跟不起，跟不起！',won:'哈哈，归我啦！',lost:'可恶，被截胡了！',skip:'没劲儿，下一件！'}
+]
+const gavelLines={
+ win:['成交！槌爷都替你心疼这几年。','落槌无悔，这件归你了！','好气魄！全场都看了你一眼。'],
+ lose:['流拍……对手席一阵窃笑。','差一口气，槌爷替你可惜。','这件，今晚跟别人回家了。'],
+ skip:['放弃。槌爷点头：命比东西金贵。','收手也是一种本事。','槌爷：下一件，或许更值得。']
+}
 function drawDeck(src){let a=src.map((_,i)=>i);for(let i=a.length-1;i>0;i--){let j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,10)}
 function deck(){if(!S.deck)S.deck=drawDeck(S.night?midnight:pool);return S.deck}
 function cur(){return (S.night?midnight:pool)[deck()[S.i]]}
@@ -28,78 +42,225 @@ function fresh() {
         bid: 7,
         wins: [],
         rivals: [rnd(3), rnd(3)],
-        last: '加减出价，或直接放弃'
+        last: '槌爷敲了敲桌子：「诸位，今晚只收寿命。」'
     }
 }
+
+// —— 简笔图标：爱心 / 画笔 / 书本 ——
+function iconHeart(x,y,s,col){c.save();c.translate(x,y);c.beginPath();c.moveTo(0,s*.85);c.bezierCurveTo(-s*1.25,-s*.1,-s*.62,-s*1.05,0,-s*.38);c.bezierCurveTo(s*.62,-s*1.05,s*1.25,-s*.1,0,s*.85);c.fillStyle=col;c.fill();c.restore()}
+function iconBrush(x,y,s,col){c.save();c.translate(x,y);c.rotate(.7);box(-s*.16,-s*1.05,s*.32,s*1.15,'#b38369',s*.14);poly([-s*.3,s*.08,s*.3,s*.08,0,s*1.05],col);box(-s*.3,-s*.08,s*.6,s*.24,'#c9ccd4',3);c.restore()}
+function iconBook(x,y,s,col){c.save();c.translate(x,y);poly([-s*.95,-s*.72,0,-s*.42,0,s*.82,-s*.95,s*.52],col);poly([s*.95,-s*.72,0,-s*.42,0,s*.82,s*.95,s*.52],col);line(0,-s*.42,0,s*.82,'rgba(0,0,0,.35)',2.4);for(let i=0;i<3;i++){line(-s*.72,-s*.34+i*s*.34,-s*.2,-s*.16+i*s*.34,'rgba(255,255,255,.75)',2);line(s*.2,-s*.16+i*s*.34,s*.72,-s*.34+i*s*.34,'rgba(255,255,255,.75)',2)}c.restore()}
+function attrIcon(i,x,y,s){[iconHeart,iconBrush,iconBook][i](x,y,s,attrs[i].c)}
+function drawHammer(x,y,ang,z){c.save();c.translate(x,y);c.rotate(ang);c.scale(z,z);box(-3,-4,6,30,'#6e4525',3);box(-17,-20,34,16,'#8a5a33',5);box(-17,-20,6,16,'#e8b64c',3);box(11,-20,6,16,'#e8b64c',3);c.restore()}
 
 function art() {
-    for (let i = 0; i < 6; i++) {
-        c.globalAlpha = .16;
-        dot(180, 151, 84 - i * 10, accent)
-    }
+    // 首页/结局：聚光灯下翻动的拍品卡 + 金币
+    poly([140,52,220,52,292,238,68,238],'rgba(255,220,150,.10)')
+    for (let i = 0; i < 5; i++) { c.globalAlpha = .12; dot(180, 148, 88 - i * 13, accent) }
     c.globalAlpha = 1
-    c.save();
-    c.translate(180, 150 + Math.sin(T * 2) * 5);
-    c.rotate(T * .45);
-    for (let j = 0; j < 8; j++) {
-        c.rotate(.7854);
-        poly([0, 0, -20, -48, 0, -66, 20, -48], j % 2 ? '#e98c77' : accent)
+    let s = Math.abs(Math.cos(T * .8))
+    box(180 - 56 * s, 92, 112 * s, 112, s > .12 && Math.cos(T * .8) > 0 ? '#f7ead2' : '#7a2f3d', 12)
+    if (s > .25) {
+        c.save(); c.translate(180, 148); c.scale(s, 1)
+        if (Math.cos(T * .8) > 0) { iconHeart(0, -16, 27, '#ef8e86'); label('万物有价', 0, 34, 16, '#5d3820', 'center', 100, true) }
+        else drawHammer(0, 6, -.6, 1.5)
+        c.restore()
     }
-    c.restore();
-    dot(180, 151, 25, dark);
-    label(Math.min(10, S.i + 1), 180, 151, 23, accent)
+    drawHammer(258, 196 + Math.sin(T * 2) * 4, -.7 + Math.sin(T * 2) * .12, 1.1)
+    for (let j = 0; j < 7; j++) { dot(52 + j * 42, 228 - (j % 3) * 6, 8, '#e8b64c'); label('年', 52 + j * 42, 228 - (j % 3) * 6, 9, '#5d3820') }
 }
 
-const midnight=[['把一场噩梦还给海',6,0,4],['时间停止的十秒',0,4,7],['让陌生人记住你的名字',3,7,0],['找回忘记的生日',8,1,1],['失落古城的钥匙',0,3,8],['会做梦的画笔',0,9,0],['永远有人等你回家',10,0,0],['读懂动物的语言',2,1,8],['创造一种新颜色',0,10,0],['和十年前的自己谈话',4,4,4]]
-function extras(){btn('午夜拍场  ·  新拍品与限时契约',538,()=>{S.night=true;S.active=true;S.life=68;S.deck=drawDeck(midnight);S.looks=-1;log('午夜场68年、探价3次。连续两次放弃返还3年。')})}
+function extras(){btn('午夜拍场 · 68年 / 探价3次',538,()=>{S.night=true;S.active=true;S.life=68;S.deck=drawDeck(midnight);S.looks=-1;log('午夜拍场开槌：68年、探价3次。连续两次放弃，返还3年。')})}
 function priceFor(q){return Math.max(...S.rivals.map(v=>3+rnd(7)+Math.floor(q[v+1]*.65)))}
 function bid(b) {
     let q = cur(),
         price=S.price??priceFor(q)
     delete S.price
     S.skips=b?0:(S.skips||0)+1
-    if(S.night&&S.skips===2){S.life+=3;S.skips=0;log('守夜契约生效，返还三年')}
-    if (b > price) {
+    if(S.night&&S.skips===2){S.life+=3;S.skips=0;log('守夜契约生效，槌爷返还三年')}
+    let res = b > price ? 'win' : b ? 'lose' : 'skip'
+    if (res === 'win') {
         S.life -= b;
         S.wins.push(S.i);
         q.slice(1).forEach((v, i) => S.a[i] += v);
-        S.last = '成交 −' + b + ' 年';sfx('good');floatText('-'+b+' 年','#e98c77')
+        S.last = gavelLines.win[S.i % 3] + '「' + q[0] + '」−' + b + ' 年';sfx('good');buzz();floatText('-'+b+' 年','#e98c77')
         if (S.wins.includes(S.i - 3)) {
             S.a = S.a.map(v => v + 2);
-            S.last += ' · 回响全项 +2'
+            S.last += ' 回响共鸣，全项 +2！'
         }
-    } else {S.last = b ? '未成交' : '放弃';if(b)sfx('bad')}
-    S.last += ' · 对手最高 ' + price;
+    } else {S.last = gavelLines[res][S.i % 3];if(b)sfx('bad')}
+    S.last += '（对手最高 ' + price + ' 年）';
+    if (S.i === 4) S.last += ' 槌爷：「下半场，拍品更烫手。」'
     log(q[0] + ' · ' + S.last);
+    // 落槌动画与粒子（纯视觉）
+    fx.result = res; fx.stamp = res === 'win' ? '成 交' : res === 'lose' ? '流 拍' : '放 弃'; setFx('gavel')
+    if (res === 'win') burst(146, 212, '#ffd166', 26)
+    else if (res === 'lose') burst(146, 212, '#9aa7bd', 10)
     S.life--;
     S.rivals = [rnd(3), rnd(3)]
-    if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人', '成交 ' + S.wins.length + ' 件，还剩 ' + S.life + ' 年。\n爱情、创造、见识分别为 ' + S.a.join(' / ') + '。\n' + S.last)
+    if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人',
+        (Math.min(...S.a) >= 12 && S.life >= 10 ? '槌声落定，你抱着满怀的故事走出拍卖行——爱、创造与见识一样不少，余生还长。' : S.wins.length ? '没能集齐圆满，却带走了几件真正想要的东西。拍卖行关灯时，你还在笑。' : '十件拍品擦肩而过，你的寿命几乎原封不动。只是夜里偶尔会想：那件东西，现在归谁了？')
+        + '\n成交 ' + S.wins.length + ' 件，还剩 ' + S.life + ' 年。爱情、创造、见识分别为 ' + S.a.join(' / ') + '。\n' + S.last)
     S.bid = Math.min(S.life - 1, 7)
 }
 
+// 拍卖台场景：幕布、聚光灯、对手席、拍卖师、拍品翻牌、筹码堆
+function stage(q) {
+    let g = c.createLinearGradient(0, 57, 0, 247)
+    g.addColorStop(0, '#33242c'); g.addColorStop(1, '#171216')
+    box(0, 57, 360, 190, g)
+    for (let i = 0; i < 9; i++) { c.globalAlpha = .14; line(24 + i * 39, 57, 24 + i * 39, 214, ink, 1) }
+    c.globalAlpha = 1
+    // 聚光灯锥 + 光尘
+    poly([146, 57, 214, 57, 272, 216, 88, 216], 'rgba(255,220,150,.12)')
+    poly([162, 57, 198, 57, 238, 216, 122, 216], 'rgba(255,220,150,.10)')
+    for (let i = 0; i < 12; i++) { c.globalAlpha = .35 + .3 * Math.sin(T * 2 + i * 1.7); dot(118 + (i * 37) % 124, 74 + (i * 53 + T * 9) % 128, 1.4, '#ffe2a8') }
+    c.globalAlpha = 1
+    // 两侧幕布 + 顶部帘幔
+    for (let side = 0; side < 2; side++)
+        for (let i = 0; i < 3; i++) box(side ? 360 - 11 - i * 9 : i * 9, 57, 10, 190, i % 2 ? '#571c2a' : '#6e2434')
+    for (let i = 0; i < 13; i++) dot(14 + i * 28, 56, 15, i % 2 ? '#571c2a' : '#6e2434')
+    for (let i = 0; i < 13; i++) dot(14 + i * 28, 69, 2.2, '#e8b64c')
+    // 场次 / 余寿信息签
+    box(28, 62, 90, 21, 'rgba(0,0,0,.5)', 10)
+    label((S.night ? '🌙午夜场 ' : '日光场 ') + (S.i + 1) + '/10', 73, 73, 12, accent, 'center', 84, true)
+    box(252, 62, 78, 21, 'rgba(0,0,0,.5)', 10)
+    label('余寿 ' + S.life + ' 年', 291, 73, 12, S.life <= 15 ? '#ff8a7a' : ink, 'center', 72, true)
+    // 两名对手：头像、偏好气泡、台词、表情随出价与结果变化
+    let gp = anim('gavel', 1000), peekP = anim('peek', 800)
+    rivalsInfo.forEach((r, i) => {
+        let x = i ? 308 : 52, pref = S.rivals[i]
+        let mood = gp < 1 ? (fx.result === 'win' ? -1 : fx.result === 'lose' ? 1 : 0)
+            : peekP < 1 ? -1 : S.bid >= 11 ? -1 : S.bid <= 3 ? 1 : 0
+        box(x - 27, 164, 54, 52, r.suit, 14)
+        poly([x - 9, 164, x + 9, 164, x, 186], ink)
+        dot(x, 170, 3.4, '#c94f4f')
+        avatar(x, 140, 23, r.seed, mood)
+        box(x - 46, 86, 92, 38, ink, 12)
+        poly([x - 5, 123, x + 7, 123, x, 131], ink)
+        attrIcon(pref, x - 24, 98, 8)
+        label('偏爱' + attrs[pref].n, x + 8, 99, 12, dark, 'center', 58, true)
+        box(x - 27, 163, 54, 17, 'rgba(0,0,0,.38)', 8)
+        label(r.name, x, 172, 11.5, ink, 'center', 52, true)
+        let lineTxt = gp < 1 ? r[fx.result === 'win' ? 'lost' : fx.result === 'lose' ? 'won' : 'skip']
+            : peekP < 1 ? '他探了底价？！' : S.bid >= 11 ? r.high : S.bid <= 3 ? r.low : r.mid
+        label(lineTxt, x, 115, 10.5, '#7a5a3a', 'center', 88)
+    })
+    // 拍卖师槌爷（台后）+ 木槌：落槌时敲下
+    box(150, 206, 60, 34, '#3a2e3f', 14)
+    poly([171, 206, 189, 206, 180, 226], ink)
+    avatar(180, 191, 18, 7, gp < 1 && fx.result === 'win' ? 1 : 0)
+    dot(180, 210, 3.6, '#c94f4f')
+    let ang = -.55 + Math.sin(T * 2) * .09
+    if (gp < 1) ang = gp < .32 ? -.55 - 0.75 * (gp / .32) : -1.3 + 1.65 * easeOut((gp - .32) / .68)
+    line(164, 212, 147, 199, '#e8b48c', 6)
+    c.save(); c.translate(145, 197); c.scale(-1, 1); drawHammer(0, 0, ang, 1); c.restore()
+    // 拍品卡翻牌入场
+    let total = q[1] + q[2] + q[3], dom = q.slice(1).indexOf(Math.max(q[1], q[2], q[3]))
+    if (total >= 10) { c.globalAlpha = .22 + .12 * Math.sin(T * 4); box(112, 58, 136, 124, '#ffd166', 16); c.globalAlpha = 1 }
+    let p = easeOut(anim('flip', 600)), s = Math.abs(Math.cos(p * Math.PI)), front = p > .5
+    flipCard(121, 66, 118, 108, p, front ? '#f7ead2' : '#7a2f3d')
+    if (s > .04) {
+        c.strokeStyle = '#e8b64c'; c.lineWidth = 2; c.strokeRect(180 - 59 * s, 66, 118 * s, 108)
+        c.save(); c.translate(180, 120); c.scale(s, 1)
+        if (front) {
+            label('No.' + (S.i + 1), -42, -43, 10, '#a07a4a', 'center', 40, true)
+            attrIcon(dom, 0, -20, 25)
+            for (let i = 0; i < total; i++) dot(-(total - 1) * 6 + i * 12, 16, 3.4, '#e8b64c')
+            label(q[0], 0, 38, 13.5, '#5d3820', 'center', 106, true)
+        } else {
+            for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) dot(-40 + i * 20, -38 + j * 25, 2.4, 'rgba(238,200,136,.55)')
+            drawHammer(0, 8, -.6, 1.4)
+        }
+        c.restore()
+    }
+    if (S.price) { // 底价吊牌
+        c.save(); c.translate(108, 190); c.rotate(-.18 + Math.sin(T * 3) * .05)
+        box(-30, -11, 60, 22, '#ffd166', 6); dot(-23, 0, 3, '#5d3820')
+        label('底价' + (S.price + 1) + '年', 3, 1, 12, '#5d3820', 'center', 52, true)
+        c.restore()
+    }
+    // 台面 + 讲台
+    poly([16, 214, 344, 214, 358, 229, 2, 229], '#7a4a2c')
+    box(2, 229, 356, 18, '#5d3820')
+    line(2, 229, 358, 229, '#e8b64c', 2)
+    box(140, 214, 80, 33, '#6e4525', 6)
+    label('槌', 180, 231, 16, '#ffd166', 'center', 40, true)
+    // 出价筹码堆：数量随出价增减动画
+    let shown = Math.round(fx.bidShown == null ? S.bid : fx.bidShown), cols = ['#e8b64c', '#c94f4f', '#4f9d8f', '#7a6fd0']
+    for (let i = 0; i < Math.min(16, shown); i++) {
+        let cx = 40 + Math.floor(i / 8) * 38, cy = 240 - (i % 8) * 5.6
+        if (i === shown - 1) cy -= Math.sin(Math.min(1, anim('bidChg', 350)) * Math.PI) * 4
+        box(cx, cy, 32, 5, cols[i % 4], 2.5)
+        box(cx + 5, cy + 1.6, 4, 2.4, ink); box(cx + 14, cy + 1.6, 4, 2.4, ink); box(cx + 23, cy + 1.6, 4, 2.4, ink)
+    }
+    // 成交/流拍印章
+    if (gp < 1 && fx.stamp) {
+        c.save(); c.translate(180, 126); c.rotate(-.16)
+        let sc = easeBack(Math.min(1, gp * 2.4)); c.scale(sc, sc); c.globalAlpha = 1 - gp * .75
+        label(fx.stamp, 0, 0, 36, fx.result === 'win' ? '#ffd166' : '#c7cfda', 'center', 160, true)
+        c.restore(); c.globalAlpha = 1
+    }
+}
+
 function play() {
-    illustration();
-    stats(['爱情 ' + S.a[0], '创造 ' + S.a[1], '见识 ' + S.a[2]]);
-    let q = cur();
-    heading(q[0]);
+    let q = cur(), key = (S.night ? 'n' : 'd') + S.i + '/' + deck()[S.i]
+    if (fx.lotKey !== key) { fx.lotKey = key; setFx('flip') }
+    // 纯视觉的平滑显示值（不进存档）
+    fx.lifeShown = fx.lifeShown == null ? S.life : fx.lifeShown + (S.life - fx.lifeShown) * .16
+    if (Math.abs(S.life - fx.lifeShown) < .05) fx.lifeShown = S.life
+    fx.bidShown = fx.bidShown == null ? S.bid : fx.bidShown + (S.bid - fx.bidShown) * .34
+    if (Math.abs(S.bid - fx.bidShown) < .05) fx.bidShown = S.bid
+    fx.aShown = fx.aShown || [0, 0, 0]
+    S.a.forEach((v, i) => fx.aShown[i] += (v - fx.aShown[i]) * .14)
+    stage(q)
     btn(S.price?'底价 '+(S.price+1)+' 年':'探价 × '+(2-(S.looks||0)),184,()=>{
      if(S.price||S.looks>=2)return
-     S.price=priceFor(q);S.looks=(S.looks||0)+1
+     S.price=priceFor(q);S.looks=(S.looks||0)+1;setFx('peek');sfx('good')
     },222,112,false,42)
-    label((S.night?'午夜场':'日光场')+'   '+(S.i+1)+'/10',80,214,14,ink)
-    if(S.night)label('连续放弃两次返还三年 · '+(S.skips||0)+'/2',180,610,13,accent)
-    label('收益  +' + q.slice(1).join('   /   +') + '     对手偏爱 ' + S.rivals.map(i => ['爱', '创', '知'][i]).join('、'), 180, 343, 14, dim)
-    heading('出价 ' + S.bid + ' 年   /   余寿 ' + S.life, 394)
-    row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => S.bid = clamp(S.bid + v, 1, S.life - 1)]), 433)
+    if(!S.looks&&S.i===0){c.globalAlpha=.55+.45*Math.sin(T*5);c.strokeStyle=accent;c.lineWidth=2.4;c.strokeRect(219,181,118,48);c.globalAlpha=1;label('👆 点探价，亮出底价',278,238,11.5,accent,'center',120,true)}
+    // 三属性进度条 + 目标刻度（12）
+    attrs.forEach((at, i) => {
+        let x = 18 + i * 112
+        attrIcon(i, x + 11, 265, 9)
+        label(at.n + ' ' + S.a[i] + '/12' + (S.a[i] >= 12 ? ' ✓' : ''), x + 58, 265, 13, S.a[i] >= 12 ? '#ffd166' : ink, 'center', 82, true)
+        bar(x, 277, 104, 9, fx.aShown[i] / 16, at.c)
+        line(x + 104 * 12 / 16, 274, x + 104 * 12 / 16, 289, ink, 2)
+    })
+    heading(q[0]);
+    // 收益筹码签
+    q.slice(1).forEach((v, i) => {
+        let x = 45 + i * 92
+        c.globalAlpha = v ? 1 : .42
+        box(x, 326, 86, 25, shade, 12)
+        attrIcon(i, x + 17, 338, 9)
+        label('+' + v, x + 52, 339, 15, attrs[i].c, 'center', 50, true)
+        c.globalAlpha = 1
+    })
+    if (S.life <= 15) { c.globalAlpha = .55 + .45 * Math.sin(T * 6); label('⚠ 余寿告急，槌爷都放轻了声音', 180, 366, 12.5, '#ff8a7a', 'center', 332, true); c.globalAlpha = 1 }
+    else label('「' + (lore[q[0]] || '槌爷说，这件有故事') + '」', 180, 366, 12.5, dim, 'center', 332)
+    heading('出价 ' + S.bid + ' 年', 394)
+    // 寿命条：扣减时白色残影滑落，低寿变红脉冲
+    iconHeart(46, 419, 10, S.life <= 15 ? '#ff8a7a' : '#ef8e86')
+    label('余寿', 76, 419, 12.5, dim, 'center', 40, true)
+    bar(96, 413, 196, 11, fx.lifeShown / 80, S.life <= 15 ? '#ff8a7a' : '#e8b64c')
+    if (fx.lifeShown > S.life + .4) { c.globalAlpha = .8; box(96 + 196 * S.life / 80, 413, 196 * (fx.lifeShown - S.life) / 80, 11, ink, 5); c.globalAlpha = 1 }
+    line(96 + 196 * 10 / 80, 410, 96 + 196 * 10 / 80, 427, '#ff8a7a', 2)
+    label(S.life + ' 年', 318, 419, 13, S.life <= 15 ? '#ff8a7a' : ink, 'center', 52, true)
+    row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => { S.bid = clamp(S.bid + v, 1, S.life - 1); setFx('bidChg') }]), 433)
     row([
-        ['落槌', () => bid(S.bid)],
-        ['放弃', () => bid(0)]
+        ['落槌！', () => bid(S.bid)],
+        ['放弃这件', () => bid(0)]
     ], 501);
-    label(S.last, 180, 584, 14, accent)
-    label('目标缺口 爱'+Math.max(0,12-S.a[0])+' 创'+Math.max(0,12-S.a[1])+' 知'+Math.max(0,12-S.a[2])+' · 余寿底线10',180,606,13,dim)
+    drawHammer(48, 526 + Math.sin(T * 3) * 2, -.7, .85)
+    // 槌爷台词气泡
+    box(14, 554, 332, 44, shade, 14)
+    avatar(40, 572, 13, 7, anim('gavel', 1000) < 1 && fx.result === 'win' ? 1 : 0)
+    label('槌爷', 40, 591, 10, dim, 'center', 40, true)
+    wrap(S.last, 266, 13).slice(0, 2).forEach((l, i, a) => label(l, 64, 576 + (i - (a.length - 1) / 2) * 17, 13, accent, 'left', 272))
     let rest=deck().slice(S.i+1).map(k=>(S.night?midnight:pool)[k][0]).join('、')
-    if(rest)label('剩余：'+rest,180,626,11,dim,'center',330)
-    if(!S.looks&&S.i===0)label('👆 探价可亮底价，每局2次',180,162,13,accent)
+    if(rest)label('待拍：'+rest,180,612,11,dim,'center',330)
+    label((S.night?'午夜契约：连弃两次返3年（'+(S.skips||0)+'/2）· ':'')+'圆满线 三项≥12 · 余寿≥10（缺口 爱'+Math.max(0,12-S.a[0])+' 创'+Math.max(0,12-S.a[1])+' 知'+Math.max(0,12-S.a[2])+'）',180,628,11,dim,'center',336)
 }
 
 
@@ -278,6 +439,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -508,6 +713,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

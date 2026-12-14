@@ -1,45 +1,134 @@
 const title = "如果那天"
 const accent = '#ffb986',
-    intro = '一张车票，两段人生。\n与你没能成为的那个人交换日记。',
-    help = '每道岔路做一次选择，另一个你会走相反方向。\n三项数值代表积蓄、亲密和自由。积蓄不足会消耗自由，孤单会影响下一次选择。\n在第六站和第十站，可以交换两条人生。结局由各自最深的牵挂决定。记录里保留两个人的经历。'
+    intro = '一张车票，两种人生。\n今夜，把日记递给另一个你。',
+    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。\n三项数值是积蓄、亲密和自由，左右对照着涨落。积蓄不足会消耗自由，太孤单会影响下一次选择。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n过去的选择会在多年后回响成一件记忆物。结局由各自最深的牵挂决定，记录里保留两个人的日记。'
+// —— 双线日记文案：每站题面（日记体）+ 选项 + 选项后果短文 ——
 const years = [
-    [17, '校报只剩最后一版', '刊登我的小说', '替同桌登寻人启事', [0, 0, 3],
+    [17, '十七岁。校报只剩最后一版，编辑在等我。', '把我的小说登上去', '替同桌登寻人启事', [0, 0, 3],
         [0, 3, 0]
     ],
-    [18, '录取通知书到了', '去海边读书', '留下照料奶奶', [-2, 0, 4],
+    [18, '十八岁。录取通知书到了，海在很远的地方。', '收拾行李，去海边读书', '留下，陪奶奶过日子', [-2, 0, 4],
         [1, 4, -1]
     ],
-    [22, '毕业那天下起了雨', '搭上末班招聘车', '和朋友合租工作室', [5, -1, -2],
+    [22, '二十二岁。毕业那天下雨，伞只有一把。', '挤上末班招聘车', '和朋友合租工作室', [5, -1, -2],
         [-2, 2, 4]
     ],
-    [25, '妈妈说家里一切都好', '连夜回家看看', '接下外派名额', [-1, 4, 0],
+    [25, '二十五岁。妈妈说家里一切都好，语气却不对。', '连夜买票回家看看', '接下外派的名额', [-1, 4, 0],
         [6, -3, 1]
     ],
-    [28, '喜欢的人想开家小店', '拿出积蓄合伙', '保留自己的计划', [-4, 5, 1],
+    [28, '二十八岁。喜欢的人想开一家小店，眼睛发亮。', '拿出积蓄，和她合伙', '保留自己的计划', [-4, 5, 1],
         [3, -1, 2]
     ],
-    [32, '有人要买断你的故事', '签约换一套小房子', '坚持自己署名', [7, 1, -4],
+    [32, '三十二岁。有人要买断我的故事，出价不低。', '签约，换一套小房子', '坚持署自己的名', [7, 1, -4],
         [-1, 0, 5]
     ],
-    [36, '旧同学约你一起回母校', '请假赴约', '赶完手上的工作', [-2, 4, 1],
+    [36, '三十六岁。旧同学约我回母校，照片里都年轻。', '请假，赴这场约', '赶完手上的工作', [-2, 4, 1],
         [5, -2, -1]
     ],
-    [41, '家中屋顶漏了一整夜', '修好老宅的屋顶', '卖掉老宅去旅行', [-3, 5, 0],
+    [41, '四十一岁。老宅的屋顶漏了一整夜，滴答不停。', '修好老宅的屋顶', '卖掉老宅，去旅行', [-3, 5, 0],
         [2, -3, 4]
     ],
-    [47, '你有整整一年的空闲', '重新开始写书', '陪父亲整理老照片', [-2, 0, 6],
+    [47, '四十七岁。忽然有整整一年的空闲，静得发慌。', '重新开始写那本书', '陪父亲整理老照片', [-2, 0, 6],
         [0, 5, -1]
     ],
-    [52, '年轻人想跟你学手艺', '收下第一个学生', '把手艺做成品牌', [0, 4, 1],
+    [52, '五十二岁。年轻人敲门，想跟我学手艺。', '收下第一个学生', '把手艺做成品牌', [0, 4, 1],
         [6, -1, -2]
     ],
-    [58, '收到一张没有署名的明信片', '沿邮戳寻找寄信人', '在门口挂上旧信箱', [-2, 1, 5],
+    [58, '五十八岁。收到一张没有署名的明信片。', '沿着邮戳寻找寄信人', '在门口挂上旧信箱', [-2, 1, 5],
         [1, 3, 0]
     ],
-    [66, '退休第一天，晨光照进屋子', '办一场街坊家宴', '独自搭船出海', [-2, 6, 0],
+    [66, '六十六岁。退休第一天，晨光照进屋子。', '办一场街坊家宴', '独自搭船出海', [-2, 6, 0],
         [-1, 0, 6]
     ]
 ]
+const cons = [
+    ['小说印出来那天，我把校报叠好，藏进课本。', '同桌哭着说谢谢。那一版校报，我留了很久。'],
+    ['海风把课本吹得哗哗响，世界忽然很大。', '奶奶把通知书压在枕头下，说替我看着。'],
+    ['车窗外雨越下越大，我攥紧了简历。', '工作室的第一张桌子，是我们抬上六楼的。'],
+    ['推开家门，妈妈愣了半天，锅里炖着汤。', '异乡的夜里，我把汇款单贴在墙上。'],
+    ['小店开张那天，她把钥匙分了我一把。', '计划表贴满墙，只是晚饭总是一个人吃。'],
+    ['新房的钥匙很亮，书上却没有我的名字。', '署名印在扉页上，小得像一粒种子。'],
+    ['操场还是老样子，只是我们都添了白发。', '项目交付了，群里的照片我看了三遍。'],
+    ['屋顶修好那晚，全家人睡了个安稳觉。', '卖房的钱换成车票，山海都在窗外。'],
+    ['书稿越写越厚，像把前半生又走了一遍。', '老照片里，父亲年轻得让我陌生。'],
+    ['学生第一次独立完成作品，眼睛比我还亮。', '品牌做大了，订单排到明年春天。'],
+    ['邮戳指向一座小城，我决定去看看。', '旧信箱挂上墙，路过的人总要多看一眼。'],
+    ['长桌摆满院子，街坊的笑声惊飞了麻雀。', '船离岸时，我对着岸上挥了挥手。']
+]
+const island = [
+    [16, '十六岁。台风过后，海滩上漂来一只信箱。', '交给邮局', '留在灯塔里', [1, 3, 0],
+        [0, 0, 4]
+    ],
+    [18, '十八岁。最后一班渡轮马上开了，汽笛在催。', '报考航海学院', '留在岛上修船', [-3, 0, 5],
+        [4, 2, -1]
+    ],
+    [21, '二十一岁。失联的父亲寄来一张海图。', '按图出海找船', '卖给博物馆', [-3, 2, 4],
+        [6, -1, 0]
+    ],
+    [24, '二十四岁。潮水把归航的路冲断了。', '开船接人回家', '抢救修船铺', [-2, 5, 0],
+        [5, -1, 0]
+    ],
+    [27, '二十七岁。老水手说，想看最后一次日出。', '陪他登塔看日出', '替他出海一趟', [-1, 4, 0],
+        [3, 0, 2]
+    ],
+    [30, '三十岁。有人出高价收购我的旧船。', '卖了还债', '改造成海上书屋', [7, 0, -3],
+        [-3, 2, 4]
+    ],
+    [33, '三十三岁。孩子问我，鲸鱼长什么样。', '带他出海追鲸', '为他刻一只木鲸', [-3, 2, 4],
+        [1, 4, 0]
+    ],
+    [38, '三十八岁。灯塔要换成无人值守了。', '接下守塔人的钥匙', '给小岛铺设电缆', [-1, 4, 2],
+        [6, 0, -2]
+    ],
+    [43, '四十三岁。我收到了第一封读者来信。', '回信，约他来岛上', '出版航海日记', [-1, 4, 1],
+        [4, -1, 3]
+    ],
+    [49, '四十九岁。台风又来，港口只剩一艘船。', '把船捐给救援队', '开船寻找失联的人', [-2, 5, 0],
+        [-3, 1, 5]
+    ],
+    [57, '五十七岁。远洋公司要我重回甲板。', '最后一次远航', '教孩子辨星座', [6, -3, 3],
+        [0, 5, 2]
+    ],
+    [70, '七十岁。清晨，船笛声从雾里传来。', '把故事留在岛上', '带着信箱再出发', [1, 5, 0],
+        [-2, 1, 5]
+    ]
+]
+const islandCons = [
+    ['邮局的人说，这只信箱在海上漂了十年。', '信箱摆在灯塔窗边，夜里像在等信。'],
+    ['录取信寄到岛上那天，灯塔亮了一整夜。', '修船铺的招牌，是我亲手钉上去的。'],
+    ['海图上的红圈，像父亲留的一句话。', '博物馆的展柜里，海图旁写着我的名字。'],
+    ['船靠岸时，岸上的人哭成一片。', '铺子保住了，工具一件没少。'],
+    ['日出升起时，老水手笑着闭上了眼。', '替他跑完这一趟，海图上多了条新线。'],
+    ['债还清了，只是路过码头总要多看一眼。', '海上书屋开张，孩子们排队上船。'],
+    ['鲸群跃出水面，孩子喊得嗓子都哑了。', '木鲸刻好了，尾巴上有一道海浪纹。'],
+    ['钥匙沉甸甸的，灯塔从此归我守。', '电缆通到岛上那晚，家家亮起了灯。'],
+    ['读者真的来了，带了一本翻烂的日记。', '日记出版了，扉页印着灯塔的剪影。'],
+    ['救援队的船笛，在雾里响了三声。', '找到失联的人时，天边正亮起来。'],
+    ['甲板上的风，还是年轻时的味道。', '孩子们认全了星座，夜里不再怕黑。'],
+    ['故事讲完了，灯塔的灯还亮着。', '信箱陪我上了船，下一站是远方。']
+]
+const swapLines = ['今夜，我们交换日记。', '你替我走一段，我替你守一程。', '醒来时，枕边是另一个人的字迹。']
+const endingNotes = {
+    '旧信无人收': '日记最后一页：信都写好了，只是再没人来取。风把窗帘吹起来，像谁叹了口气。',
+    '岁月正好': '日记最后一页：钱够花，人还在，路还长。这样的日子，值得慢慢过。',
+    '身无长物的诗人': '日记最后一页：口袋空空，心里却装着山海。诗写在车票背面，也算发表了。',
+    '守住一方屋檐': '日记最后一页：屋檐下灯火可亲，雨再大也有地方躲。这就是我选的人生。',
+    '灯火可亲': '日记最后一页：身边的人都在，饭菜还热着。平凡的日子，原来最难得。',
+    '浪迹天涯': '日记最后一页：地图上画满了线，每一站都有故事。下一站，还没想好。',
+    '最后的船东': '守塔日记最后一页：船队归港，账本合上。海上的风，替我记着这一生。',
+    '有人为你留灯': '守塔日记最后一页：无论多晚归港，总有一盏灯亮着。那是我守了一辈子的光。',
+    '向鲸群出发': '守塔日记最后一页：鲸群在远处换气，水柱冲天。我扬起帆，跟了上去。'
+}
+const statNames = ['积蓄', '亲密', '自由'],
+    statCol = ['#e8b64c', '#ff9db0', '#7ad9c9']
+// 动画用 fx + 本地临时量（不改规则状态结构）
+let prevA = null,
+    prevB = null,
+    lastChoice = -1,
+    lastCons = '',
+    swapFrom = null,
+    swapBurst = false,
+    booted = false
 
 function fresh() {
     return {
@@ -73,40 +162,319 @@ function ending(a) {
     return ['守住一方屋檐', '灯火可亲', '浪迹天涯'][a.indexOf(Math.max(...a))]
 }
 
-const island=[
- [16,'台风过后，海滩上漂来一只信箱','交给邮局','留在灯塔',[1,3,0],[0,0,4]],
- [18,'最后一班渡轮马上开了','报考航海学院','留在岛上修船',[-3,0,5],[4,2,-1]],
- [21,'失联的父亲寄来一张海图','按图找船','卖给博物馆',[-3,2,4],[6,-1,0]],
- [24,'潮水把归航的路冲断了','接人回家','抢救修船铺',[-2,5,0],[5,-1,0]],
- [27,'老水手说想看最后一次日出','陪他登塔','替他出海',[-1,4,0],[3,0,2]],
- [30,'有人出高价收购旧船','卖了还债','改造成海上书屋',[7,0,-3],[-3,2,4]],
- [33,'孩子问你鲸鱼长什么样','带他追鲸','为他刻一只木鲸',[-3,2,4],[1,4,0]],
- [38,'灯塔要换成无人值守','接下守塔人的钥匙','给小岛铺设电缆',[-1,4,2],[6,0,-2]],
- [43,'你收到了第一封读者来信','回信约见','出版航海日记',[-1,4,1],[4,-1,3]],
- [49,'台风又来，港口只剩一艘船','把船捐给救援队','开船寻找失联的人',[-2,5,0],[-3,1,5]],
- [57,'远洋公司要你重回甲板','最后一次远航','教孩子辨星座',[6,-3,3],[0,5,2]],
- [70,'清晨，船笛声从雾里传来','把故事留在岛上','带着信箱再出发',[1,5,0],[-2,1,5]]]
-function extras(){btn('另一段人生  ·  守塔人',538,()=>{S.island=true;S.active=true})}
-function fork(){
- const path=S.island?island:years
- const callbacks=S.island?{
-  3:['邮差把父亲的回信递给你','信箱里的海水褪去，露出一行字'],
-  6:['你找回的船上藏着一本鲸鱼图鉴','博物馆送来了鲸群迁徙图'],
-  8:['当年的小水手给你寄来海上的日出','老船铺迎来了第一位学徒'],
-  11:['旧船救援队吹响了致谢的船笛','那位获救的旅人又来看你了']
- }:{
-  3:['校报编辑邀请你回乡开一场分享会','同桌终于找到家人，寄来一封信'],
-  6:['海边的同学约你给校刊写序','奶奶留在书里的照片掉了出来'],
-  8:['工作室想让你写一本创业故事','老朋友带来了合租时的第一幅画'],
-  11:['修好的屋檐下摆了一张长桌','旅行路上遇见的人寄来一张船票']
- }
- const old={3:0,6:1,8:2,11:7}[S.i]
- const q=path[S.i].slice()
- q.memory=(callbacks[S.i]&&S.path?.[old]!=null)?callbacks[S.i][S.path[old]]:null
- return q
+function extras() {
+    btn('另一段人生  ·  守塔人的日记', 538, () => {
+        S.island = true;
+        S.active = true;
+        lastCons = '';
+        lastChoice = -1;
+        prevA = prevB = null;
+        setFx('choice')
+    })
+}
+function fork() {
+    const path = S.island ? island : years
+    const callbacks = S.island ? {
+        3: ['邮差把父亲的回信递给你，信封还带着海水的咸。', '信箱里的海水褪去，露出一行刻字：等我回来。'],
+        6: ['你找回的船上，藏着一本鲸鱼图鉴。', '博物馆寄来了鲸群迁徙图，标着你长大的海。'],
+        8: ['当年的小水手寄来海上的日出照片。', '老船铺迎来了第一位学徒，手法像极了你。'],
+        11: ['旧船救援队吹响了致谢的船笛。', '那位获救的旅人又来看你，带了一瓶酒。']
+    } : {
+        3: ['校报编辑邀请你回乡开一场分享会。', '同桌终于找到家人，寄来一封长信。'],
+        6: ['海边的同学约你给校刊写序。', '奶奶留在书里的照片，忽然掉了出来。'],
+        8: ['工作室想让你写一本创业故事。', '老朋友带来了合租时的第一幅画。'],
+        11: ['修好的屋檐下，摆了一张长桌。', '旅行路上遇见的人，寄来一张船票。']
+    }
+    const old = {
+        3: 0,
+        6: 1,
+        8: 2,
+        11: 7
+    }[S.i]
+    const q = path[S.i].slice()
+    q.memory = (callbacks[S.i] && S.path?.[old] != null) ? callbacks[S.i][S.path[old]] : null
+    return q
+}
+
+// —— 程序化绘制：双线分屏 / 人物剪影 / 记忆物 ——
+function ell(x, y, rx, ry, col) {
+    c.save();
+    c.translate(x, y);
+    c.scale(1, ry / rx);
+    c.beginPath();
+    c.arc(0, 0, rx, 0, Math.PI * 2);
+    c.fillStyle = col;
+    c.fill();
+    c.restore()
+}
+function dom(a) {
+    return a.indexOf(Math.max(...a))
+}
+function statIcon(x, y, s, j) { // 钱币 / 心 / 飞鸟
+    if (j === 0) {
+        dot(x, y, s, '#e8b64c');
+        dot(x, y, s * .68, '#f6d488');
+        label('¥', x, y + 1, s * 1.1, '#8a5a1e', 'center', s * 2, true)
+    } else if (j === 1) {
+        dot(x - s * .42, y - s * .25, s * .52, '#ff8fab');
+        dot(x + s * .42, y - s * .25, s * .52, '#ff8fab');
+        poly([x - s * .88, y - s * .05, x + s * .88, y - s * .05, x, y + s * .95], '#ff8fab')
+    } else {
+        c.strokeStyle = '#7ad9c9';
+        c.lineWidth = 2.4;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.arc(x - s * .55, y + s * .2, s * .55, Math.PI * 1.05, Math.PI * 1.95);
+        c.stroke();
+        c.beginPath();
+        c.arc(x + s * .55, y + s * .2, s * .55, Math.PI * 1.05, Math.PI * 1.95);
+        c.stroke()
+    }
+}
+function figure(cx, groundY, age, a, side, hop, tilt, alpha) {
+    // 剪影随年龄变姿态：年轻挺拔步子大，年老佝偻拄杖、头发变白
+    let stoop = clamp((age - 40) / 30, 0, 1),
+        h = 98 - stoop * 20 - (age < 20 ? 5 : 0),
+        d = dom(a),
+        cloth = [
+            ['#c98a3d', '#c96a7a', '#3d8a8a'],
+            ['#8a7a5a', '#7a5a72', '#4a6e8c']
+        ][side][d],
+        hair = age < 35 ? '#2b2118' : age < 50 ? '#5a4632' : age < 60 ? '#9a8f85' : '#e8e2d8',
+        stride = Math.sin(T * (age < 40 ? 3.2 : 1.7) + side * 2.1) * (age < 40 ? 11 : 5),
+        hipY = groundY - h * .48,
+        shY = groundY - h * .82 + stoop * 7,
+        lean = stoop * 13 + (tilt || 0),
+        shX = cx + lean,
+        headY = shY - h * .17;
+    c.save();
+    c.globalAlpha = alpha == null ? 1 : alpha;
+    ell(cx, groundY + 4, 30, 6, 'rgba(0,0,0,.35)');
+    // 腿
+    line(cx, hipY, cx + stride, groundY, '#2e2a3a', 7);
+    line(cx, hipY, cx - stride, groundY, '#3a3648', 7);
+    // 躯干（衣色随主导属性）
+    poly([cx - 13, hipY + 4, cx + 13, hipY + 4, shX + 11, shY, shX - 11, shY], cloth);
+    // 手臂姿态随主导属性：积蓄抱箱 / 亲密挥手 / 自由张开
+    let wave = Math.sin(T * 4 + side) * 5;
+    if (d === 0) {
+        line(shX - 9, shY + 6, cx - 8, hipY - 8, cloth, 6);
+        line(shX + 9, shY + 6, cx + 10, hipY - 8, cloth, 6);
+        box(cx - 13, hipY - 20, 26, 17, '#8a5a33', 3);
+        line(cx - 13, hipY - 12, cx + 13, hipY - 12, '#6e4525', 2.4)
+    } else if (d === 1) {
+        line(shX - 9, shY + 6, cx - 20, hipY - 4, cloth, 6);
+        line(shX + 9, shY + 6, shX + 22, shY - 16 + wave, cloth, 6);
+        dot(shX + 23, shY - 18 + wave, 4.6, '#f6cfa5');
+        statIcon(cx - 22, hipY - 12, 7, 1)
+    } else {
+        line(shX - 9, shY + 6, shX - 27, shY - 13 + wave * .5, cloth, 6);
+        line(shX + 9, shY + 6, shX + 27, shY - 13 - wave * .5, cloth, 6);
+        dot(shX - 28, shY - 14 + wave * .5, 4.4, '#f6cfa5');
+        dot(shX + 28, shY - 14 - wave * .5, 4.4, '#f6cfa5')
+    }
+    // 头 + 发（年龄变白、老了盘髻）
+    dot(shX, headY, h * .125, '#f6cfa5');
+    c.beginPath();
+    c.arc(shX, headY, h * .125, Math.PI, 0);
+    c.fillStyle = hair;
+    c.fill();
+    box(shX - h * .125, headY - h * .035, h * .25, h * .045, hair, 3);
+    if (age >= 57) dot(shX - h * .13, headY - h * .06, h * .055, hair);
+    dot(shX + (side ? -1 : 1) * h * .05, headY + h * .03, 1.7, '#2e2a3a');
+    if (age >= 57) line(cx + 24, hipY + 2, cx + 28, groundY, '#8a6a44', 3.4); // 拐杖
+    if (age < 23) box(cx - 20, shY + 8, 13, 20, side ? '#5a6e8c' : '#a95343', 3); // 书包
+    c.restore()
+}
+function halfScene(x, w, a, side, age) {
+    // 背景色温随主导属性：积蓄金 / 亲密玫瑰 / 自由青；右页更冷
+    let d = dom(a),
+        skies = side ? [
+            ['#4a4038', '#2c2838'],
+            ['#4a3444', '#2c2438'],
+            ['#2e4450', '#22243a']
+        ] : [
+            ['#8a5f30', '#4a3040'],
+            ['#8a4a58', '#46304a'],
+            ['#2e6e72', '#2a3050']
+        ],
+        g = c.createLinearGradient(0, 57, 0, 247);
+    g.addColorStop(0, skies[d][0]);
+    g.addColorStop(1, skies[d][1]);
+    box(x, 57, w, 190, g);
+    // 日记纸横线
+    c.globalAlpha = .13;
+    for (let y = 84; y < 240; y += 22) line(x + 8, y, x + w - 8, y, ink, 1);
+    c.globalAlpha = 1;
+    // 日月随年龄划过天际
+    let t = clamp((age - 16) / 54, 0, 1),
+        sx = x + 24 + t * (w - 48),
+        sy = 112 - Math.sin(t * Math.PI) * 34;
+    c.globalAlpha = .4;
+    dot(sx, sy, 21, side ? '#cfd8ec' : '#ffd97a');
+    c.globalAlpha = 1;
+    dot(sx, sy, 13, side ? '#e8ecf5' : '#ffe9a8');
+    if (side) {
+        dot(sx - 5, sy - 4, 11, skies[d][0])
+    }
+    // 远景随主导属性
+    if (d === 0) { // 屋顶天际线
+        for (let k = 0; k < 4; k++) {
+            let hx = x + 16 + k * 40,
+                hh = 34 + (k * 29 % 26);
+            box(hx, 232 - hh, 32, hh, 'rgba(20,18,32,.55)');
+            for (let j = 0; j < 3; j++) box(hx + 6 + (j % 2) * 13, 240 - hh + j * 12, 6, 7, 'rgba(255,217,122,.85)')
+        }
+    } else if (d === 1) { // 小屋与灯火
+        house(x + w / 2 - 44, 234, 24, side ? '#5a4a6e' : '#a95343');
+        tree(x + w - 26, 236, 30, side ? '#4a5a6e' : '#c17753');
+        for (let k = 0; k < 6; k++) {
+            c.globalAlpha = .5 + .4 * Math.sin(T * 2.6 + k * 1.8);
+            dot(x + 18 + k * 26, 196 + (k * 17 % 26), 2.2, '#ffd97a')
+        }
+        c.globalAlpha = 1
+    } else { // 山海与飞鸟
+        poly([x, 234, x + 52, 176, x + 104, 234], 'rgba(24,40,52,.6)');
+        poly([x + 62, 234, x + 122, 164, x + w, 234], 'rgba(18,32,46,.55)');
+        for (let k = 0; k < 4; k++) statIcon(x + 30 + k * 38 + Math.sin(T * 1.4 + k) * 5, 96 + (k % 2) * 22, 8, 2);
+        c.strokeStyle = 'rgba(160,225,215,.6)';
+        c.lineWidth = 2;
+        for (let r = 0; r < 2; r++) {
+            c.beginPath();
+            for (let px = 0; px <= w - 16; px += 8) {
+                let py = 226 + r * 9 + Math.sin(px * .16 + T * 3 + r) * 2.4;
+                px === 0 ? c.moveTo(x + 8 + px, py) : c.lineTo(x + 8 + px, py)
+            }
+            c.stroke()
+        }
+    }
+    ell(x + w / 2, 252, w * .62, 30, side ? 'rgba(16,16,30,.65)' : 'rgba(40,26,24,.6)');
+    label(side ? '另一个你' : '你 · 这条路', x + w / 2, 72, 12, side ? '#cfd8ec' : '#ffe9b8', 'center', 130, true)
+}
+function memoryIcon(x, y, i) {
+    // 回响记忆物：信 / 照片 / 船票 / 书，悬在书脊上发光
+    let bob = Math.sin(T * 2.2) * 3;
+    c.globalAlpha = .35 + .2 * Math.sin(T * 4);
+    dot(x, y + bob, 24, accent);
+    c.globalAlpha = 1;
+    dot(x, y + bob, 17, 'rgba(32,28,48,.92)');
+    if (i === 3) { // 信封
+        box(x - 11, y - 7 + bob, 22, 14, '#f3e9cf', 2);
+        poly([x - 11, y - 7 + bob, x + 11, y - 7 + bob, x, y + 2 + bob], '#e0cfa8');
+        dot(x, y + 3 + bob, 3, '#c94a3a')
+    } else if (i === 6) { // 照片
+        box(x - 9, y - 11 + bob, 18, 22, '#f3e9cf', 2);
+        dot(x - 3, y - 4 + bob, 3.4, '#e8b64c');
+        poly([x - 7, y + 7 + bob, x, y - 1 + bob, x + 7, y + 7 + bob], '#7ab8d9')
+    } else if (i === 8) { // 书
+        box(x - 10, y - 8 + bob, 20, 16, '#a95343', 2);
+        box(x - 7, y - 5 + bob, 14, 10, '#f3e9cf', 1);
+        line(x, y - 5 + bob, x, y + 5 + bob, '#c9b98a', 2)
+    } else { // 船票
+        box(x - 12, y - 7 + bob, 24, 14, '#ffe9b8', 2);
+        line(x + 4, y - 7 + bob, x + 4, y + 7 + bob, '#c9a45e', 2);
+        statIcon(x - 4, y + bob, 5, 2)
+    }
+    for (let k = 0; k < 5; k++) {
+        let a = T * 1.8 + k * 1.26;
+        c.globalAlpha = .6 + .4 * Math.sin(T * 5 + k);
+        dot(x + Math.cos(a) * 21, y + bob + Math.sin(a) * 21, 1.8, accent)
+    }
+    c.globalAlpha = 1
+}
+function drawScene(q) {
+    illustration();
+    c.save();
+    c.beginPath();
+    c.rect(8, 57, 344, 190);
+    c.clip();
+    c.globalAlpha = .96;
+    halfScene(8, 172, S.a, 0, q[0]);
+    halfScene(180, 172, S.b, 1, q[0]);
+    c.globalAlpha = 1;
+    // 选择即时反馈：所选一侧亮起、另一侧变暗（交换动画时跳过）
+    let cp = anim('choice', 1300),
+        swapping = swapFrom && anim('swapFx', 950) < 1;
+    if (lastChoice >= 0 && cp < 1 && !swapping) {
+        let fade = 1 - cp;
+        c.globalAlpha = .34 * fade;
+        box(lastChoice === 0 ? 180 : 8, 57, 172, 190, '#0a0a18');
+        c.globalAlpha = .22 * fade;
+        box(lastChoice === 0 ? 8 : 180, 57, 172, 190, '#ffe9b8');
+        c.globalAlpha = 1
+    }
+    // 人物：平时各站一页；交换时旋转互换位置
+    if (swapping) {
+        let p = easeOut(anim('swapFx', 950)),
+            ang = p * Math.PI,
+            dx = Math.cos(ang) * 86,
+            dy = -Math.sin(ang) * 34;
+        if (p > .5 && !swapBurst) {
+            swapBurst = true;
+            burst(180, 150, accent, 24)
+        }
+        // 翻页
+        flipCard(120, 70, 120, 164, p, 'rgba(255,249,236,.14)');
+        figure(180 - dx, 232 + dy, q[0], swapFrom[0], 0, 0, Math.sin(ang) * 16, 1);
+        figure(180 + dx, 232 - dy, q[0], swapFrom[1], 1, 0, -Math.sin(ang) * 16, 1);
+        label(swapLines[S.i % 3], 180, 92, 13.5, ink, 'center', 300, true)
+    } else {
+        let hopL = lastChoice === 0 && cp < 1 ? Math.sin(cp * Math.PI) * 9 : 0,
+            hopR = lastChoice === 1 && cp < 1 ? Math.sin(cp * Math.PI) * 9 : 0;
+        figure(94, 232 - hopL, q[0], S.a, 0, hopL, lastChoice === 1 && cp < 1 ? -6 * (1 - cp) : 0, 1);
+        figure(266, 232 - hopR, q[0], S.b, 1, hopR, lastChoice === 0 && cp < 1 ? 6 * (1 - cp) : 0, 1)
+    }
+    // 书脊 + 站点进度点
+    box(177, 57, 6, 190, 'rgba(14,12,26,.75)');
+    for (let k = 0; k < 12; k++) {
+        let y = 74 + k * 13.6;
+        if (k === S.i) {
+            c.globalAlpha = .5 + .3 * Math.sin(T * 4);
+            dot(180, y, 7.5, accent);
+            c.globalAlpha = 1
+        }
+        dot(180, y, k === S.i ? 4 : 2.6, k < S.i ? accent : k === S.i ? ink : 'rgba(185,200,213,.5)')
+    }
+    if (q.memory) memoryIcon(180, 128, S.i);
+    c.restore();
+    // 年龄章
+    box(146, 58, 68, 24, 'rgba(20,16,32,.72)', 12);
+    label(q[0] + ' 岁', 180, 71, 13, accent, 'center', 62, true)
+}
+// 两条线数值条对照（动画过渡）
+function drawBars() {
+    if (!prevA) {
+        prevA = S.a.slice();
+        prevB = S.b.slice()
+    }
+    let p = easeOut(anim('stats', 820));
+    [
+        [S.a, prevA, 14, '你', '#ffe9b8'],
+        [S.b, prevB, 188, '另一个你', '#cfd8ec']
+    ].forEach(([a, prev, x, who, col]) => {
+        label(who, x + 79, 255, 11.5, col, 'center', 150, true);
+        a.forEach((v, i) => {
+            let y = 263 + i * 12,
+                shown = prev[i] + (v - prev[i]) * p;
+            statIcon(x + 8, y + 4, 6, i);
+            bar(x + 20, y, 104, 8, clamp(shown / 20, 0, 1), statCol[i]);
+            label(v, x + 140, y + 5, 11.5, col, 'center', 34, true);
+            let d = v - prev[i];
+            if (d && anim('stats', 1500) < 1) {
+                c.globalAlpha = 1 - anim('stats', 1500);
+                label((d > 0 ? '+' : '') + d, x + 140, y - 5, 10.5, d > 0 ? '#9fe08a' : '#ff9d8a', 'center', 34, true);
+                c.globalAlpha = 1
+            }
+        })
+    })
 }
 function go(k) {
-    let q=fork();S.path=S.path||[];S.path.push(k);S.i++;
+    let q = fork();
+    S.path = S.path || [];
+    S.path.push(k);
+    S.i++;
+    prevA = S.a.slice();
+    prevB = S.b.slice();
     let before = S.a.slice();
     for (let [a, j] of [
             [S.a, k],
@@ -120,33 +488,92 @@ function go(k) {
         if (a[1] < 2) a[2]--;
         a[2] = Math.max(0, a[2])
     }
-    toast(['积蓄', '亲密', '自由'].map((n, i) => n + (S.a[i] >= before[i] ? '+' : '') + (S.a[i] - before[i])).join('    '));
-    log(q[0] + '岁 · 你' + q[k + 2] + '，另一个你' + q[3 - k] + '。');floatText(k?'另一条路也在继续':'日记翻过一页',accent)
+    lastChoice = k;
+    lastCons = (S.island ? islandCons : cons)[S.i - 1][k];
+    setFx('choice');
+    setFx('stats');
+    burst(k === 0 ? 94 : 266, 150, k === 0 ? accent : '#cfd8ec', 16);
+    toast(statNames.map((n, i) => n + (S.a[i] >= before[i] ? '+' : '') + (S.a[i] - before[i])).join('    '));
+    log(q[0] + '岁 · 我' + q[k + 2] + '。' + lastCons + '另一个我' + q[3 - k] + '。');
+    floatText(k ? '另一页也在继续写' : '日记翻过一页', accent)
     if (S.i === years.length) {
         until = 0;
-        finish(S.island?['最后的船东','有人为你留灯','向鲸群出发'][S.a.indexOf(Math.max(...S.a))]:ending(S.a), '你的积蓄、亲密、自由为 ' + S.a.join(' / ') + '。\n另一条路的结局是「' + ending(S.b) + '」，留下了 ' + S.b.join(' / ') + '。\n翻开记录，看看岔路从哪里开始。')
+        let endA = S.island ? ['最后的船东', '有人为你留灯', '向鲸群出发'][S.a.indexOf(Math.max(...S.a))] : ending(S.a),
+            endB = ending(S.b);
+        finish(endA, endingNotes[endA] + '\n你的积蓄、亲密、自由为 ' + S.a.join(' / ') + '。\n另一条路的结局是「' + endB + '」，留下了 ' + S.b.join(' / ') + '。\n翻开记录，看看岔路从哪里开始。')
     }
 }
 
 function play() {
-    let q=fork();
-    illustration();
-    stats(['积蓄 ' + S.a[0], '亲密 ' + S.a[1], '自由 ' + S.a[2]]);
-    heading(q[0] + ' 岁 · ' + (S.i + 1) + ' / 12');
-    paragraph(q[1], 342)
-    if(q.memory)label('记忆浮现：'+q.memory,180,372,13,accent,'center',320)
-    choices([
-        [q[2], () => go(0)],
-        [q[3], () => go(1)]
-    ], 390)
-    if ([5, 9].includes(S.i) && S.swap !== S.i) btn('交换人生', 505, () => {
-        let before = S.a.slice();
-        [S.a, S.b] = [S.b, S.a];sfx('good');buzz();
-        S.swap = S.i;S.path=(S.path||[]).map(v=>1-v);
-        toast(['积蓄', '亲密', '自由'].map((n, i) => n + (S.a[i] >= before[i] ? '+' : '') + (S.a[i] - before[i])).join('    '));
-        log(q[0] + '岁 · 两条人生交换了')
-    })
-    label('另一条路   ' + S.b.join('   /   '), 180, 586, 14, dim)
+    if (!booted) {
+        booted = true;
+        setFx('choice')
+    }
+    let q = fork();
+    drawScene(q);
+    drawBars();
+    heading('第 ' + (S.i + 1) + ' 站 · ' + q[0] + ' 岁');
+    label('「' + q[1] + '」', 180, 340, 14.5, ink, 'center', 334);
+    if (q.memory) label('回响：' + q.memory, 180, 366, 12.5, accent, 'center', 332)
+    else if (lastCons) label('昨夜的日记：' + lastCons, 180, 366, 12, dim, 'center', 332);
+    // 选项按钮坐标不变：y390 / y445，x18 w324
+    [0, 1].forEach(k => {
+        let y = 390 + k * 55,
+            gain = q[k + 4].indexOf(Math.max(...q[k + 4]));
+        btn('', y, () => go(k), 18, 324, false);
+        box(18, y, 7, 46, k === 0 ? accent : '#8aa7c9', 3);
+        dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
+        statIcon(50, y + 23, 11, gain);
+        label(q[k + 2], 76, y + 16, 15.5, ink, 'left', 238, true);
+        label(k === 0 ? '写进我的日记' : '写进另一个我的日记', 76, y + 34, 11.5, dim, 'left', 220);
+        label(k === 0 ? '左页' : '右页', 316, y + 23, 11.5, k === 0 ? accent : '#a9c2e0', 'center', 44, true)
+    });
+    if ([5, 9].includes(S.i) && S.swap !== S.i) {
+        // 交换按钮坐标不变：y505
+        btn('', 505, () => {
+            let before = S.a.slice();
+            swapFrom = [S.a.slice(), S.b.slice()];
+            swapBurst = false;
+            [S.a, S.b] = [S.b, S.a];
+            sfx('good');
+            buzz();
+            S.swap = S.i;
+            S.path = (S.path || []).map(v => 1 - v);
+            prevA = before;
+            prevB = S.a.slice();
+            lastChoice = -1;
+            setFx('swapFx');
+            setFx('stats');
+            toast(swapLines[S.i % 3]);
+            log(q[0] + '岁 · ' + swapLines[S.i % 3] + '两条人生交换了。')
+        }, 18, 324, false);
+        // 双箭头图标 + 文案（脉冲提醒可交换）
+        let pu = .6 + .4 * Math.sin(T * 4);
+        c.globalAlpha = pu;
+        dot(50, 528, 19.5, 'rgba(255,185,134,.3)');
+        c.globalAlpha = 1;
+        c.strokeStyle = accent;
+        c.lineWidth = 2.6;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.arc(50, 528, 10, Math.PI * .15, Math.PI * 1.25);
+        c.stroke();
+        c.beginPath();
+        c.arc(50, 528, 10, Math.PI * 1.15, Math.PI * 2.25);
+        c.stroke();
+        poly([60, 518, 66, 526, 54, 528], accent);
+        poly([40, 538, 34, 530, 46, 528], accent);
+        label('交换人生', 76, 521, 16, accent, 'left', 160, true);
+        label('把日记递给另一个你，替他走一段', 76, 539, 12, dim, 'left', 240)
+    } else {
+        // 空白处：日记页脚——下一站预告与牵挂提示
+        box(14, 512, 332, 58, 'rgba(24,20,40,.66)', 14);
+        let d = dom(S.a);
+        statIcon(44, 541, 12, d);
+        label('此刻你最深的牵挂是「' + statNames[d] + '」', 68, 533, 13, ink, 'left', 250, true);
+        label(S.i < 5 ? '第六站可以交换一次人生' : S.i < 9 ? '第十站还能再交换一次' : '剩下的路，要自己走完了', 68, 553, 12, dim, 'left', 250)
+    }
+    label('另一条路   ' + S.b.join('   /   ') + '   ·   你的路   ' + S.a.join('   /   '), 180, 596, 12.5, dim)
 }
 
 
@@ -325,6 +752,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -555,6 +1026,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

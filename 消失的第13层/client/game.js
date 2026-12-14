@@ -1,13 +1,76 @@
 const title = "消失的第13层"
 const accent = '#f8a483',
-    intro = '请记住十二楼的样子。\n下一次开门，别相信自己的记忆。',
-    help = '先记住原始房间。电梯每停一次，屋里至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n每次误判或超时会消耗一格灯油。判断 12 次之前，灯油耗尽即迷失。错误越多的物件越可能回来。\n难度递增：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒；回看原图总预算前期 2 次、中期 1 次、后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站序列，全员同题，成绩单独记录。'
+    intro = '请记住十二楼的样子——每一件陈设。\n下一次开门，别相信自己的记忆。',
+    help = '这栋楼没有第十三层，可电梯总在十二楼停下。先记住原始房间：每停一站，屋里至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒；回看原图前期 2 次、中期 1 次、后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片随站数解锁。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
     fxFloat = (t, col) => { try { if (typeof floatText === 'function') floatText(t, col || accent) } catch (e) {} },
     fxTrack = (ev, p) => { try { if (typeof track === 'function') track(ev, p || {}) } catch (e) {} },
     fxShare = (t, lines) => { try { if (typeof shareCard === 'function') shareCard(t, lines) } catch (e) {} }
+// 可视化辅助安全包装（外壳 sync 前后都不崩）：动画只走 fx，不改规则状态
+const vFx = k => { try { if (typeof setFx === 'function') setFx(k) } catch (e) {} },
+    vAnim = (k, d) => { try { return typeof anim === 'function' ? anim(k, d || 600) : 1 } catch (e) { return 1 } },
+    vEase = p => { try { return typeof easeOut === 'function' ? easeOut(p) : 1 - Math.pow(1 - p, 3) } catch (e) { return 1 - Math.pow(1 - p, 3) } },
+    vBack = p => { try { return typeof easeBack === 'function' ? easeBack(p) : 1 } catch (e) { return 1 } },
+    vBurst = (x, y, col, n) => { try { if (typeof burst === 'function') burst(x, y, col, n || 16) } catch (e) {} },
+    vBar = (x, y, w, h, f, col) => { try { if (typeof bar === 'function') return bar(x, y, w, h, f, col) } catch (e) {} box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2); if (f > 0) box(x, y, Math.max(h, w * Math.min(1, f)), h, col, h / 2) }
+function ring(x, y, r, col, w, a) {
+    c.save(); c.globalAlpha = a === undefined ? 1 : a
+    c.beginPath(); c.arc(x, y, Math.max(1, r), 0, Math.PI * 2)
+    c.strokeStyle = col; c.lineWidth = w || 3; c.stroke(); c.restore()
+}
+function flame(x, y, s, lit, seed) { // 灯油火苗：摇曳的泪滴形火焰 + 光晕；熄灭只剩青烟
+    if (!lit) {
+        c.save(); c.globalAlpha = .45; c.strokeStyle = dim; c.lineWidth = 1.6; c.beginPath()
+        c.moveTo(x, y); c.bezierCurveTo(x - 3, y - 6 * s, x + 4, y - 9 * s, x + Math.sin(T * 2 + seed) * 3, y - 15 * s); c.stroke(); c.restore()
+        dot(x, y, 1.8, '#55506b'); return
+    }
+    const f = 1 + Math.sin(T * 13 + seed * 2.4) * .16 + Math.sin(T * 29 + seed) * .07,
+        sway = Math.sin(T * 7 + seed * 1.9) * 2.2 * s
+    let g = c.createRadialGradient(x, y - 6 * s, 1, x, y - 6 * s, 20 * s)
+    g.addColorStop(0, 'rgba(255,190,90,.5)'); g.addColorStop(1, 'rgba(255,140,60,0)')
+    dot(x, y - 6 * s, 20 * s, g)
+    poly([x - 5 * s, y, x + sway, y - 17 * s * f, x + 5 * s, y, x, y + 2.5 * s], '#ff9a3c')
+    poly([x - 2.8 * s, y, x + sway * .7, y - 11 * s * f, x + 2.8 * s, y, x, y + 1.6 * s], '#ffd166')
+    dot(x, y - 2 * s, 1.7 * s, '#fff6d8')
+}
+// 每站氛围文本（随站数推进，恐怖递增）
+const mood = [
+    '电梯停在十二楼，门外安静得不像话。',
+    '走廊的灯闪了一下，像有人眨眼。',
+    '墙里传来水管声，节奏像心跳。',
+    '空气里有旧木头和雨水的味道。',
+    '电梯开始加速，数字跳得比心跳快。',
+    '你数了三遍陈设，每一遍都更紧张。',
+    '挂钟的摆锤走走停停，时间在犹豫。',
+    '窗外的月亮，好像比刚才低了一点。',
+    '限时更短了。十三层在催你犯错。',
+    '灯油的火苗，朝门的方向倾斜。',
+    '你听见门后有呼吸声——和你的重叠。',
+    '最后一站。门后的人，也在等你判断。'
+]
+// 异常揭示的恐怖描写（下标 = 物件序号 + 1，0 为一切如常）
+const revealText = [
+    '一切如常。可“如常”本身，就是它在模仿。',
+    '挂钟的指针指向了不存在的时刻。',
+    '盆栽少了一片叶子，切口还是新的。',
+    '门牌变成了 13。这栋楼根本没有十三层。',
+    '灯罩换了颜色，影子却还是旧的。',
+    '画里的山峰长高了，峰顶多了一个人影。',
+    '行李箱换了颜色，拉杆上还带着体温。',
+    '地毯上的圆点少了一个，像被谁抠走了。',
+    '月亮挪了位置。它在看着你。'
+]
+// 楼层传说碎片：每推进两站解锁一片
+const legend = [
+    '传说碎片 1/6：图纸上，十二层与十四层之间有一道夹层。',
+    '传说碎片 2/6：夹层里住着守夜人，他只数灯油，不数人。',
+    '传说碎片 3/6：房间会模仿住户的记忆，模仿得越像越危险。',
+    '传说碎片 4/6：第十三层不吃人，它吃“确信”。',
+    '传说碎片 5/6：离开的方法，是在它模仿成功前指出破绽。',
+    '传说碎片 6/6：灯油烧完的人，会成为下一站的一件陈设。'
+]
 let keepDaily = null, // 每日成绩跨 reset 保留（外壳 reset 只保留 clears/album/record）
     lastTick = 0
 const objects = ['挂钟', '盆栽', '门牌', '灯罩', '画框', '行李箱', '地毯', '窗户'],
@@ -103,52 +166,215 @@ function art() {
     c.scale(.66, .45);
     room(-1);
     c.restore()
+    // 首页电梯门缝光与楼层牌（叠在房间小图上）
+    box(168, 18, 24, 30, 'rgba(10,10,18,.85)', 5)
+    label(Math.sin(T * 2.6) > .93 ? '13' : '12', 180, 34, 17, '#ff8a7a', 'center', 40, true)
 }
 
 function room(b) {
-    const changed=id=>b===id||(S.twin&&!S.view&&b>=0&&id===S.second)
-
-    box(15, 65, 330, 422, '#434053', 18);
-    poly([15, 370, 345, 370, 345, 475, 15, 475], '#29283d')
-    for (let i = 0; i < 7; i++) line(65 + i * 38, 371, 17 + i * 54, 480, '#413c50', 1)
-    box(124, 158, 118, 212, '#201f33', 6);
-    box(132, 165, 102, 205, '#814b46');
-    box(139, 171, 88, 189, '#995953');
-    dot(213, 285, 6, accent)
-    box(159, 187, 47, 27, dark, 6);
-    label(changed(2) ? '13' : '12', 182, 201, 17, accent)
-    line(182, 65, 182, 104, ink);
-    dot(182, 119, 14, '#fff2ab');
-    poly([151, 121, 165, 92, 199, 92, 213, 121], changed(3) ? '#86d4cb' : accent)
-    dot(61, 140, 32, dark);
-    dot(61, 140, 28, ink);
-    line(61, 140, 61, 118, dark, 3);
+    const changed = id => b === id || (S.twin && !S.view && b >= 0 && id === S.second)
+    // 灯光故障：偶发短促闪烁（只压暗整体，不改变任何陈设特征）
+    const glitch = Math.sin(T * 41) + Math.sin(T * 27 + 1.3) > 1.86,
+        flick = .82 + .18 * Math.sin(T * 23) * Math.sin(T * 7.3)
+    // —— 墙面：渐变墙纸 + 竖条纹 + 菱形暗纹 + 两侧透视阴影 ——
+    let wg = c.createLinearGradient(0, 65, 0, 487)
+    wg.addColorStop(0, '#4c4663'); wg.addColorStop(.62, '#3a3650'); wg.addColorStop(1, '#29283d')
+    box(15, 65, 330, 422, wg, 18)
+    for (let x = 34; x < 338; x += 24) line(x, 72, x, 366, 'rgba(255,249,236,.05)', 8)
+    c.save(); c.globalAlpha = .13
+    for (let r = 0; r < 8; r++) for (let i = 0; i < 9; i++)
+        dot(42 + i * 36 + (r % 2) * 18, 92 + r * 36, 2.2, '#cbb8d8')
+    c.restore()
+    poly([15, 65, 66, 94, 66, 370, 15, 487], 'rgba(0,0,0,.20)')
+    poly([345, 65, 294, 94, 294, 370, 345, 487], 'rgba(0,0,0,.20)')
+    poly([15, 65, 345, 65, 294, 94, 66, 94], 'rgba(0,0,0,.28)') // 天花板
+    box(15, 356, 330, 14, '#332f47') // 护墙板
+    line(15, 356, 345, 356, 'rgba(255,249,236,.10)', 2)
+    // —— 地板：透视木板 + 月光反光 ——
+    poly([15, 370, 345, 370, 345, 487, 15, 487], '#2b2940')
+    for (let i = -4; i <= 4; i++) line(180 + i * 26, 371, 180 + i * 58, 486, '#3d3852', 2)
+    ;[388, 410, 436, 464].forEach(y => line(15, y, 345, y, 'rgba(0,0,0,.30)', 2))
+    poly([258, 372, 322, 372, 306, 486, 196, 486], 'rgba(190,215,255,.06)')
+    line(15, 370, 345, 370, '#171625', 4)
+    // —— 门：门框/木纹/嵌板/猫眼/把手/门缝光 + 门牌(2) ——
+    box(118, 152, 128, 218, '#191827', 8)
+    let dg = c.createLinearGradient(128, 0, 236, 0)
+    dg.addColorStop(0, '#7c4741'); dg.addColorStop(.5, '#9a5a52'); dg.addColorStop(1, '#74413c')
+    box(128, 160, 108, 210, dg, 5)
+    for (let x = 140; x < 232; x += 13) line(x, 164, x, 366, 'rgba(60,25,20,.18)', 2)
+    box(140, 226, 84, 58, 'rgba(0,0,0,.14)', 6); box(146, 232, 72, 46, 'rgba(255,220,190,.07)', 5)
+    box(140, 298, 84, 56, 'rgba(0,0,0,.14)', 6); box(146, 304, 72, 44, 'rgba(255,220,190,.07)', 5)
+    dot(182, 176, 4.5, '#2b2118'); dot(180.5, 174.5, 1.6, '#ffe9b0') // 猫眼
+    box(159, 187, 47, 27, dark, 6)
+    ring(182, 200, 15, 'rgba(248,164,131,.35)', 1.5)
+    ;[[164, 192], [200, 192], [164, 209], [200, 209]].forEach(p => dot(p[0], p[1], 1.6, '#8c8578'))
+    label(changed(2) ? '13' : '12', 182, 201, 17, accent, 'center', 40, true)
+    dot(216, 285, 6, '#d8b36a'); line(216, 285, 202, 289, '#d8b36a', 4); dot(216, 298, 2.4, '#2b2118')
+    c.save(); c.globalAlpha = .45 + .3 * Math.sin(T * 3.1)
+    box(132, 365, 100, 3.4, '#ffca7a', 2); c.restore() // 门缝光呼吸
+    // —— 吊灯(3)：摇摆吊线 + 光晕闪烁 + 灯罩颜色为异常特征 ——
+    const sway = Math.sin(T * 1.35) * 3
+    let lg = c.createRadialGradient(182 + sway, 122, 4, 182 + sway, 122, 96)
+    lg.addColorStop(0, 'rgba(255,226,150,' + (.34 * flick) + ')'); lg.addColorStop(1, 'rgba(255,226,150,0)')
+    dot(182 + sway, 122, 96, lg)
+    line(182, 65, 182 + sway, 94, ink, 2)
+    dot(182 + sway, 122, 13, '#fff2ab')
+    poly([150 + sway, 123, 165 + sway, 92, 199 + sway, 92, 214 + sway, 123], changed(3) ? '#86d4cb' : accent)
+    line(165 + sway, 92, 199 + sway, 92, 'rgba(0,0,0,.25)', 3)
+    for (let i = -1; i <= 1; i++) line(182 + sway + i * 12, 94, 182 + sway + i * 19, 121, 'rgba(0,0,0,.16)', 2)
+    for (let i = 0; i < 4; i++) dot(206 + sway, 126 + i * 6, 1.7, '#cbb8a0') // 拉绳
+    // —— 挂钟(0)：刻度/数字/摆锤摆动，分针方向为异常特征 ——
+    line(61, 166, 61 + Math.sin(T * 2.3) * 13, 196, '#8c8578', 2.4)
+    dot(61 + Math.sin(T * 2.3) * 13, 199, 7, '#c8a855'); dot(61 + Math.sin(T * 2.3) * 13, 199, 3, '#8a6a2a')
+    dot(64, 143, 32, 'rgba(0,0,0,.35)')
+    dot(61, 140, 32, '#3a2e28'); dot(61, 140, 28, '#f3ead2')
+    for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6
+        line(61 + Math.sin(a) * 23, 140 - Math.cos(a) * 23, 61 + Math.sin(a) * 26.5, 140 - Math.cos(a) * 26.5, '#6b5a48', i % 3 ? 1.4 : 2.6)
+    }
+    label('12', 61, 124, 9, '#6b5a48'); label('6', 61, 157, 9, '#6b5a48')
+    line(61, 140, 61, 118, dark, 3)
     line(61, 140, changed(0) ? 44 : 78, 140, dark, 4)
-    box(251, 95, 69, 86, dark);
-    box(256, 100, 59, 76, '#557495');
-    dot(changed(7) ? 269 : 303, 120, 9, '#fff4c2');
-    line(285, 96, 285, 178, dark, 5);
-    line(254, 140, 318, 140, dark, 5)
-    box(253, 219, 68, 61, '#e8c49a');
-    box(258, 224, 58, 51, '#594971');
-    dot(298, 239, 8, accent);
-    poly([258, 274, changed(4) ? 298 : 276, 236, 316, 274], '#89c4c6')
+    dot(61, 140, 3.4, accent)
+    // —— 窗户(7)：夜空/星/屋顶剪影/窗帘，月亮位置为异常特征 ——
+    box(249, 93, 73, 90, '#241f33', 4)
+    let ng = c.createLinearGradient(0, 100, 0, 176)
+    ng.addColorStop(0, '#2c4470'); ng.addColorStop(1, '#557495')
+    box(256, 100, 59, 76, ng)
+    for (let i = 0; i < 12; i++) {
+        c.save(); c.globalAlpha = .35 + .55 * Math.abs(Math.sin(T * 1.8 + i * 1.7))
+        dot(261 + (i * 37) % 50, 106 + (i * 23) % 52, i % 3 ? 1 : 1.7, ink); c.restore()
+    }
+    poly([256, 176, 272, 158, 288, 176, 300, 162, 315, 176], '#22304a') // 远处屋顶
+    const mx = changed(7) ? 269 : 303
+    let mg = c.createRadialGradient(mx, 120, 2, mx, 120, 26)
+    mg.addColorStop(0, 'rgba(255,244,194,.55)'); mg.addColorStop(1, 'rgba(255,244,194,0)')
+    dot(mx, 120, 26, mg)
+    dot(mx, 120, 9, '#fff4c2'); dot(mx - 3, 117, 2.2, '#e3d29a'); dot(mx + 3.5, 123, 1.7, '#e3d29a')
+    line(285, 96, 285, 178, dark, 5); line(254, 140, 318, 140, dark, 5)
+    const cw = Math.sin(T * 1.6) * 2
+    poly([246, 93, 256, 93, 253 + cw, 150, 246, 168], '#6e4a5d')
+    poly([325, 93, 315, 93, 318 - cw, 150, 325, 168], '#6e4a5d')
+    box(246, 181, 79, 6, '#4a4560', 3) // 窗台
+    poly([262, 184, 314, 184, 300, 470, 198, 470], 'rgba(190,215,255,.055)') // 月光束
+    // —— 画框(4)：金框/山景/飞鸟，山峰位置为异常特征 ——
+    box(256, 222, 68, 61, 'rgba(0,0,0,.35)', 3)
+    box(253, 219, 68, 61, '#8a6a42', 3); box(257, 223, 60, 53, '#e8c49a')
+    let pg = c.createLinearGradient(0, 226, 0, 274)
+    pg.addColorStop(0, '#7d86b8'); pg.addColorStop(1, '#594971')
+    box(260, 226, 54, 48, pg)
+    dot(298, 239, 8, accent); dot(298, 239, 11, 'rgba(248,164,131,.25)')
+    poly([260, 274, 282, 248, 314, 274], '#5d7d8c')
+    const peak = changed(4) ? 298 : 276
+    poly([260, 274, peak, 236, 314, 274], '#89c4c6')
+    poly([peak - 5, 243, peak, 236, peak + 5, 243, peak, 246], ink) // 雪顶
+    for (let i = 0; i < 3; i++) { // 飞鸟
+        const bx = 268 + i * 13 + Math.sin(T * .9 + i) * 2, by = 234 + (i % 2) * 5
+        line(bx - 3.4, by, bx, by - 2.2, dark, 1.4); line(bx, by - 2.2, bx + 3.4, by, dark, 1.4)
+    }
+    // —— 盆栽(1)：叶簇轻摇，缺叶为异常特征 ——
+    c.save(); c.globalAlpha = .3; c.beginPath(); c.ellipse(56, 388, 30, 6, 0, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.restore()
     for (let i = -1; i <= 1; i++) {
-        if (changed(1) && i === 1) continue;
-        line(56, 360, 56 + i * 19, 312 + Math.abs(i) * 12, '#a2cf8b', 4);
-        dot(56 + i * 19, 309 + Math.abs(i) * 12, 12, '#79af84')
+        if (changed(1) && i === 1) continue
+        const lx = 56 + i * 19, ly = 309 + Math.abs(i) * 12
+        line(56, 360, lx, ly + 4, '#6e9a5e', 3.4)
+        c.save(); c.translate(lx, ly); c.rotate(i * .55 + Math.sin(T * 1.7 + i * 2) * .07); c.scale(1, .58)
+        dot(0, 0, 13, '#79af84'); dot(-5, -4, 7, '#a2cf8b'); c.restore()
+        c.save(); c.translate(lx + 6, ly + 9); c.rotate(i * .8 + .5 + Math.sin(T * 2 + i) * .08); c.scale(1, .5)
+        dot(0, 0, 8.5, '#5d9468'); c.restore()
     }
-    poly([32, 344, 80, 344, 73, 384, 39, 384], '#e19765')
-    box(258, 327, 28, 42, ink, 6);
-    box(262, 331, 20, 37, dark);
+    poly([32, 344, 80, 344, 73, 384, 39, 384], '#c97e52')
+    box(29, 338, 54, 11, '#e19765', 4)
+    line(38, 362, 74, 362, 'rgba(90,45,25,.4)', 3); line(41, 374, 71, 374, 'rgba(90,45,25,.3)', 2.4)
+    // —— 行李箱(5)：拉杆/绑带/贴纸/滚轮，颜色为异常特征 ——
+    c.save(); c.globalAlpha = .3; c.beginPath(); c.ellipse(272, 404, 44, 6, 0, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.restore()
+    line(264, 330, 264, 348, '#b9c8d5', 3.4); line(281, 330, 281, 348, '#b9c8d5', 3.4)
+    box(257, 324, 31, 8, ink, 4)
     box(232, 345, 81, 54, changed(5) ? '#c8a855' : '#68979a', 9)
-    for (let x of [247, 298]) {
-        box(x, 345, 5, 54, dark);
-        dot(x, 401, 4, dark)
+    for (let x = 240; x < 310; x += 10) line(x, 349, x, 395, 'rgba(0,0,0,.13)', 2.4)
+    for (let x of [247, 298]) { box(x, 345, 5, 54, dark); dot(x + 2, 401, 4.4, dark) }
+    box(266, 366, 13, 10, '#d8b36a', 2); dot(272, 371, 2.2, dark) // 锁扣
+    dot(258, 358, 4.6, '#ff8fab'); label('✈', 258, 358, 7, ink) // 旅行贴纸
+    box(284, 382, 15, 9, '#fff2ab', 2); line(287, 386, 296, 386, '#b03a2e', 1.6)
+    // —— 地毯(6)：双层边框/流苏，圆点个数为异常特征 ——
+    box(65, 425, 195, 49, '#a34a4e', 24)
+    box(72, 431, 181, 37, '#c25e5a', 18)
+    box(80, 436, 165, 27, '#ecaa77', 13)
+    for (let i = 0; i < 9; i++) { dot(88 + i * 18.5, 434.5, 1.8, '#ffd9a0'); dot(88 + i * 18.5, 464.5, 1.8, '#ffd9a0') }
+    for (let i = 0; i < (changed(6) ? 4 : 5); i++) {
+        dot(98 + i * 32, 449, 8, '#984650'); ring(98 + i * 32, 449, 8, 'rgba(255,217,160,.5)', 1.4)
     }
-    box(65, 425, 195, 49, '#b45455', 24);
-    box(74, 432, 177, 34, '#ecaa77', 17)
-    for (let i = 0; i < (changed(6) ? 4 : 5); i++) dot(98 + i * 32, 449, 8, '#984650')
+    for (let i = 0; i < 5; i++) { line(63, 432 + i * 9, 55, 434 + i * 9, '#c98a6a', 2); line(262, 432 + i * 9, 270, 434 + i * 9, '#c98a6a', 2) }
+    // —— 浮尘 + 扫描线 + 故障闪烁 + 暗角 ——
+    for (let i = 0; i < 15; i++) {
+        c.save(); c.globalAlpha = .16 + .14 * Math.sin(T * 1.4 + i * 2.1)
+        dot(36 + (i * 61 + T * 7) % 292, 96 + (i * 83 + Math.sin(T + i) * 9) % 352, 1.3, '#ffe9c9'); c.restore()
+    }
+    c.save(); c.globalAlpha = .035
+    for (let y = 72; y < 484; y += 7) box(17, y, 326, 2, '#000')
+    c.restore()
+    if (glitch) {
+        box(15, 65, 330, 422, 'rgba(5,5,14,.30)', 18)
+        const gy = 110 + (Math.floor(T * 24) * 67) % 320
+        box(15, gy, 330, 5, 'rgba(255,90,78,.35)'); box(15, gy + 9, 330, 3, 'rgba(110,220,255,.30)')
+    }
+    let vg = c.createRadialGradient(180, 276, 130, 180, 276, 300)
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,4,10,.42)')
+    box(15, 65, 330, 422, vg, 18)
+}
+
+// 电梯转场：关门滚动楼层数字 → “叮” → 开门露出房间（不拦截点击，热区不变）
+function liftOverlay() {
+    let p = vAnim('lift', 980), dur = 980
+    if (p >= 1) { p = vAnim('door', 560); dur = 560 }
+    if (p >= 1) return
+    const open = vEase(Math.min(1, Math.max(0, (p - .44) / .56)))
+    const panel = (x, flip) => {
+        let g = c.createLinearGradient(x, 0, x + 165, 0)
+        g.addColorStop(0, flip ? '#4c4a5e' : '#35334a'); g.addColorStop(.5, '#5d5a72'); g.addColorStop(1, flip ? '#35334a' : '#4c4a5e')
+        box(x, 65, 165, 422, g)
+        for (let i = 1; i < 6; i++) line(x + i * 27, 72, x + i * 27, 480, 'rgba(255,255,255,.05)', 5)
+        box(x + (flip ? 6 : 145), 240, 14, 92, 'rgba(0,0,0,.35)', 7) // 门边凹槽
+        for (let i = 0; i < 5; i++) dot(x + (flip ? 156 : 9), 96 + i * 88, 2.4, '#8c8578')
+    }
+    panel(15 - 165 * open, false)
+    panel(180 + 165 * open, true)
+    if (open < .98) { // 门缝光
+        c.save(); c.globalAlpha = .8 * (1 - open)
+        box(178.5, 65, 3, 422, '#ffca7a'); c.restore()
+    }
+    // 楼层指示牌：数字滚动后停在 12，偶尔闪成 13
+    box(128, 76, 104, 44, 'rgba(12,11,22,.94)', 9)
+    ring(180, 98, 20, 'rgba(248,164,131,.4)', 1.6)
+    const seq = ['12', '11', '10', '11', '13', '12'],
+        num = p < .44 ? seq[Math.min(5, Math.floor(p / .44 * 6))] : (Math.sin(T * 31) > .94 ? '13' : '12')
+    label(num, 180, 99, 27, num === '13' ? '#ff5a4e' : '#ffca7a', 'center', 60, true)
+    label(p < .44 ? '▼' : '◆', 146, 99, 13, accent); label(p < .44 ? '▼' : '◆', 214, 99, 13, accent)
+    for (let i = 0; i < 12; i++) dot(126 + i * 9.8, 134, 2.6, i <= S.i ? accent : 'rgba(255,249,236,.22)') // 站数进度灯
+    if (p >= .44 && p < .8) label('叮——', 180, 158, 17, '#ffca7a', 'center', 80, true)
+    // 两侧追逐灯
+    for (let i = 0; i < 6; i++) {
+        const on = Math.sin(T * 9 - i * 1.1) > 0
+        dot(26, 110 + i * 64, 3, on ? '#ffca7a' : 'rgba(255,202,122,.18)')
+        dot(334, 110 + i * 64, 3, on ? '#ffca7a' : 'rgba(255,202,122,.18)')
+    }
+}
+
+// HUD：站数 / 灯油火焰 / 回看 / 连对（面板在按钮上方，不动按钮坐标）
+function hud() {
+    box(15, 491, 330, 34, shade, 12)
+    label('第 ' + Math.min(12, S.i + 1) + ' / 12 站', 62, 508, 14, accent, 'center', 86, true)
+    for (let i = 0; i < 3; i++) {
+        box(112 + i * 22, 513, 13, 8, '#6e4525', 3) // 油盏
+        flame(118.5 + i * 22, 513, .72, i < S.hp, i)
+    }
+    label('灯油', 190, 508, 13, dim)
+    c.save(); c.beginPath(); c.ellipse(226, 508, 10, 6, 0, 0, Math.PI * 2)
+    c.strokeStyle = accent; c.lineWidth = 1.8; c.stroke(); c.restore()
+    dot(226, 508, 2.8, accent)
+    label('回看 ' + peekLeft(), 258, 508, 13, ink)
+    if ((S.streak || 0) >= 2) flame(296, 514, .6, true, 7)
+    label('连对 ' + (S.streak || 0), 320, 508, 13, (S.streak || 0) >= 2 ? '#ffd166' : ink)
 }
 
 // 回看总预算随进程减少：前 4 站 2 次，第 5–8 站 1 次，第 9 站起关闭
@@ -164,8 +390,8 @@ function peekLeft() {
 function extras() {
     let t = todayInfo(), db = S.dailyBest
     row([
-        ['双重异常 · 两处变化', () => { startMode({ twin: true, last: '两处变化都要找出' }); log('双重异常模式'); fxTrack('start', { mode: 'twin' }) }],
-        ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { startMode({ daily: t.key, seq: dailySeq(t.key), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key); fxTrack('start', { mode: 'daily' }) }]
+        ['双重异常 · 两处在动', () => { startMode({ twin: true, last: '两处变化都要找出' }); log('双重异常模式：它这次模仿了两处。'); fxTrack('start', { mode: 'twin' }) }],
+        ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { startMode({ daily: t.key, seq: dailySeq(t.key), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key + '：全员同题，同一部电梯。'); fxTrack('start', { mode: 'daily' }) }]
     ], 538)
 }
 
@@ -184,11 +410,12 @@ function next() {
     if (S.twin) S.first = -1
     S.view = false
     S.started = true
+    vFx('lift') // 电梯下行 + 开门转场
     let limit = S.i < 4 ? 0 : S.i < 8 ? 20 : 12 // 后期站倒计时
     if (S.twin && limit) limit += 6
     S.deadline = limit ? Date.now() + limit * 1000 : 0
-    if (S.i === 4) toast('电梯加速：每站限时 ' + limit + ' 秒，回看预算减少')
-    if (S.i === 8) toast('更深了：每站限时 ' + limit + ' 秒，不能再回看')
+    if (S.i === 4) toast('电梯加速下坠：每站限时 ' + limit + ' 秒，回看预算减少')
+    if (S.i === 8) toast('更深了：每站限时 ' + limit + ' 秒，记忆只能靠自己')
 }
 
 function endGame() {
@@ -202,13 +429,22 @@ function endGame() {
         log('每日挑战成绩 ' + S.score + ' 分，答对 ' + correct + '/12')
     }
     fxSfx(S.hp ? 'win' : 'bad')
-    if (!S.hp) fxBuzz()
+    if (!S.hp) fxBuzz(); else vBurst(180, 240, accent, 26)
     fxTrack('finish', { score: S.score, correct, mode: S.daily ? 'daily' : S.twin ? 'twin' : 'normal' })
     fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 答对 ' + correct + '/12', '最高连对 ' + (S.bestStreak || 0) + ' · 灯油剩 ' + S.hp, S.daily ? '每日挑战 ' + S.daily : S.twin ? '双重异常模式' : '普通模式'])
-    finish(name, '经过 ' + S.i + ' 站，判断正确 ' + correct + ' 次，评分 ' + S.score + '。\n' + S.last)
+    const frags = Math.min(6, Math.ceil(S.i / 2)),
+        story = S.hp
+            ? '第十二次开门，门牌是 12，走廊尽头有天光。守夜人在身后数着灯油，说：“下次，它会模仿得更像。”'
+            : '最后一格灯油熄灭时，房间安静下来。下一位住户推门进来，会看见八件陈设——其中一件，是你。'
+    finish(name, story + '\n经过 ' + S.i + ' 站，判断正确 ' + correct + ' 次，评分 ' + S.score + '，传说碎片 ' + frags + '/6。\n' + S.last)
 }
 
 function resolve(ok, timedOut) {
+    vFx('verdict') // 答对/答错反馈动画时钟
+    if (ok) {
+        const t = S.bad >= 0 ? places[S.bad] : [180, 270]
+        vBurst(t[0], t[1], '#ffd166', 20)
+    }
     if (!ok) {
         S.hp--;
         S.miss.push(S.bad)
@@ -225,7 +461,7 @@ function resolve(ok, timedOut) {
             else { S.bonus = (S.bonus || 0) + 50; fxFloat(S.streak + ' 连对 · +50分') }
         }
     }
-    S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : objects[S.bad] + (S.twin ? '和' + objects[S.second] : '') + '变了')
+    S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : objects[S.bad] + (S.twin ? '和' + objects[S.second] : '') + '变了') + '——' + revealText[S.bad + 1]
     log('第' + (++S.i) + '站 ' + S.last)
     S.deadline = 0
     S.view = false
@@ -238,7 +474,7 @@ function resolve(ok, timedOut) {
 function guess(i) {
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
-    if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已找到' + objects[i] + '，还差一处'; fxSfx('click'); fxFloat('还差一处'); return }
+    if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + objects[i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
     resolve(ok, false)
 }
 
@@ -257,42 +493,96 @@ function tick() {
 }
 
 function play() {
-    if (S.bad === -2) {
-        room(S.reveal);
-        if (S.reveal >= 0) {
-            let [x, y, w, h] = places[S.reveal];
-            c.beginPath();
-            c.arc(x, y, Math.min(w, h) + 3, 0, 2 * Math.PI);
-            c.strokeStyle = accent;
-            c.lineWidth = 4;
-            c.stroke()
+    // 顶部楼层牌（标题与菜单之间）
+    box(146, 43, 68, 17, 'rgba(12,11,22,.85)', 8)
+    label((S.view ? '原图' : Math.sin(T * 29) > .96 ? '▲ 13F' : '▲ 12F'), 180, 52, 11,
+        Math.sin(T * 29) > .96 && !S.view ? '#ff5a4e' : '#ffca7a', 'center', 60, true)
+    if (S.bad === -2) { // —— 揭示：聚光灯 + 放大镜 + 红圈脉冲 + 对错印章 ——
+        const ok = S.last.indexOf('正确') === 0,
+            p = vAnim('verdict', 1100),
+            col = ok ? '#7ee2a0' : '#ff5a4e'
+        c.save()
+        if (!ok && p < 1) c.translate(Math.sin(p * 42) * (1 - p) * 6, 0) // 答错震屏
+        room(S.reveal)
+        const targets = S.reveal >= 0 ? [S.reveal].concat(S.twin && S.second !== undefined ? [S.second] : []) : []
+        if (!targets.length) { // 一切如常：放大镜横扫全屋
+            const sx = 64 + vEase(p) * 232
+            poly([182, 116, sx - 42, 330, sx + 42, 330], 'rgba(255,230,160,.10)')
+            dot(sx, 276, 34, 'rgba(255,249,236,.07)')
+            ring(sx, 276, 34 * vBack(Math.min(1, p * 1.6)), col, 4)
+            line(sx + 24, 300, sx + 46, 326, col, 7)
         }
-        heading(S.last, 539);
+        targets.forEach((id, ti) => {
+            const [x, y, w, h] = places[id], R = Math.min(w, h) + 15
+            poly([182, 116, x - R, y + R * .8, x + R, y + R * .8], 'rgba(255,230,160,' + (.09 + .04 * Math.sin(T * 6 + ti)) + ')') // 聚光灯扫过
+            dot(x, y, R, 'rgba(255,249,236,.07)') // 放大镜镜面
+            ring(x, y, R * vBack(Math.min(1, p * 1.7)), col, 4)
+            ring(x, y, R + 6 + Math.sin(T * 7 + ti * 2) * 3.5, '#ff5a4e', 2.6, .75) // 红圈脉冲
+            ring(x, y, R + ((T * 46 + ti * 22) % 26), col, 2, .45 * (1 - ((T * 46 + ti * 22) % 26) / 26))
+            line(x + R * .72, y + R * .72, x + R * .72 + 24, y + R * .72 + 26, col, 7) // 放大镜手柄
+            line(x - 7, y, x + 7, y, col, 2); line(x, y - 7, x, y + 7, col, 2)
+        })
+        if (!ok) { // 红色暗角压迫
+            let rg = c.createRadialGradient(180, 276, 110, 180, 276, 310)
+            rg.addColorStop(0, 'rgba(255,40,30,0)'); rg.addColorStop(1, 'rgba(255,40,30,' + (.30 * (1 - p * .5)) + ')')
+            box(15, 65, 330, 422, rg, 18)
+        }
+        c.save(); c.translate(180, 452); c.rotate(-.1); c.globalAlpha = Math.min(1, p * 2.4)
+        const stamp = ok ? '✓ 揪出来了' : S.last.indexOf('超时') === 0 ? '✗ 来不及了' : '✗ 它骗过你了'
+        box(-76, -19, 152, 38, 'rgba(12,11,22,.82)', 9)
+        label(stamp, 0, 1, 19, col, 'center', 142, true); c.restore()
+        c.restore()
+        hud()
+        heading(S.last.split('——')[0], 539)
+        label(revealText[S.reveal + 1], 180, 568, 13.5, '#ffb59d')
+        label(legend[Math.min(5, Math.floor((S.i - 1) / 2))], 180, 594, 12, dim)
         return
     }
-    room(S.view ? -1 : S.bad);
-    if(!S.view&&S.twin&&S.first>=0){let [x,y]=places[S.first];dot(x,y,12,accent);label('✓',x,y,16,dark)}
-
-    stats(['第 ' + Math.min(12, S.i + 1) + ' / 12 站', '灯油 ' + S.hp, '回看 ' + peekLeft(), '连对 ' + (S.streak || 0)], 511)
+    room(S.view ? -1 : S.bad)
+    if (S.view) { // 原图取景框
+        ;[[24, 74], [336, 74], [24, 478], [336, 478]].forEach((pt, i) => {
+            const sx = i % 2 ? -1 : 1, sy = i < 2 ? 1 : -1
+            line(pt[0], pt[1], pt[0] + sx * 26, pt[1], accent, 3.4)
+            line(pt[0], pt[1], pt[0], pt[1] + sy * 26, accent, 3.4)
+        })
+        box(138, 76, 84, 24, 'rgba(12,11,22,.8)', 8)
+        label('原始房间', 180, 88, 13, accent, 'center', 76, true)
+    }
+    if (!S.view && S.twin && S.first >= 0) { // 双异常已找到一处
+        const [x, y] = places[S.first], fp = vAnim('found', 600)
+        ring(x, y, 17 + Math.sin(T * 6) * 2.4, accent, 3)
+        ring(x, y, 17 + fp * 22, accent, 2, .5 * (1 - fp))
+        dot(x, y, 11, accent); label('✓', x, y, 15, dark, 'center', 20, true)
+    }
+    liftOverlay()
+    hud()
+    let remain = S.deadline ? Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000)) : 0
+    if (S.deadline) { // 限时燃烧条
+        const limit = (S.i < 8 ? 20 : 12) + (S.twin ? 6 : 0),
+            frac = Math.max(0, (S.deadline - Date.now()) / (limit * 1000))
+        vBar(18, 527, 324, 4, frac, remain <= 5 ? (Math.sin(T * 10) > 0 ? '#ff5a4e' : '#ff9a3c') : '#ffca7a')
+    }
     if (S.view) btn(S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
         if (!S.started && !S.i) next();
-        else S.view = false
+        else { S.view = false; vFx('door') }
     }, 18, 324, true)
     else {
         places.forEach(([x, y, w, h], i) => hit(x - w, y - h, w * 2, h * 2, () => guess(i)))
         row([
-            [S.twin?'双异常 · '+(S.first>=0?1:0)+'/2':'一切如常', () => S.twin?toast('请直接点变化的物件'):guess(-1)],
+            [S.twin ? '双异常 · ' + (S.first >= 0 ? 1 : 0) + '/2' : '一切如常', () => S.twin ? toast('两处变化都要亲手点出来') : guess(-1)],
             ['回看原图', () => {
-                if (!peekLeft()) return toast(S.i >= 8 ? '后期站已不能回看' : '回看次数已用完');
+                if (!peekLeft()) return toast(S.i >= 8 ? '后期站已不能回看，靠记忆' : '回看次数已用完，灯油在晃');
                 S.view = true;
                 S.peekUsed++;
                 S.peek = peekLeft()
-                fxSfx('click')
+                fxSfx('click'); vFx('door')
             }]
         ], 533)
     }
-    let remain = S.deadline ? Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000)) : 0
-    label(S.view ? '原始房间 · 请记住细节' + (remain ? ' · 剩余 ' + remain + ' 秒' : '') : S.last + '   /   点出异常' + (remain ? ' · 剩余 ' + remain + ' 秒' : ''), 180, 604, 14, remain && remain <= 5 ? '#ff8a7a' : dim)
+    label(S.view
+        ? '记住八件陈设的位置与颜色' + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
+        : mood[Math.min(11, S.i)] + (remain ? '（' + remain + ' 秒）' : ''),
+        180, 604, 13.5, remain && remain <= 5 ? '#ff8a7a' : dim)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
@@ -470,6 +760,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -700,6 +1034,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

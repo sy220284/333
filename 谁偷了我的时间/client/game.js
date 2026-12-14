@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
-    intro = '小镇的一季，只需一分钟。\n拨回钟针，找出是谁偷走了时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，连点推不完一整年。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次。\n期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
+    intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，连点推不完一整年。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -61,20 +61,240 @@ function pinWait() {
     return S.pins >= 3 ? 0 : clamp(Math.ceil(((S.pinAt || Date.now()) + 20000 - Date.now()) / 1000), 0, 20)
 }
 
+// —— 悬疑叙事层：嫌疑人/线索/偷窃夜（只改文案，不改规则数值）——
+const SUSPECTS = [
+    { name: '阿穗', role: '粮仓管理员', col: '#e8b64c', seed: 1, trait: '围裙总沾麦粉，账本比钟还准' },
+    { name: '阿澈', role: '巡夜人', col: '#6ec3ff', seed: 4, trait: '提灯夜巡，哼歌永远走调' },
+    { name: '老温', role: '钟表匠', col: '#c9a7eb', seed: 7, trait: '沉默寡言，袖口有机油香' }
+]
+const CLUES = [
+    { toast: '地窖旧信：阿穗的账，一粒不差', log: '线索一 · 地窖里有一封旧信，笔迹颤抖：「借走的，会还。」阿穗的账本一粒不差，她先洗清了嫌疑。信封下压着两袋麦子。', verdict: '阿穗 · 嫌疑洗清', line: '「我守的是粮，不是时间。」' },
+    { toast: '信封画着倒走的钟，阿澈作证', log: '线索二 · 信封上画着倒走的钟。阿澈说失窃夜听见钟声慢了半拍，脚印是黄铜的——不像人的脚。夹层里有两枚齿轮。', verdict: '阿澈 · 证词可信', line: '「那晚的钟声，慢了半拍。」' },
+    { toast: '找到了老温，偷窃停止', log: '线索三 · 钟楼地窖深处，老温守着一墙停摆的钟：「居民丢掉的回忆，我替他们存着。粮……是我借的，怕他们忘了饿。」偷窃停止，地窖里有六袋麦子。', verdict: '老温 · 真相揭晓', line: '「时间没丢，只是被存起来了。」' }
+]
+const THEFT_TXT = [
+    '子夜钟声慢了半拍，粮袋上留下黄铜脚印',
+    '巡夜的灯晃了三晃，库存又少了一角',
+    '泥地里一串小脚印，通向钟楼地窖',
+    '阿澈的歌声断在半句，钟针偷偷倒退'
+]
+const BUILD_TXT = [
+    '麦田扩建，穗浪向钟楼行礼',
+    '工坊扩建，齿轮咬合声惊起麻雀',
+    '书院扩建，灯火里有人翻开新书'
+]
+
+// —— 动画状态（fx，不进存档、不改规则）——
+const V = { buildAt: [0, 0, 0], theftAt: 0, clueAt: 0, clueIdx: -1, seasonAt: 0, rewindAt: 0, parts: [] }
+const vProg = (t, dur) => t ? clamp((Date.now() - t) / dur, 0, 1) : 1
+const vEase = p => 1 - Math.pow(1 - p, 3)
+const vBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function vBurst(x, y, col, n = 16) {
+    for (let i = 0; i < n; i++) V.parts.push({ x, y, vx: (Math.random() - .5) * 180, vy: -Math.random() * 160 - 30, t: Date.now(), col })
+    V.parts = V.parts.slice(-140)
+}
+function vDrawParts() {
+    V.parts = V.parts.filter(b => Date.now() - b.t < 900)
+    V.parts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.col)
+    })
+    c.globalAlpha = 1
+}
+function vFace(x, y, r, idx, mood = 0) {
+    const su = SUSPECTS[idx], skins = ['#f6cfa5', '#e8b48c', '#c98a5e']
+    dot(x, y, r, skins[su.seed % 3])
+    if (idx === 0) { // 阿穗：发髻 + 麦穗簪
+        c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = '#5a3a22'; c.fill(); c.restore()
+        dot(x, y - r * 1.02, r * .34, '#5a3a22')
+        line(x + r * .5, y - r * .8, x + r * .95, y - r * 1.25, '#e8b64c', 2.4)
+        dot(x + r * .95, y - r * 1.25, r * .14, '#e8b64c')
+    } else if (idx === 1) { // 阿澈：巡夜帽
+        box(x - r, y - r * 1.02, r * 2, r * .5, '#33526e', r * .2)
+        box(x - r * 1.08, y - r * .58, r * 2.16, r * .2, '#26405a', r * .1)
+    } else { // 老温：灰发 + 胡须 + 眼镜
+        c.save(); c.beginPath(); c.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.95); c.fillStyle = '#c9c9c9'; c.fill(); c.restore()
+        c.strokeStyle = '#e8e2d4'; c.lineWidth = r * .3; c.beginPath(); c.arc(x, y + r * .42, r * .62, .1 * Math.PI, .9 * Math.PI); c.stroke()
+        c.strokeStyle = dark; c.lineWidth = 1.8
+        c.beginPath(); c.arc(x - r * .34, y + r * .02, r * .26, 0, Math.PI * 2); c.stroke()
+        c.beginPath(); c.arc(x + r * .34, y + r * .02, r * .26, 0, Math.PI * 2); c.stroke()
+    }
+    const blink = Math.sin(T * 2.2 + su.seed * 1.7) > .96
+    if (blink) { line(x - r * .46, y + r * .06, x - r * .18, y + r * .06, dark, 2); line(x + r * .18, y + r * .06, x + r * .46, y + r * .06, dark, 2) }
+    else { dot(x - r * .32, y + r * .04, r * .09, dark); dot(x + r * .32, y + r * .04, r * .09, dark) }
+    if (idx !== 2) {
+        c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+        if (mood > 0) c.arc(x, y + r * .3, r * .34, .15 * Math.PI, .85 * Math.PI)
+        else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+        else { c.moveTo(x - r * .2, y + r * .48); c.lineTo(x + r * .2, y + r * .48) }
+        c.stroke()
+    }
+    c.globalAlpha = .45; dot(x - r * .6, y + r * .32, r * .15, '#ff9d9d'); dot(x + r * .6, y + r * .32, r * .15, '#ff9d9d'); c.globalAlpha = 1
+}
+function vGear(x, y, r, ang, col) {
+    c.save(); c.translate(x, y); c.rotate(ang)
+    for (let j = 0; j < 8; j++) { c.save(); c.rotate(j * Math.PI / 4); box(-r * .18, -r * 1.22, r * .36, r * .42, col, 2); c.restore() }
+    dot(0, 0, r, col); dot(0, 0, r * .42, dark)
+    c.restore()
+}
+function vWheat(x, y, h, col, sway) {
+    c.strokeStyle = col; c.lineWidth = 2.2; c.beginPath()
+    c.moveTo(x, y); c.quadraticCurveTo(x + sway * .4, y - h * .6, x + sway, y - h); c.stroke()
+    for (let j = 0; j < 4; j++) dot(x + sway + (j % 2 ? 3.4 : -3.4), y - h + j * 4.4, 2.6, col)
+    dot(x + sway, y - h - 3, 2.8, col)
+}
+function vPerson(x, y, s, col, ph) {
+    const bob = Math.abs(Math.sin(T * 6 + ph)) * 2, sw = Math.sin(T * 6 + ph) * 3 * s
+    dot(x, y - 9 * s - bob, 3 * s, '#f6cfa5')
+    line(x, y - 6 * s - bob, x, y - bob, col, 3 * s)
+    line(x, y - bob, x - sw, y + 5 * s, col, 2.4 * s)
+    line(x, y - bob, x + sw, y + 5 * s, col, 2.4 * s)
+}
+function vBar(x, y, w, frac, col) {
+    box(x, y, w, 8, 'rgba(0,0,0,.42)', 4)
+    if (frac > 0) box(x, y, Math.max(8, w * clamp(frac, 0, 1)), 8, col, 4)
+}
+const SEASON_ART = [
+    { sky: '#2e5a4a', hill: '#3d7a5c', ground: '#4a8a5f', wheat: '#8fd07a', name: '春' },
+    { sky: '#7a5a2e', hill: '#8a7a3d', ground: '#a08a4a', wheat: '#e8b64c', name: '夏' },
+    { sky: '#6e3f2a', hill: '#8a5a35', ground: '#9a6a3d', wheat: '#e07f3a', name: '秋' },
+    { sky: '#33455e', hill: '#5a6e86', ground: '#dfe9f2', wheat: '#c9b18c', name: '冬' }
+]
+
 function art() {
-    for (let i = 0; i < 7; i++) house(44 + i * 45, 227, 14 + i % 3 * 4, i % 2 ? accent : '#ec9976')
-    dot(180, 137, 69, '#405369');
-    dot(180, 137, 63, dark)
-    for (let i = 0; i < 12; i++) dot(180 + 54 * Math.cos(i * .5236), 137 + 54 * Math.sin(i * .5236), 2, ink)
-    for (let [a, r, col] of [
-            [T / 4, 48, accent],
-            [S.q * .524, 31, ink]
-        ]) line(180, 137, 180 + r * Math.sin(a), 137 - r * Math.cos(a), col, 4);
-    dot(180, 137, 6, accent)
+    const si = S.q % 4, sa = SEASON_ART[si]
+    // 远山与季节天象
+    poly([0, 214, 70, 150, 150, 214], sa.hill)
+    poly([190, 214, 272, 142, 360, 214], sa.hill)
+    if (si === 3) { dot(52, 86, 13, ink); dot(47, 82, 11, sa.sky) }
+    else {
+        c.globalAlpha = .3; dot(52, 86, 22, '#ffd166'); c.globalAlpha = 1
+        dot(52, 86, 14, si === 1 ? '#ffe29a' : '#ffd9a0')
+        if (si === 1) for (let j = 0; j < 8; j++) {
+            const a = j * Math.PI / 4 + T * .3
+            line(52 + 19 * Math.cos(a), 86 + 19 * Math.sin(a), 52 + 26 * Math.cos(a), 86 + 26 * Math.sin(a), '#ffd166', 2.4)
+        }
+    }
+    // 季节飘落物：春瓣/夏萤/秋叶/冬雪
+    for (let j = 0; j < 22; j++) {
+        const px = (j * 53 + T * (9 + j % 5) + 14 * Math.sin(T * 2 + j)) % 360
+        const py = 62 + ((j * 41 + T * (16 + j % 4 * 5)) % 168)
+        c.globalAlpha = .75
+        dot(px, py, si === 3 ? 2.4 : 2, ['#ffb3d9', '#ffe29a', '#e07f3a', ink][si])
+    }
+    c.globalAlpha = 1
+    // 地面与街道
+    box(0, 206, 360, 40, sa.ground)
+    box(0, 230, 360, 16, si === 3 ? '#b9c8d5' : '#8a7358')
+    for (let j = 0; j < 12; j++) dot(16 + j * 30, 238 + (j % 2) * 5, 2.2, 'rgba(0,0,0,.22)')
+    // 麦田（左）：穗数/高度随等级，波浪起伏
+    const pop0 = vProg(V.buildAt[0], 700), grow0 = V.buildAt[0] ? .82 + .18 * vBack(pop0) : 1
+    poly([8, 232, 20, 200, 104, 200, 112, 232], si === 3 ? '#c9d6e2' : '#6e5a33')
+    const stalks = Math.min(20, 6 + S.b[0] * 4)
+    for (let j = 0; j < stalks; j++) {
+        const wx = 18 + (j * 23) % 88, wy = 228 - (j % 3) * 7
+        const wh = (si === 3 ? 13 : 24 + Math.min(16, S.b[0] * 4)) * grow0
+        vWheat(wx, wy, wh, sa.wheat, 5 * Math.sin(T * 2.2 + wx * .07))
+    }
+    label('麦田 ×' + S.b[0], 60, 194, 11, ink, 'center', 80, true)
+    // 书院（中左）：随等级长高，未建时是待建空地
+    const pop2 = vProg(V.buildAt[2], 700), grow2 = V.buildAt[2] ? .8 + .2 * vBack(pop2) : 1
+    if (S.b[2] > 0) {
+        const ah = (42 + Math.min(38, S.b[2] * 11)) * grow2
+        box(116, 232 - ah, 38, ah, '#e8dcc0', 3)
+        poly([110, 232 - ah, 135, 232 - ah - 17, 160, 232 - ah], '#33526e')
+        for (let j = 0; j < Math.min(6, S.b[2] + 2); j++)
+            box(123 + (j % 2) * 15, 232 - ah + 10 + Math.floor(j / 2) * 17, 9, 11, Math.sin(T * 3 + j * 2) > -.4 ? '#ffd166' : '#8a9ab0', 2)
+        box(129, 214, 12, 18, dark, 2)
+        line(135, 232 - ah - 17, 135, 232 - ah - 29, '#8a5a33', 2.4)
+        poly([135, 232 - ah - 29, 149 + 3 * Math.sin(T * 6), 232 - ah - 24, 135, 232 - ah - 19], accent)
+        label('书院 ×' + S.b[2], 135, 240, 10, ink, 'center', 70, true)
+    } else {
+        c.strokeStyle = 'rgba(255,249,236,.55)'; c.lineWidth = 2; c.setLineDash && c.setLineDash([5, 5])
+        c.strokeRect(116, 196, 38, 36); c.setLineDash && c.setLineDash([])
+        label('书院', 135, 210, 11, dim, 'center', 60, true)
+        label('待建', 135, 224, 10, dim, 'center', 60)
+    }
+    // 工坊（右）：随等级变宽长高，烟囱冒烟，墙上齿轮转动
+    const pop1 = vProg(V.buildAt[1], 700), grow1 = V.buildAt[1] ? .82 + .18 * vBack(pop1) : 1
+    const ww = (64 + Math.min(26, S.b[1] * 7)) * grow1, wh2 = (40 + Math.min(34, S.b[1] * 9)) * grow1
+    const wx0 = 340 - ww
+    if (S.b[1] > 0) {
+        box(wx0, 232 - wh2, ww, wh2, '#c98a6a', 3)
+        poly([wx0 - 5, 232 - wh2, wx0 + ww / 2, 232 - wh2 - 18, wx0 + ww + 5, 232 - wh2], '#7a4a3a')
+        box(wx0 + ww - 20, 232 - wh2 - 30, 11, 24, '#8a5a4a')
+        for (let j = 0; j < 5; j++) {
+            const sp = (T * .32 + j * .2) % 1
+            c.globalAlpha = .5 * (1 - sp)
+            dot(wx0 + ww - 14 + 9 * sp * Math.sin(T + j), 232 - wh2 - 34 - sp * 34, 4 + sp * 7, '#dfe9f2')
+        }
+        c.globalAlpha = 1
+        vGear(wx0 + 20, 232 - wh2 + 22, 11, T * 1.6, '#e8b64c')
+        box(wx0 + ww - 30, 208, 16, 24, dark, 2)
+        box(wx0 + 8, 214, 13, 11, '#ffd166', 2)
+    } else {
+        box(wx0 + 14, 204, 50, 28, '#a87a5e', 3)
+        poly([wx0 + 9, 204, wx0 + 39, 188, wx0 + 69, 204], '#7a4a3a')
+        label('工坊待建', wx0 + 39, 219, 11, ink, 'center', 70, true)
+    }
+    label('工坊 ×' + S.b[1], 302, 240, 10, ink, 'center', 80, true)
+    // 钟楼（中）：大钟指针随季节转动，推进时扫过一格
+    box(158, 118, 44, 114, '#7a8698', 3)
+    for (let j = 0; j < 4; j++) line(160, 146 + j * 22, 200, 146 + j * 22, 'rgba(0,0,0,.18)', 2)
+    poly([150, 120, 180, 92, 210, 120], '#4a3a5e')
+    box(172, 206, 16, 26, dark, 6)
+    box(174, 162, 12, 15, '#ffd166', 5)
+    const seasonP = vEase(vProg(V.seasonAt, 1100))
+    const theftP = vProg(V.theftAt, 2600), rewindP = vProg(V.rewindAt, 1100)
+    let hourA = (S.q - (V.seasonAt ? 1 - seasonP : 0)) * Math.PI / 2
+    let minA = T * .35 + (V.seasonAt ? seasonP * Math.PI * 2 : 0)
+    if (theftP < 1) minA -= theftP * Math.PI * 4
+    if (rewindP < 1) { hourA -= (1 - rewindP) * Math.PI / 2; minA -= (1 - rewindP) * Math.PI * 4 }
+    dot(180, 112, 41, '#405369'); dot(180, 112, 36, '#fff3d9')
+    c.strokeStyle = ['#4a8a5f', '#e8b64c', '#e07f3a', '#6ec3ff'][si]; c.lineWidth = 5; c.beginPath()
+    c.arc(180, 112, 38, -Math.PI / 2 + si * Math.PI / 2, -Math.PI / 2 + (si + 1) * Math.PI / 2); c.stroke()
+    for (let j = 0; j < 12; j++) {
+        const a = j * Math.PI / 6
+        dot(180 + 30 * Math.sin(a), 112 - 30 * Math.cos(a), j % 3 ? 1.8 : 3, dark)
+    }
+    line(180, 112, 180 + 20 * Math.sin(hourA), 112 - 20 * Math.cos(hourA), dark, 5)
+    line(180, 112, 180 + 29 * Math.sin(minA), 112 - 29 * Math.cos(minA), '#b03a2e', 3.4)
+    dot(180, 112, 5, accent)
+    label(seasons[si] + ' · 第' + (Math.floor(S.q / 4) + 1) + '年', 180, 64, 12, accent, 'center', 130, true)
+    // 居民小人在街道走动
+    const folks = Math.min(10, S.p)
+    for (let j = 0; j < folks; j++) {
+        const span = 316, raw = (j * 41 + T * (11 + j % 4 * 3) * (j % 2 ? 1 : -1)) % span
+        vPerson(22 + (raw + span) % span, 240 + (j % 2) * 4, .8, ['#e8b64c', '#6ec3ff', '#ff9d9d', accent][j % 4], j * 1.9)
+    }
+    // 三位嫌疑人常驻镇中
+    vFace(106, 220, 10, 0, S.clue > 0 ? 1 : 0)
+    vFace(180, 196, 10, 2, S.clue === 3 ? 1 : 0)
+    vFace(228, 220, 10, 1, S.clue > 1 ? 1 : 0)
+    c.globalAlpha = .55 + .3 * Math.sin(T * 7); dot(241, 226, 7, '#ffd166'); c.globalAlpha = 1
+    box(237, 220, 8, 11, '#8a5a33', 2)
+    // 偷窃夜：夜幕 + 黑影抱粮袋掠过屋顶 + 黄铜脚印
+    if (theftP < 1) {
+        const na = .58 * Math.sin(Math.min(1, theftP * 1.15) * Math.PI)
+        box(0, 57, 360, 190, 'rgba(8,10,26,' + na + ')')
+        dot(322, 84, 13, ink); dot(317, 80, 11, '#141a30')
+        const sx = 330 - 290 * vEase(theftP), sy = 168 - 46 * Math.sin(theftP * Math.PI) + 6 * Math.sin(T * 9)
+        dot(sx, sy - 14, 8, '#10131f')
+        poly([sx - 9, sy + 16, sx, sy - 8, sx + 11, sy + 16], '#10131f')
+        dot(sx + 13, sy + 4, 8, '#6e5a33')
+        line(sx + 4, sy - 2, sx + 12, sy + 2, '#10131f', 5)
+        for (let j = 0; j < 7; j++) {
+            const fp = theftP - j * .09
+            if (fp > 0) { c.globalAlpha = .9; dot(330 - 290 * vEase(fp), 226 + (j % 2) * 7, 2.6, '#e8b64c'); c.globalAlpha = 1 }
+        }
+        label('子夜 · 有人偷走了时间', 180, 76, 15, '#ffd166', 'center', 240, true)
+    }
+    vDrawParts()
 }
 
 const seasons=['春汛','晒谷','商会','严冬']
-function extras(){btn('挑战  ·  漫长冬季',538,()=>{startMode({winter:true,g:8,food:12,back:3});log('严冬每四季损失六粮，春汛获得三粮。');fxTrack('start',{mode:'winter'})})}
+function extras(){btn('挑战  ·  漫长冬季',538,()=>{startMode({winter:true,g:8,food:12,back:3});log('漫长冬季：严冬每四季损失六粮，春汛获得三粮。镇民裹紧了围巾。');fxTrack('start',{mode:'winter'})})}
 
 function endGame(name, desc) {
     let win = S.clue === 3 && S.p >= 8
@@ -96,6 +316,7 @@ function season() {
     } = S;
     S.prev = JSON.stringify(rest);
     S.q++;
+    if (!quiet) V.seasonAt = Date.now()
     let [f, w, b] = S.b
     S.food += 2 * f - Math.ceil(S.p / 3);
     S.g += w + 1
@@ -104,19 +325,20 @@ function season() {
      if(S.q%4===0)S.food-=6
      if(S.q%4===3)S.g+=w
     }
-    if(S.q%6===0&&S.b[2]){let found=S.b[2]+1;S.g+=found;log('第'+S.q+'季，学徒修复了 '+found+' 枚齿轮')}
+    if(S.q%6===0&&S.b[2]){let found=S.b[2]+1;S.g+=found;log('第'+S.q+'季，书院学徒在钟楼夹层修复了 '+found+' 枚齿轮')}
     if (!(S.q % 4) && S.clue < 3) {
         S.food -= 3;
         S.thefts = (S.thefts || 0) + 1;
-        log('第' + S.q + '季 · 粮袋上留下黄铜脚印，可追查新线索')
+        log('第' + S.q + '季 · ' + THEFT_TXT[(S.thefts - 1) % THEFT_TXT.length] + '，可追查新线索')
+        if (!quiet) V.theftAt = Date.now()
         fxSfx('bad'); fxBuzz(); fxFloat('失窃 -3 粮', '#ff8a7a')
     }
     if (S.food < 0) {
         S.food = 0;
         S.p--;
-        log('饥荒中一户居民离开了')
+        log('饥荒中一户居民离开了小镇，门牌还挂着')
     } else if (S.food >= 3 && S.q % 2 === 0) S.p += b
-    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':'钟表匠归来') : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? '钟表匠一直在替居民保存遗失的回忆。' : '旧齿轮里还有没解开的秘密。'))
+    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':'钟表匠归来') : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? '真相揭晓：老温把居民遗失的回忆一格格存进停摆的钟里，借走的粮，是怕他们忘了饥饿的滋味。钟针重新走动，小镇把时间领了回来。' : '旧齿轮里还有没解开的秘密，黄铜脚印在子夜里渐渐淡去。'))
 }
 
 function tick() {
@@ -135,9 +357,50 @@ function tick() {
     }
 }
 
+function suspectBoard() {
+    // 嫌疑人头像 + 线索板（底部空白带，只画不设点击区）
+    box(14, 594, 332, 32, 'rgba(0,0,0,.34)', 10)
+    SUSPECTS.forEach((su, i) => {
+        const x = 42 + i * 52, cleared = S.clue > i, culprit = S.clue === 3 && i === 2
+        if (culprit) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, 610, 14 + 1.6 * Math.sin(T * 5), 0, Math.PI * 2); c.stroke() }
+        vFace(x, 610, 11, i, cleared ? 1 : 0)
+        label(su.name, x + 20, 604, 11, culprit ? '#ffd166' : ink, 'left', 34, true)
+        label(['粮仓' + (cleared ? '·清白' : ''), '巡夜' + (cleared ? '·清白' : ''), '钟表' + (culprit ? '·真相' : '')][i], x + 20, 617, 9, culprit ? '#ffd166' : dim, 'left', 40)
+    })
+    // 线索卡：已查清翻开，未查清扣着
+    for (let i = 0; i < 3; i++) {
+        const cx = 216 + i * 44, cy = 598, cw = 38, ch = 24
+        const flipping = V.clueIdx === i && vProg(V.clueAt, 800) < 1
+        const p = flipping ? vProg(V.clueAt, 800) : 1
+        const sw = Math.max(3, cw * Math.abs(Math.cos(p * Math.PI)))
+        const open = S.clue > i && (!flipping || p > .5)
+        box(cx + (cw - sw) / 2, cy, sw, ch, open ? '#fff3d9' : shade, 5)
+        if (sw > 18) {
+            if (!open) label('?', cx + cw / 2, cy + ch / 2, 15, accent, 'center', 30, true)
+            else if (i === 0) { box(cx + 9, cy + 6, 20, 13, '#e8dcc0', 2); poly([cx + 9, cy + 6, cx + 19, cy + 14, cx + 29, cy + 6], '#c9b18c') }
+            else if (i === 1) { dot(cx + 19, cy + 12, 8, dark); line(cx + 19, cy + 12, cx + 19, cy + 17, ink, 2.4); line(cx + 19, cy + 12, cx + 24, cy + 15, accent, 2) }
+            else vGear(cx + 19, cy + 12, 7, T * 2, '#b8862e')
+        }
+    }
+    // 指认特写：查清线索后嫌疑人头像放大 + 台词气泡
+    const cp = vProg(V.clueAt, 2800)
+    if (V.clueIdx >= 0 && cp < 1 && S.clue > V.clueIdx) {
+        const e = vBack(clamp(cp * 3, 0, 1)), r = 30 * e
+        c.globalAlpha = cp > .82 ? (1 - cp) / .18 : 1
+        dot(56, 116, r + 5, 'rgba(0,0,0,.45)')
+        c.strokeStyle = '#ffd166'; c.lineWidth = 3; c.beginPath(); c.arc(56, 116, r + 4, 0, Math.PI * 2); c.stroke()
+        vFace(56, 116, r, V.clueIdx, 1)
+        box(96, 88, 168, 56, 'rgba(10,16,26,.88)', 12)
+        poly([96, 108, 84, 116, 96, 124], 'rgba(10,16,26,.88)')
+        label(CLUES[V.clueIdx].verdict, 180, 104, 15, '#ffd166', 'center', 158, true)
+        label(CLUES[V.clueIdx].line, 180, 126, 12.5, ink, 'center', 158)
+        c.globalAlpha = 1
+    }
+}
+
 function play() {
     regenPins()
-    sky();
+    sky(SEASON_ART[S.q % 4].sky);
     art();
     hit(104, 65, 152, 152, () => {
         tick();
@@ -154,43 +417,67 @@ function play() {
         season()
     });
     stats(['人口 ' + S.p, '粮 ' + S.food, '齿轮 ' + S.g]);
-    heading('第 ' + S.q + ' / 24 季');
+    // 粮仓 / 齿轮资源图标与条
+    box(30, 282, 13, 12, '#c9a35e', 4); poly([30, 284, 36.5, 278, 43, 284], '#a87f3d')
+    vBar(48, 284, 108, S.food / 30, '#e8b64c')
+    vGear(196, 288, 7, T * 1.8, '#c9d6e2')
+    vBar(208, 284, 108, S.g / 20, accent)
+    heading('第 ' + S.q + ' / 24 季 · ' + seasons[S.q % 4]);
     if (S.best) label('最佳评分 ' + S.best, 180, 326, 13, dim)
     btn('集市',100,()=>{S.market=true;fxSfx('click')},249,80,false,42)
     if(S.market){
       box(8,252,344,356,dark)
+      for (let j = 0; j < 10; j++) box(8 + j * 35, 252, 18, 16, j % 2 ? accent : '#e07f3a', 3)
       stats(['齿轮 '+S.g,'粮食 '+S.food,'人口 '+S.p])
       heading('钟楼下的集市',316)
-      paragraph('用余粮换齿轮，或补齐过冬的口粮。',350)
+      paragraph('阿穗支起摊子：「余粮换齿轮，过冬不慌。」',350)
       choices([['买入 5 粮  ·  花费 3 齿轮',()=>trade(3,5)],['卖出 6 粮  ·  换取 2 齿轮',()=>trade(-2,-6)],['返回小镇',()=>S.market=false]])
+      ;[403, 458, 513].forEach((cy, i) => {
+        if (i === 0) { box(40, cy - 8, 18, 16, '#c9a35e', 5); poly([40, cy - 6, 49, cy - 14, 58, cy - 6], '#a87f3d') }
+        else if (i === 1) vGear(49, cy, 10, T * 2, '#e8b64c')
+        else { poly([58, cy - 9, 42, cy, 58, cy + 9], accent) }
+      })
+      label('集市不打烊，钟声为号',180,566,13,dim)
       return
     }
-    if(S.winter)label('下一季 · '+['春汛 +3粮','晒谷','商会 工坊加产','严冬 −6粮'][S.q%4],180,608,13,accent)
-    function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足');S.g-=price;S.food+=grain;fxSfx('good');log('第'+S.q+'季交易，粮食变化 '+grain)}
+    if(S.winter){box(12,140,168,24,'rgba(10,16,26,.72)',10);label('漫长冬季 · 下一季 '+['春汛 +3粮','晒谷','商会 工坊加产','严冬 −6粮'][S.q%4],96,152,12,accent,'center',162,true)}
+    function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
     label('点钟面推进 · 拨针 ' + '●'.repeat(S.pins) + '○'.repeat(3 - S.pins) + (S.pins < 3 ? ' · ' + pinWait() + ' 秒恢复' : '') + ' · 自动 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
     choices(['麦田', '工坊', '书院'].map((n, i) => [n + ' × ' + S.b[i] + '     扩建需 ' + (3 + S.b[i]) + ' 齿轮', () => {
         let cost = 3 + S.b[i];
-        if (S.g < cost) return toast('齿轮不足');
+        if (S.g < cost) return toast('齿轮不足，工坊师傅摊手');
         S.g -= cost;
         S.b[i]++;
+        V.buildAt[i] = Date.now()
+        vBurst([60, 300, 135][i], [206, 196, 188][i], ['#e8b64c', '#ffb37a', accent][i], 20)
         fxSfx('good'); fxFloat(n + '扩建')
-        log('第' + S.q + '季扩建' + n)
+        log('第' + S.q + '季' + BUILD_TXT[i])
     }]), 369)
+    // 建筑按钮图标 + 等级圆点（只画不改点击区）
+    ;[392, 447, 502].forEach((cy, i) => {
+        if (i === 0) { vWheat(44, cy + 12, 22, '#e8b64c', 4 * Math.sin(T * 2.4)); vWheat(56, cy + 12, 18, '#c9a35e', 4 * Math.sin(T * 2.4 + 1)) }
+        else if (i === 1) vGear(50, cy, 11, T * 1.8, '#e8b64c')
+        else { box(38, cy - 10, 11, 20, '#33526e', 2); box(50, cy - 10, 11, 20, '#7a4a5e', 2); line(49, cy - 10, 49, cy + 10, ink, 2) }
+        for (let j = 0; j < Math.min(6, S.b[i]); j++) dot(300 + j * 7, cy, 2.6, accent)
+    })
     row([
-        [S.clue === 3 ? '真相已查清' : S.thefts > S.clue ? '追查 ' + S.clue + '/3 · 有新线索' : '追查 ' + S.clue + '/3 · 等失窃', () => {
-            if (S.clue === 3) return toast('已经查清，偷窃停止了');
+        [S.clue === 3 ? '真相已查清' : S.thefts > S.clue ? '追查 ' + S.clue + '/3 · 有新痕迹' : '追查 ' + S.clue + '/3 · 等失窃', () => {
+            if (S.clue === 3) return toast('已经查清，老温不再借粮了');
             if (S.thefts <= S.clue) {
                 toast('还没有新的失窃痕迹，每四季失窃后才能追查');
                 fxBuzz();
                 return
             }
-            if (S.g < 2) return toast('需要两枚齿轮');
+            if (S.g < 2) return toast('需要两枚齿轮开地窖锁');
             S.g -= 2;
-            let s = ['地窖里有一封旧信', '信封画着倒走的钟', '找到了钟表匠，偷窃停止'][S.clue++];
-            if (S.clue === 1) { S.food += 2; s += '，附带两袋麦子' }
-            if (S.clue === 2) { S.g += 2; s += '，夹着两枚齿轮' }
-            if (S.clue === 3) { S.food += 6; s += '，地窖里有六袋麦子' }
-            log(s);
+            let s = CLUES[S.clue].toast;
+            log(CLUES[S.clue].log);
+            S.clue++;
+            if (S.clue === 1) S.food += 2
+            if (S.clue === 2) S.g += 2
+            if (S.clue === 3) S.food += 6
+            V.clueAt = Date.now(); V.clueIdx = S.clue - 1
+            vBurst(180, 112, '#ffd166', 24)
             toast(s)
             fxSfx('good'); fxFloat('线索 ' + S.clue + '/3')
             fxTrack('clue', { clue: S.clue, q: S.q })
@@ -202,11 +489,19 @@ function play() {
             S.market=false;S.back = b - 1;
             S.time = Date.now();
             delete S.prev;
+            V.rewindAt = Date.now()
             fxSfx('click')
-            log('钟针逆转了一季')
+            log('钟针逆转了一季，阿澈揉了揉眼睛')
         }]
     ], 544)
+    // 追查放大镜 / 回拨逆时针图标
+    c.strokeStyle = accent; c.lineWidth = 3; c.beginPath(); c.arc(44, 562, 9, 0, Math.PI * 2); c.stroke()
+    line(51, 569, 59, 577, accent, 4)
+    c.strokeStyle = dim; c.lineWidth = 3; c.beginPath(); c.arc(210, 567, 10, Math.PI * .3, Math.PI * 1.7); c.stroke()
+    poly([200, 556, 210, 554, 204, 564], dim)
+    suspectBoard()
 }
+
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
@@ -383,6 +678,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -613,6 +952,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);

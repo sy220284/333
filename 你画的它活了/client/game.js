@@ -1,7 +1,7 @@
 const title = "你画的它活了"
 const accent = '#f9d262',
-    intro = '随手画一只小怪兽，送它去越野。\n脚长、重心和轮廓，都会改变它的步态。',
-    help = '在画布里连续描一笔。低处接触地面的位置形成足点，重心太偏容易打滑。圆形适合平地，长腿适合陡坡。\n三条赛道都要跑赢幽灵选手。比赛中轻触跳跃，落地后才能再跳。越过红色路障，否则会减速。可以在赛后重新绘制。'
+    intro = '你随手画的那团线条，睁开眼睛了。\n它说：「带我去赛跑吧，我跑得可快了！」',
+    help = '在画布里连续描一笔，你的涂鸦就会活过来。低处接触地面的位置形成足点，足点越多跑得越快；重心太偏容易打滑。圆滚滚适合平地，长腿适合陡坡和跳跃。\n三条赛道都要跑赢幽灵选手。比赛中轻触屏幕跳跃，落地后才能再跳，越过红色路障，否则会减速。跑输了别灰心，可以擦掉重画——换个造型，换种命运。\n画好后还能分享给好友，让两只小怪兽同场竞技。'
 
 function fresh() {
     return {
@@ -18,14 +18,22 @@ function fresh() {
 }
 
 function art() {
+    // 首页/结局：三只涂鸦怪兽蹦蹦跳跳去赛跑
+    line(24, 212, 336, 212, dim, 3)
+    for (let i = 0; i < 9; i++) line(36 + i * 36, 212, 48 + i * 36, 212, accent, 4)
     for (let i = 0; i < 3; i++) {
         let x = 79 + i * 100,
             y = 148 + Math.sin(T * 3 + i) * 7;
-        for (let a of [-1, 1]) line(x + a * 15, y, x + a * 26 + Math.sin(T * 7) * 6, 204, ink, 6);
+        c.globalAlpha = .25; box(x - 26, 204, 52, 8, '#000', 4); c.globalAlpha = 1
+        for (let a of [-1, 1]) line(x + a * 15, y + 22, x + a * 26 + Math.sin(T * 7 + i) * 7, 204, ink, 6);
         dot(x, y, 32, [accent, '#ef8e86', '#79ccca'][i]);
-        dot(x + 11, y - 6, 11, ink);
-        dot(x + 15, y - 5, 5, dark)
+        if (Math.sin(T * 2.4 + i * 2.1) > .95) line(x + 3, y - 6, x + 19, y - 6, dark, 3)
+        else { dot(x + 11, y - 6, 11, ink); dot(x + 15, y - 5, 5, dark) }
+        c.strokeStyle = dark; c.lineWidth = 2.4; c.beginPath(); c.arc(x + 8, y + 8, 8, .2 * Math.PI, .8 * Math.PI); c.stroke()
     }
+    // 终点小旗
+    line(330, 150, 330, 212, ink, 3)
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) box(330 + q * 8, 150 + r * 8, 8, 8, (r + q) % 2 ? ink : dark)
 }
 
 function shape() {
@@ -61,37 +69,80 @@ function shape() {
     }
 }
 
+// 怪兽命名：长相决定名字，画着画着就改名
+function petName(m) {
+    if (!m) return '小涂涂'
+    let first = m.feet >= 5 ? '蜈蚣侠' : m.leap > 262 ? '弹簧腿' : m.speed > 86 ? '小旋风' : m.balance > .86 ? '圆滚滚' : m.balance < .45 ? '歪歪扭' : '涂涂怪'
+    return first + '·阿' + '跳跑蹦冲飞'[Math.min(4, m.feet)]
+}
+const lanes = ['风车草地', '潮汐湾', '月球环道']
+const laneStory = [
+    '风车吱呀转，草地软得像棉花糖。',
+    '浪花追着脚后跟，跑慢了要湿鞋！',
+    '重力打了折，跳一下能飘好久。'
+]
+function drawComment(m) {
+    if (!m) return '解说员：选手还在画布里孵化呢……'
+    if (m.balance < .45) return '解说员：重心有点飘，跑起来怕是要画圈！'
+    if (m.feet >= 5) return '解说员：足点密密麻麻，这是要跑出残影啊！'
+    if (m.leap > 262) return '解说员：这腿长，跳起来能摸到云！'
+    if (m.speed > 86) return '解说员：好家伙，这造型一看就带风！'
+    if (m.balance > .86) return '解说员：圆滚滚的，滚起来谁也拦不住！'
+    return '解说员：造型很有想法，就看临场发挥了！'
+}
+
 function pet(x, y, z, col) {
     let m = S.m,
         p = S.pts;
+    let air = S.h > 2, landP = anim('land', 320)
+    let squash = air ? 1 + Math.min(.16, Math.abs(S.vy) / 1600) : 1 - .22 * Math.sin(Math.min(1, landP) * Math.PI)
     c.save();
     c.translate(x, y);
-    c.rotate(Math.sin(S.x / 18) * .11);
-    c.scale(z, z);
+    c.rotate(air ? clamp(-S.vy / 1400, -.28, .3) : Math.sin(S.x / 14) * .07);
+    c.scale(z / Math.sqrt(squash), z * squash);
+    let k = 56 / Math.max(m.w, m.h)
+    // 小脚丫：落地交替蹬，空中收起
+    for (let a of [-1, 1]) {
+        let fx2 = a * 13 + (air ? a * 3 : Math.sin(S.x / 5 + (a > 0 ? Math.PI : 0)) * 8)
+        let fy = air ? -4 : -2 - Math.max(0, Math.cos(S.x / 5 + (a > 0 ? Math.PI : 0))) * 6
+        box(fx2 - 7, fy - 4, 15, 7, '#e07b39', 3.5)
+    }
     c.beginPath()
-    for (let [a, b] of p) c.lineTo((a - m.l - m.w / 2) * 56 / Math.max(m.w, m.h), (b - m.u - m.h) * 56 / Math.max(m.w, m.h))
+    for (let [a, b] of p) c.lineTo((a - m.l - m.w / 2) * k, (b - m.u - m.h) * k)
+    c.closePath()
+    c.globalAlpha = .22; c.fillStyle = col; c.fill(); c.globalAlpha = 1
     c.lineJoin = 'round';
     c.lineWidth = 5;
     c.strokeStyle = col;
     c.stroke();
+    // 眼睛：眨眼 + 瞳孔随升降看
     let ey = -m.h * 33 / Math.max(m.w, m.h)
-    dot(6, ey, 6, ink);
-    dot(8, ey, 3, dark);
+    if (Math.sin(T * 2.6) > .96) line(0, ey, 13, ey, ink, 3)
+    else {
+        dot(6, ey, 7, ink);
+        dot(8.5, ey + clamp(S.vy / 220, -2.4, 2.4), 3.4, dark)
+    }
+    // 嘴：跳跃张嘴，撞障晕乎，平地咧嘴
+    c.strokeStyle = ink; c.lineWidth = 2.4; c.beginPath()
+    if (S.slow) { c.arc(9, ey + 13, 4.5, 0, Math.PI * 2) }
+    else if (air) { c.arc(9, ey + 12, 5, 0, Math.PI) }
+    else c.arc(7, ey + 9, 7, .15 * Math.PI, .85 * Math.PI)
+    c.stroke()
+    c.globalAlpha = .55; dot(-6, ey + 10, 4.5, '#ff9d9d'); c.globalAlpha = 1
     c.restore()
 }
-const lanes = ['风车草地', '潮汐湾', '月球环道']
 function bestKey(){return title+'@best'}
 function loadBest(){try{return JSON.parse(wx.getStorageSync(bestKey())||'[]')}catch(e){return[]}}
 function saveBest(){let b=loadBest();S.best.forEach((v,i)=>{if(v&&(!b[i]||v<b[i]))b[i]=v});try{wx.setStorageSync(bestKey(),JSON.stringify(b))}catch(e){}return b}
 function encodePts(){let p=S.pts.filter((_,i)=>i%3===0).slice(0,120);return p.map(q=>Math.round(q[0])+','+Math.round(q[1])).join(';')}
 function decodePts(s){try{return decodeURIComponent(s).split(';').map(v=>v.split(',').map(Number)).filter(q=>q.length===2&&isFinite(q[0]))}catch(e){return[]}}
-function invite(room){let q=(wx.getLaunchOptionsSync&&wx.getLaunchOptionsSync().query)||{};let pts=q.pet?decodePts(q.pet):[];if(pts.length>5){S.pts=pts;S.challenge=true;toast('好友的怪兽已就位，起跑挑战它！')}}
-function sharePet(){shareCard('我的小怪兽',['赛道 '+lanes[Math.min(2,S.stage)],'最佳 '+(loadBest().map(v=>v?v.toFixed(2)+'s':'-').join(' / ')||'未记录'),'点开链接和它同场跑'],'pet='+encodeURIComponent(encodePts()))}
+function invite(room){let q=(wx.getLaunchOptionsSync&&wx.getLaunchOptionsSync().query)||{};let pts=q.pet?decodePts(q.pet):[];if(pts.length>5){S.pts=pts;S.challenge=true;toast('好友的怪兽已到场，起跑挑战它！')}}
+function sharePet(){let m=shape();shareCard('我的小怪兽「'+petName(m)+'」',['赛道 '+lanes[Math.min(2,S.stage)],'最佳 '+(loadBest().map(v=>v?v.toFixed(2)+'s':'-').join(' / ')||'未记录'),'点开链接，和它同场跑一局'],'pet='+encodeURIComponent(encodePts()))}
 
 
 function start() {
     S.m = shape();
-    if (!S.m) return toast('请画大一点，至少一圈或几条折线')
+    if (!S.m) return toast('画得再大一点嘛，至少一圈或几条折线～')
     Object.assign(S, {
         x: 0,
         vy: 0,
@@ -102,6 +153,7 @@ function start() {
         slow: 0,
         passed: 0
     })
+    setFx('go'); fx.prevH = 0
 }
 
 function ground(x) {
@@ -117,31 +169,59 @@ function tick(dt) {
     S.slow = Math.max(0, S.slow - dt);
     S.x += dt * (S.m.speed - (S.slow ? 49 : 0) - Math.max(0, -Math.cos(S.x / 65)) * S.stage * 4)
     if (S.x >= 160 + S.passed * 176) {
-        if (S.h < 23 + S.stage * 4) S.slow = 1.15;
+        if (S.h < 23 + S.stage * 4) { S.slow = 1.15; setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz() }
         S.passed++
     }
     if (S.x >= 1020 || S.time >= 1020 / (70 + S.stage * 4)) {
         let won = S.x >= 1020 && S.time <= 1020 / (70 + S.stage * 4);
         S.race = false;
         S.retry = true;
-        log(lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出' : '落后'));
+        fx.won = won; setFx('settle')
+        fx.resultText = won ? '解说员：冲线啦！「' + petName(S.m) + '」赢下' + lanes[S.stage] + '！' : '解说员：就差一口气！提前半秒起跳，躲开红路障！'
+        if (won) { burst(180, 210, '#ffd166', 30); burst(110, 250, '#79ccca', 18); burst(250, 250, '#ef8e86', 18); sfx('good') }
+        log(lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
         if (won) {
             S.best.push(S.time);
-            saveBest();if (++S.stage === 3) return finish('三冠小怪兽', '三场总用时 ' + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n这条线跑出了自己的生命。');
+            saveBest();if (++S.stage === 3) return finish('三冠小怪兽', '三场总用时 ' + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n那团随手画的线条，跑成了三冠王——领奖时它回头，冲你眨了眨眼。');
             S.retry = false
         }
         save()
     }
 }
 
+// 属性仪表盘：速度 / 跳跃 / 平衡，画线时指针实时摆动
+function gauge(x, y, frac, name, col) {
+    c.lineWidth = 6; c.lineCap = 'round'
+    c.strokeStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.arc(x, y, 24, Math.PI, 2 * Math.PI); c.stroke()
+    c.strokeStyle = col; c.beginPath(); c.arc(x, y, 24, Math.PI, Math.PI + Math.PI * clamp(frac, 0, 1)); c.stroke()
+    let a = Math.PI + Math.PI * clamp(frac, 0, 1)
+    line(x, y, x + Math.cos(a) * 18, y + Math.sin(a) * 18, ink, 3)
+    dot(x, y, 4, ink)
+    label(name, x, y + 13, 11.5, dim, 'center', 60, true)
+}
+
 function play() {
     stats([lanes[S.stage], (S.stage + 1) + ' / 3'], 78)
+    label(laneStory[Math.min(2, S.stage)], 180, 96, 11.5, dim)
     if (!S.race) {
-        box(17, 110, 326, 319, shade, 20);
+        let m = shape()
+        // 素描本画布：奶油纸面 + 螺旋装订 + 蜡笔边框
+        box(17, 110, 326, 319, '#f7ead2', 20);
+        for (let i = 0; i < 11; i++) { dot(42 + i * 28, 110, 5, shade); dot(42 + i * 28, 110, 2.4, '#f7ead2') }
         for (let i = 0; i < 14; i++)
-            for (let j = 0; j < 14; j++) dot(37 + i * 22, 127 + j * 22, 1, '#51627c')
-        if (!S.pts.length) label('按住画一笔，松手后试跑', 180, 260, 16, dim)
+            for (let j = 0; j < 14; j++) dot(37 + i * 22, 127 + j * 22, 1.2, '#ddcdaa')
+        c.strokeStyle = accent; c.lineWidth = 3; c.setLineDash && c.setLineDash([9, 7]); c.strokeRect(24, 117, 312, 305); c.setLineDash && c.setLineDash([])
+        if (!S.pts.length) {
+            // 虚线幽灵怪兽 + 漂浮蜡笔，勾着你下笔
+            c.strokeStyle = '#b39b6d'; c.lineWidth = 3.4; c.setLineDash && c.setLineDash([7, 6])
+            c.beginPath(); c.arc(180, 252 + Math.sin(T * 2.4) * 5, 54, 0, Math.PI * 2); c.stroke(); c.setLineDash && c.setLineDash([])
+            dot(198, 238 + Math.sin(T * 2.4) * 5, 8, '#b39b6d'); dot(201, 238 + Math.sin(T * 2.4) * 5, 3.6, '#f7ead2')
+            label('按住画一笔，它就活了', 180, 340, 16, '#8a6d3b', 'center', 300, true)
+            c.save(); c.translate(272 + Math.sin(T * 2) * 14, 168 + Math.cos(T * 2.7) * 9); c.rotate(.8)
+            box(-5, -34, 10, 44, '#ef8e86', 4); poly([-5, 10, 5, 10, 0, 24], '#f6cfa5'); dot(0, 19, 2.4, dark); c.restore()
+        }
         hit(18, 110, 324, 319, (x, y) => {
+            fx.resultText = ''
             S.pts = [
                 [x, y]
             ];
@@ -150,40 +230,179 @@ function play() {
                 if (S.pts.length < 600 && Math.hypot(a - p[0], b - p[1]) > 3) S.pts.push([clamp(a, 21, 339), clamp(b, 114, 426)])
             }
         })
-        for (let i = 1; i < S.pts.length; i++) line(...S.pts[i - 1], ...S.pts[i], accent, 5)
-        let m = shape();
-        label(m ? '足点 ' + m.feet + '（多→快） 平衡 ' + Math.round(m.balance * 100) + '% 速度 ' + Math.round(m.speed) + ' 跳跃 ' + Math.round(m.leap) : '试试圆滚滚的身体和两条腿，画得越有创意越好', 180, 463, 14, accent)
+        for (let i = 1; i < S.pts.length; i++) line(...S.pts[i - 1], ...S.pts[i], '#3a6ea5', 5.5)
+        if (S.pts.length) { dot(...S.pts[0], 5, '#ef8e86'); dot(...S.pts[S.pts.length - 1], 5, '#79ccca') }
+        if (m) {
+            // 它活了：眼睛眨、足点发光、名字牌
+            let cx = m.l + m.w / 2, ey = m.u + m.h * .3
+            if (Math.sin(T * 2.6) > .96) line(cx - 7, ey, cx + 7, ey, dark, 3)
+            else { dot(cx, ey, 8, ink); dot(cx + 2.6, ey, 3.8, dark) }
+            c.globalAlpha = .55; dot(cx - m.w * .28, ey + 13, 5, '#ff9d9d'); dot(cx + m.w * .28, ey + 13, 5, '#ff9d9d'); c.globalAlpha = 1
+            let seen = new Set()
+            S.pts.forEach(p => {
+                if (p[1] > m.u + m.h * .84) {
+                    let bk = Math.floor(5 * (p[0] - m.l) / m.w)
+                    if (!seen.has(bk)) { seen.add(bk); c.globalAlpha = .6 + .4 * Math.sin(T * 5 + bk); dot(p[0], p[1], 5.5, '#e07b39'); c.globalAlpha = 1 }
+                }
+            })
+            box(28, 122, 138, 24, shade, 12)
+            label('它叫「' + petName(m) + '」', 97, 134, 12.5, accent, 'center', 130, true)
+        }
+        let bb = loadBest()
+        if (bb.length) label('最佳 ' + bb.map(v => v ? v.toFixed(2) + 's' : '-').join(' / '), 334, 134, 11, '#8a6d3b', 'right', 150, true)
+        // 胜负结算横幅（赛后回到画布时播放）
+        let sp = anim('settle', 2300)
+        if (sp < 1 && fx.resultText) {
+            c.save(); c.translate(180, 196); let sc = easeBack(Math.min(1, sp * 2.6)); c.scale(sc, sc); c.globalAlpha = sp > .8 ? 1 - (sp - .8) / .2 : 1
+            box(-118, -30, 236, 60, fx.won ? '#ffd166' : shade, 16)
+            label(fx.won ? '🏆 胜 出 ！' : '就差一点…', 0, -8, 24, fx.won ? dark : ink, 'center', 220, true)
+            label(fx.won ? lanes[Math.max(0, S.stage - 1)] + '拿下！' : '幽灵选手先冲线了', 0, 16, 13, fx.won ? '#5d3820' : dim, 'center', 220, true)
+            c.restore(); c.globalAlpha = 1
+        }
+        // 三仪表盘实时读数
+        fx.gauge = fx.gauge || [0, 0, 0]
+        let target = m ? [m.speed / 100, (m.leap - 180) / 130, m.balance] : [0, 0, 0]
+        target.forEach((v, i) => fx.gauge[i] += (v - fx.gauge[i]) * .22)
+        gauge(72, 462, fx.gauge[0], '速度' + (m ? ' ' + Math.round(m.speed) : ''), '#ef8e86')
+        gauge(180, 462, fx.gauge[1], '跳跃' + (m ? ' ' + Math.round(m.leap) : ''), accent)
+        gauge(288, 462, fx.gauge[2], '平衡' + (m ? ' ' + Math.round(m.balance * 100) + '%' : ''), '#79ccca')
         row([
-            [S.retry ? '再战一次' : '起跑', start],
+            [S.retry ? '再战一次' : '起跑！', start],
             ['擦掉重画', () => S.pts = []]
         ], 500)
-        label(S.retry ? '落后了！提前半秒起跳，避开红色路障' : '开跑后点屏幕跳过红色路障', 180, 565, 14, dim);let bb=loadBest();if(bb.length)label('历史最佳 '+bb.map(v=>v?v.toFixed(2)+'s':'-').join(' / '),180,590,13,dim);btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
+        label(anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : drawComment(m), 180, 565, 13.5, accent, 'center', 334)
+        label(S.retry ? '小提示：路障前提前半秒起跳' : '开跑后点屏幕跳过红色路障', 180, 586, 12, dim)
+        btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
         return
     }
-    sky('#37496b', 113, 275);
-    let cam = S.x - 82
-    for (let i = 0; i < 360; i += 4) box(i, ground(cam + i), 4.5, 65, '#4c937e')
-    for (let i = 0; i < 5; i++) {
-        let p = 160 + i * 176,
-            h = 23 + 4 * S.stage;
-        box(p - cam - 6, ground(p) - h, 12, h, '#fb7365', 4)
+    // —— 竞速：视差背景 / 观众席 / 路障 / 终点彩带 ——
+    let cam = S.x - 82, st = S.stage
+    let skyCols = [['#7ec8e3', '#dff3e4'], ['#f2a56b', '#f7d9b0'], ['#1c2340', '#3a3f6e']][st]
+    let g = c.createLinearGradient(0, 104, 0, 404)
+    g.addColorStop(0, skyCols[0]); g.addColorStop(1, skyCols[1])
+    box(0, 104, 360, 300, g)
+    if (st === 2) {
+        for (let i = 0; i < 36; i++) { c.globalAlpha = .4 + .6 * Math.abs(Math.sin(T * 2 + i * 1.3)); dot((i * 67 - cam * .05) % 370, 112 + (i * 41) % 150, i % 4 ? 1.2 : 2.2, ink) }
+        c.globalAlpha = 1
+        dot(312, 142, 21, '#6ec3ff'); dot(304, 134, 8, '#8fd0a8'); dot(320, 150, 6, '#8fd0a8')
+    } else {
+        for (let i = 0; i < 5; i++) {
+            let cx = ((i * 137 - cam * .14) % 460 + 460) % 460 - 50, cy = 132 + (i % 3) * 26
+            c.globalAlpha = .85; dot(cx, cy, 15, ink); dot(cx + 17, cy + 3, 11, ink); dot(cx - 17, cy + 4, 10, ink); c.globalAlpha = 1
+        }
     }
-    line(1020 - cam, 200, 1020 - cam, 355, ink, 4)
-    let ghost = S.time * (70 + S.stage * 4);
-    dot(ghost - cam, ground(ghost) - 15, 14, '#9baec7')
-    pet(82, ground(S.x) - S.h + Math.sin(S.x / 6) * 2, 1, S.slow ? '#ff7463' : accent)
-    box(23, 424, 314, 7, shade, 4);
-    box(23, 424, S.x / 1020 * 314, 7, accent, 3);
-    stats([S.time.toFixed(1) + ' 秒', Math.floor(S.x) + ' / 1020 米'], 465)
+    // 远山（慢视差）
+    let mo = -((cam * .3) % 180)
+    c.globalAlpha = st === 2 ? .5 : .38
+    for (let i = -1; i < 4; i++) poly([mo + i * 180, 330, mo + i * 180 + 90, 196 + (i % 2) * 26, mo + i * 180 + 180, 330], st === 1 ? '#b06a4a' : '#3a5a7c')
+    c.globalAlpha = 1
+    if (st === 0) { // 风车（中视差，叶片转）
+        for (let i = 0; i < 3; i++) {
+            let wx2 = ((i * 310 - cam * .45) % 700 + 700) % 700 - 90
+            line(wx2, 330, wx2, 238, '#8a6d4b', 6)
+            c.save(); c.translate(wx2, 232); c.rotate(T * 1.4 + i)
+            for (let b = 0; b < 4; b++) { c.rotate(Math.PI / 2); poly([0, 0, 7, -34, -7, -34], ink) }
+            c.restore(); dot(wx2, 232, 5, '#c94f4f')
+        }
+    } else if (st === 1) { // 海浪 + 小帆船
+        for (let i = 0; i < 8; i++) {
+            let wx2 = ((i * 86 - cam * .5) % 430 + 430) % 430 - 35
+            c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.beginPath(); c.arc(wx2, 312 + Math.sin(T * 3 + i) * 3, 17, Math.PI * 1.08, Math.PI * 1.92); c.stroke()
+        }
+        let bx = ((520 - cam * .35) % 640 + 640) % 640 - 80
+        poly([bx - 24, 296, bx + 24, 296, bx + 14, 310, bx - 14, 310], '#8a5a33')
+        line(bx, 296, bx, 258, '#6e4525', 3); poly([bx, 258, bx, 292, bx + 22, 292], ink)
+    }
+    // 观众席小人欢呼
+    let ghost = S.time * (70 + S.stage * 4), ahead = S.x >= ghost, nearEnd = 1020 - S.x < 150
+    box(0, 296, 360, 34, 'rgba(20,26,44,.35)')
+    for (let i = 0; i < 24; i++) {
+        let hx = 10 + i * 15, bob = Math.sin(T * (ahead || nearEnd ? 9 : 4) + i * 1.4) * (ahead || nearEnd ? 3.4 : 1.4)
+        dot(hx, 306 + bob, 5.4, ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'][i % 4])
+        box(hx - 5, 311 + bob, 10, 12, ['#ef8e86', '#79ccca', '#f9d262', '#a8b8ff'][i % 4], 4)
+        if (ahead || nearEnd) { line(hx - 5, 313 + bob, hx - 10, 300 + bob, ink, 2.4); line(hx + 5, 313 + bob, hx + 10, 300 + bob, ink, 2.4) }
+    }
+    // 地面
+    let groundCols = [['#4c937e', '#356b58'], ['#e8c98f', '#c9a35f'], ['#9aa3b8', '#6e7690']][st]
+    c.beginPath(); c.moveTo(-4, 404)
+    for (let i = 0; i <= 360; i += 6) c.lineTo(i, ground(cam + i))
+    c.lineTo(364, 404); c.closePath()
+    let gg = c.createLinearGradient(0, 306, 0, 404); gg.addColorStop(0, groundCols[0]); gg.addColorStop(1, groundCols[1])
+    c.fillStyle = gg; c.fill()
+    for (let i = 0; i < 26; i++) { // 地面纹理随世界滚动
+        let wx2 = Math.floor(cam / 46) * 46 + i * 46, sx = wx2 - cam
+        line(sx, ground(wx2) + 16 + (wx2 % 3) * 9, sx + 20, ground(wx2) + 16 + (wx2 % 3) * 9, 'rgba(0,0,0,.16)', 3.4)
+    }
+    // 路障：红白条纹栏架 + 警示旗，临近时脉冲提醒
+    for (let i = 0; i < 5; i++) {
+        let p = 160 + i * 176, h = 23 + 4 * S.stage, sx = p - cam
+        if (sx < -30 || sx > 390) continue
+        let gy = ground(p), near = p - S.x > 0 && p - S.x < 72 && !S.h
+        c.globalAlpha = .25; box(sx - 13, gy - 3, 26, 6, '#000', 3); c.globalAlpha = 1
+        line(sx - 9, gy, sx - 9, gy - h - 12, '#8a5a33', 4); line(sx + 9, gy, sx + 9, gy - h - 12, '#8a5a33', 4)
+        for (let s2 = 0; s2 < 3; s2++) box(sx - 14 + s2 * 9.5, gy - h - 21, 9.5, 10, s2 % 2 ? ink : '#fb7365', 2)
+        poly([sx + 9, gy - h - 21, sx + 25, gy - h - 16 + Math.sin(T * 8 + i) * 2, sx + 9, gy - h - 11], '#fb7365')
+        if (near) { let sc = 1 + .3 * Math.sin(T * 14); c.save(); c.translate(sx, gy - h - 36); c.scale(sc, sc); label('!', 0, 0, 20, '#fb7365', 'center', 30, true); c.restore() }
+    }
+    // 终点：格纹彩带 + 双旗
+    let fxX = 1020 - cam
+    if (fxX > -60 && fxX < 420) {
+        line(fxX, 196, fxX, ground(1020), ink, 4)
+        for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) box(fxX + q * 9, 196 + r * 9 + Math.sin(T * 6 + q) * 1.6, 9, 9, (r + q) % 2 ? ink : dark)
+        poly([fxX, 238, fxX + 34, 246 + Math.sin(T * 7) * 3, fxX, 256], '#ef8e86')
+        label('终点', fxX + 18, 186, 13, ink, 'center', 60, true)
+    }
+    // 幽灵选手
+    let gx = ghost - cam, gy2 = ground(ghost) - 16 + Math.sin(T * 5) * 3
+    if (gx > -40 && gx < 400) {
+        c.globalAlpha = .82
+        dot(gx, gy2 - 6, 14, '#dfe9f5'); box(gx - 14, gy2 - 6, 28, 16, '#dfe9f5')
+        for (let i = 0; i < 4; i++) dot(gx - 10 + i * 7, gy2 + 11 + Math.sin(T * 9 + i * 1.6) * 2.4, 4, '#dfe9f5')
+        dot(gx + 5, gy2 - 8, 3.4, dark); dot(gx - 4, gy2 - 8, 3.4, dark)
+        c.globalAlpha = 1
+        label('幽灵', gx, gy2 - 30, 10.5, dim, 'center', 50, true)
+    }
+    // 落地检测 → 尘土 + 压扁动画；跑动尘土
+    if (fx.prevH > 6 && S.h === 0) { setFx('land'); burst(82, ground(S.x) - 2, st === 2 ? '#c7cfda' : '#d9c9a3', 8) }
+    fx.prevH = S.h
+    let py = ground(S.x) - S.h
+    c.globalAlpha = .3 - Math.min(.2, S.h / 700); box(82 - 24 + S.h / 14, ground(S.x) - 4, 48 - S.h / 7, 8, '#000', 4); c.globalAlpha = 1
+    if (!S.h && !S.slow) for (let i = 0; i < 4; i++) {
+        let ph = (S.x / 26 + i * .25) % 1
+        c.globalAlpha = .34 * (1 - ph); dot(58 - ph * 34, ground(S.x) - 3 - ph * 13, 3 + ph * 6, st === 2 ? '#c7cfda' : '#e6d7ae'); c.globalAlpha = 1
+    }
+    if (ahead && S.x > 60) for (let i = 0; i < 4; i++) line(30 - (T * 160 + i * 37) % 26, py - 44 + i * 15, 52 - (T * 160 + i * 37) % 26, py - 44 + i * 15, 'rgba(255,255,255,.65)', 3)
+    pet(82, py + (S.h ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
+    box(30, py - 75, 104, 18, 'rgba(0,0,0,.35)', 9)
+    label('「' + petName(S.m) + '」', 82, py - 66, 11.5, ink, 'center', 100, true)
+    if (anim('go', 900) < 1) label('跑！', 180, 190, 40 + easeBack(anim('go', 900)) * 14, accent, 'center', 200, true)
+    if (anim('bonk', 700) < 1) label('💫 撞上啦！', 82, py - 88, 15, '#fb7365', 'center', 140, true)
+    // 进度条：怪兽与幽灵双标记 + 终点旗
+    bar(23, 424, 314, 8, S.x / 1020, accent)
+    dot(23 + clamp(ghost / 1020, 0, 1) * 314, 428, 6, '#dfe9f5')
+    dot(23 + clamp(S.x / 1020, 0, 1) * 314, 428, 7.5, accent); dot(23 + clamp(S.x / 1020, 0, 1) * 314, 428, 3, dark)
+    label('🏁', 340, 428, 14, ink)
+    label(S.time.toFixed(1) + ' 秒', 52, 452, 13, dim, 'center', 90, true)
+    label(Math.floor(S.x) + ' / 1020 米', 308, 452, 13, dim, 'center', 110, true)
+    let live = S.slow ? '解说员：撞上路障啦！晃晃脑袋，继续冲！'
+        : nearEnd ? '解说员：终点就在眼前，观众全站起来了！'
+        : S.h > 30 ? '解说员：飞起来了——这滞空，绝了！'
+        : ahead ? '解说员：领先！它跑得像一阵风！'
+        : '解说员：落后啦，跳过路障追回来！'
+    label(live, 180, 480, 14, accent, 'center', 338, true)
 
     function jump() {
         if (S.h === 0) {
             S.vy = S.m.leap;
             S.h = .1
+            burst(82, ground(S.x), '#e6d7ae', 5)
         }
     }
     hit(0, 58, 360, 555, jump);
     btn('跳 跃', 506, jump, 18, 324, true, 64)
+    // 路障临近时按钮上方弹跳箭头提示起跳时机
+    let nextP = 160 + S.passed * 176
+    if (!S.h && nextP - S.x > 0 && nextP - S.x < 78) label('⬆ 现在跳！', 180, 496 + Math.sin(T * 12) * 3, 14, '#fb7365', 'center', 140, true)
 }
 
 
@@ -362,6 +581,50 @@ function tree(x, y, z, col) {
     dot(x + z * .33, y - z, z * .36, col)
 }
 
+// —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
+const fx = {}
+function setFx(k) { fx[k] = Date.now() }
+function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+function avatar(x, y, r, seed = 0, mood = 0) {
+    const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
+    dot(x, y, r, skins[seed % 4])
+    c.save(); c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.fillStyle = hairs[seed % 6]; c.fill(); c.restore()
+    box(x - r, y - r * .28, r * 2, r * .3, hairs[seed % 6], r * .14)
+    const blink = Math.sin(T * 2.2 + seed * 1.7) > .96
+    if (blink) { line(x - r * .42, y + r * .08, x - r * .14, y + r * .08, dark, 2); line(x + r * .14, y + r * .08, x + r * .42, y + r * .08, dark, 2) }
+    else { dot(x - r * .3, y + r * .06, r * .09, dark); dot(x + r * .3, y + r * .06, r * .09, dark) }
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath()
+    if (mood > 0) c.arc(x, y + r * .34, r * .34, .15 * Math.PI, .85 * Math.PI)
+    else if (mood < 0) c.arc(x, y + r * .72, r * .3, 1.15 * Math.PI, 1.85 * Math.PI)
+    else { c.moveTo(x - r * .22, y + r * .48); c.lineTo(x + r * .22, y + r * .48) }
+    c.stroke()
+    c.globalAlpha = .5; dot(x - r * .58, y + r * .34, r * .16, '#ff9d9d'); dot(x + r * .58, y + r * .34, r * .16, '#ff9d9d'); c.globalAlpha = 1
+}
+function bar(x, y, w, h, frac, color) {
+    box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2)
+    if (frac > 0) box(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, color, h / 2)
+}
+function flipCard(x, y, w, h, p, color) { // p:0..1 翻牌进度，返回是否已翻到正面
+    const s = Math.abs(Math.cos(p * Math.PI))
+    box(x + w * (1 - s) / 2, y, w * s, h, color, 12)
+    return p > .5
+}
+let bursts = []
+function burst(x, y, color, n = 16) {
+    for (let i = 0; i < n; i++) bursts.push({ x, y, vx: (Math.random() - .5) * 190, vy: -Math.random() * 170 - 30, t: Date.now(), color })
+    bursts = bursts.slice(-140)
+}
+function drawBursts() {
+    bursts = bursts.filter(b => Date.now() - b.t < 900)
+    bursts.forEach(b => {
+        const s = (Date.now() - b.t) / 1000
+        c.globalAlpha = 1 - s / .9
+        dot(b.x + b.vx * s, b.y + b.vy * s + 230 * s * s, 3.2, b.color)
+    })
+    c.globalAlpha = 1
+}
 function toast(s) {
     notice = s;
     until = Date.now() + 2000
@@ -592,6 +855,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    drawBursts()
     drawFloats()
     if (Date.now() < until) {
         box(22, 65, 316, 44, ink, 14);
