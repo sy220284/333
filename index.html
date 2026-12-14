@@ -5,7 +5,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}main{margin:auto;max-width:500px;padding:40px 20px}a{color:#ffe3a5;text-decoration:none}p{color:#bccada;font-size:14px;line-height:1.7}main a{display:block;padding:15px 8px;border-bottom:1px solid #ffffff25;font-weight:bold}small{color:#99b7be;margin-right:18px}canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}#back{position:fixed;left:16px;top:max(8px,env(safe-area-inset-top));z-index:2;font-size:14px;padding:6px}#msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
 main{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;padding:30px 14px}main>*:not(a){grid-column:1/-1;margin:0}main a{display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:1.24;background-size:cover;background-position:center;border-radius:18px;font-size:clamp(13px,3.65vw,21px);padding:12px;color:white;text-shadow:0 1px 4px #101526}main a small{margin-top:3px;font-size:12px;color:#fde3ac}main p{margin-bottom:10px!important}main a:active{transform:scale(.97)}@media(max-width:350px){main{gap:7px;padding:20px 8px}main a{padding:8px}}</style>
-<main><small>LOCAL PLAY　/　10</small><h1>十个小世界</h1><p>选择游戏直接试玩。浏览器进度仅保存在此设备，好友房请在微信版体验。</p></main>
+<main><small>LOCAL PLAY　/　10</small><h1>十个小世界</h1><p>选择游戏直接试玩。浏览器进度仅保存在此设备，好友房请在微信版体验。</p><p id="daily"></p><p id="wall"></p></main>
 <a hidden id="back" href="#">‹ 游戏列表</a><div hidden id="msg"></div>
 <script>
 (()=>{
@@ -14,6 +14,7 @@ const images=names.map(n=>'./'+n+'/client/scene.jpg')
 const tags=['双线叙事','离线经营','好友博弈','家族经营','人生接力','观察解谜','策略竞价','文明演化','推理解谜','手绘竞速']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
 addEventListener('hashchange',()=>location.reload())
+if(!names[i]){try{const seed=[...new Date().toDateString()].reduce((a,c)=>a+c.charCodeAt(0),0);const picks=[0,1,2].map(k=>names[(seed+k*3)%10]);document.querySelector('#daily').textContent='今日任务：'+picks.join(' · ')+' 各玩一局';const col=JSON.parse(localStorage.getItem('collection@1')||'{}');const got=Object.keys(col).filter(k=>k!=='__day');document.querySelector('#wall').textContent=got.length?'收藏墙：'+got.map(k=>k+'（'+col[k].length+'结局）').join(' · '):'收藏墙：通关任意一款点亮你的第一枚结局'}catch(e){}}
 if(!names[i]){names.forEach((name,j)=>{const a=document.createElement('a');a.innerHTML='<small>'+String(j+1).padStart(2,'0')+'</small>'+name+'　›';a.href='#'+(j+1);a.style.backgroundImage='linear-gradient(0deg,#091221f5,transparent 85%),url("'+images[j]+'")';a.textContent=name;let tag=document.createElement('small');tag.textContent=tags[j];a.appendChild(tag);main.appendChild(a)});return}
 main.remove();back.hidden=false;document.title=names[i]
 let cv=document.createElement('canvas'),events={},width=Math.min(innerWidth,480),height=innerHeight
@@ -29,7 +30,7 @@ function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);ti
 window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
 getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
 onTouchStart:f=>events.down=f,onTouchMove:f=>events.move=f,onTouchEnd:f=>events.up=f,onTouchCancel:f=>events.cancel=f,
-onShow:f=>events.show=f,onHide:f=>events.hide=f,shareAppMessage:({title})=>{if(navigator.share)navigator.share({title,text:title}).catch(()=>{});else info(title)}}
+onShow:f=>events.show=f,onHide:f=>events.hide=f,vibrateShort:()=>navigator.vibrate&&navigator.vibrate(18),reportEvent:()=>{},createOffscreenCanvas:()=>document.createElement('canvas'),getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),shareAppMessage:({title,query})=>{const url=location.href.split('#')[0]+(query?'?'+query:'')+location.hash;if(navigator.share)navigator.share({title,text:title,url}).catch(()=>{});else info(title+' '+url)}}
 document.addEventListener('visibilitychange',()=>events[document.hidden?'hide':'show']?.({}))
 addEventListener('pagehide',()=>events.hide?.())
 addEventListener('pageshow',()=>events.show?.({}))

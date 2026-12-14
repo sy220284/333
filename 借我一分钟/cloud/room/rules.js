@@ -89,8 +89,16 @@ function act(r, uid, a, now) {
         return
     }
     if (['read', 'join'].includes(a.op)) return
+    if (a.op === 'leave') { // 离开/跳过：释放接力棒，剩余玩家可继续（防卡死）
+        if (r.owner === i) { r.owner = -1; r.turn++ }
+        if (r.last === i) r.last = -1
+        r.left = r.left || {}; r.left[i] = true
+        r.history.unshift((i + 1) + '号离开，接力棒已释放')
+        return
+    }
+    if (a.op === 'skip' && r.owner < 0) { r.last = -1; return }
     if (a.round !== r.turn || r.step >= events.length) throw Error('请刷新进度')
-    if (a.op === 'claim' && r.owner < 0 && i !== r.last) {
+    if (a.op === 'claim' && r.owner < 0 && (i !== r.last || r.ids.length === 1 || Object.keys(r.left || {}).length >= r.ids.length - 1)) {
         r.owner = i;
         r.deadline = now + 60000;
         return

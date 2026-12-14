@@ -33,9 +33,10 @@ questions.push(
  ['在博物馆过夜，选哪个展厅？',['古代瓷器','海洋动物','星空投影']])
 const tasks = ['孤胆派 · 只有你选中该项', '随大流 · 选中唯一最多项', '默契派 · 和下一席选得一样','双生派 · 恰好两人选中此项','逆流派 · 选项票数低于最高票','镜像派 · 与上一席选择不同']
 
-function create(uid) {
+function create(uid, name) {
     return {
         ids: [uid],
+        names: [name || '1号'],
         scores: [0],
         phase: 'lobby',
         round: 0,
@@ -48,7 +49,9 @@ function begin(r, now) {
     r.phase = 'vote';
     r.deadline = now + 180000;
     r.votes = r.ids.map(() => -1);
-    r.roles = r.ids.map(() => Math.floor(Math.random() * tasks.length))
+    let n = r.ids.length
+    let w = n >= 10 ? [1, 4, 3, 1, 3, 3] : n <= 4 ? [3, 1, 3, 3, 2, 3] : [2, 3, 3, 2, 3, 3]
+    r.roles = r.ids.map(() => { let s = w.reduce((a, b) => a + b, 0), x = Math.random() * s; for (let k = 0; k < 6; k++) { x -= w[k]; if (x < 0) return k } return 5 })
 }
 
 function act(r, uid, a, now) {
@@ -57,6 +60,7 @@ function act(r, uid, a, now) {
         if (a.op !== 'join' || r.phase !== 'lobby' || r.ids.length >= 20) throw Error('无法入座');
         r.ids.push(uid);
         r.scores.push(0);
+        (r.names = r.names || []).push(a.name || (r.ids.length + '号'));
         return
     }
     if (a.op === 'join' || a.op === 'read') return
@@ -77,7 +81,7 @@ function act(r, uid, a, now) {
             return (j + 1) + '号 ' + tasks[r.roles[j]].slice(0, 3) + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
         })
         r.history.unshift('第' + (r.round + 1) + '轮 ' + questions[r.deck[r.round]][0], ...result)
-        r.handoff=now+30000; r.phase = r.round === 4 ? 'end' : 'reveal'
+        r.handoff=now+30000; let top=Math.max(...r.scores); r.phase = r.round >= 5 || (r.round === 4 && r.scores.filter(s=>s===top).length===1) ? 'end' : 'reveal'; if(r.round===4&&r.phase==='reveal')r.history.unshift('并列！加赛决胜轮')
     }
 }
 
@@ -89,6 +93,7 @@ function view(r, uid) {
         phase: r.phase,handoff:r.handoff||0,
         round: r.round,
         scores: r.scores,
+        names: r.names || r.ids.map((_, k) => (k + 1) + '号'),
         history: r.history,
         q: questions[r.deck[r.round]],
         role: tasks[r.roles?.[i]],
