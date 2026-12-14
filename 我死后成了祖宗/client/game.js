@@ -22,7 +22,8 @@ function fresh() {
         f: 4,
         kids: heirs(0, 0),
         w: rnd(4),
-        sel: -1
+        sel: -1,
+        legacy: 0
     }
 }
 
@@ -46,6 +47,9 @@ function dream(j) {
         cost = j === 3 ? 0 : 2;
     if (S.f < cost) return toast('香火不足，试试顺其自然')
     let job = cost && rnd(10) < Math.min(9, S.f + 3) ? j : k.t
+    if (S.legacy === 1) S.g += 2;
+    if (S.legacy === 2) S.r += 2;
+    if (S.legacy === 3) S.f++;
     S.g += [8, -3, 3][job] + (S.w === 1 ? -6 : S.w === [2, 3, 0][job] ? 6 : 0) - Math.ceil(S.p / 4)
     S.r += [1, 6, 2][job];
     S.p += (job === 2 ? 3 : 1) - (S.w === 1 ? 3 : 0);
@@ -54,6 +58,7 @@ function dream(j) {
     log('第' + (S.i + 1) + '代 · ' + weather[S.w] + ' · ' + result + '，家产' + S.g + '，人丁' + S.p);
     toast(result)
     if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', '传承 ' + S.i + ' 代，家产 ' + S.g + '，声望 ' + S.r + '。\n翻开本局记录，读一读沈氏族谱。')
+    if (S.i % 3 === 0) S.decree = true;
     S.sel = -1;
     S.kids = heirs(S.i, job);
     S.w = rnd(4)
@@ -65,6 +70,16 @@ function play() {
     stats(['家产 ' + S.g, '人丁 ' + S.p, '声望 ' + S.r, '香火 ' + S.f]);
     heading('第 ' + (S.i + 1) + ' 代 · ' + weather[S.w]);
     label(S.sel < 0 ? '挑选一位继承人' : S.kids[S.sel].name + ' 正在梦中', 180, 345, 15, dim)
+    if (S.decree) {
+        box(15, 324, 330, 270, dark);
+        label('修订祖训，影响后续每一代', 180, 349, 15, accent);
+        choices(['勤俭持家 · 每代家产 +2', '诗书传家 · 每代声望 +2', '敬奉先人 · 每代香火 +1'].map((s, i) => [s, () => {
+            S.decree = false;
+            S.legacy = i + 1;
+            log('立下祖训 · ' + s)
+        }]));
+        return
+    }
     if (S.sel < 0) choices(S.kids.map((k, i) => [k.name + '     ' + traits[k.t] + ' · 想' + jobs[k.t], () => S.sel = i]))
     else choices([...jobs, '顺其自然'].map((j, i) => [i === 3 ? j : '托梦' + j + '   −2 香火', () => dream(i)]))
 }
@@ -86,10 +101,22 @@ const ox = (W - 360 * scale) / 2,
 c.scale(d, d);
 c.translate(ox, oy);
 c.scale(scale, scale)
+const themes = {
+    '如果那天': ['#201c30', '#3c314b'],
+    '谁偷了我的时间': ['#0d242d', '#1c414a'],
+    '全群只有一个正常人': ['#20182d', '#393051'],
+    '我死后成了祖宗': ['#271e21', '#493235'],
+    '借我一分钟': ['#241e2b', '#443141'],
+    '消失的第13层': ['#171523', '#36304a'],
+    '万物有价': ['#221d25', '#44353a'],
+    '今天轮到你当神': ['#11272a', '#244544'],
+    '未来的我正在求救': ['#111e31', '#203858'],
+    '你画的它活了': ['#151f31', '#263957']
+}
 const ink = '#fff9ec',
     dim = '#b9c8d5',
-    dark = '#111726',
-    shade = '#233047'
+    dark = themes[title][0],
+    shade = themes[title][1]
 let buttons = [],
     T = 0,
     popup = '',
@@ -178,11 +205,17 @@ function hit(x, y, w, h, f) {
         f
     })
 }
+let pulse
 
 function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
     hit(x, y, w, h, f)
+    if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
+        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        box(x, y, w, h, ink, 14);
+        c.globalAlpha = 1
+    }
 }
 
 function row(a, y) {
@@ -248,7 +281,9 @@ function save() {
 function finish(s, desc) {
     S.end = [s, desc];
     log(s);
-    S.clears++;
+    S.clears++
+    S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
+    S.record = S.history.slice(0, 120);
     save()
 }
 
@@ -256,7 +291,9 @@ function reset() {
     S = {
         ...fresh(),
         history: [],
-        clears: S?.clears || 0
+        clears: S?.clears || 0,
+        album: S?.album || [],
+        record: S?.record || []
     };
     popup = '';
     drag = null;
@@ -267,6 +304,11 @@ function openPage(p) {
     popup = p;
     page = 0;
     drag = null
+}
+
+function shelf() {
+    let items = S.album || []
+    return items.length ? '已收集 ' + items.length + ' 种结局\n' + items.join('  ·  ') + '\n\n最近一次通关\n' + (S.record || []).join('\n') : '完成第一局即可解锁结局收藏。'
 }
 
 function home() {
@@ -282,7 +324,11 @@ function home() {
         ['玩法说明', () => openPage('玩法说明')],
         ['本局记录', () => openPage('本局记录')]
     ], 480)
-    if (S.active) btn('重新开始', 538, () => openPage('重新开始'))
+    if (S.active) row([
+        ['结局收藏', () => openPage('结局收藏')],
+        ['重新开始', () => openPage('重新开始')]
+    ], 538);
+    else btn('结局收藏   ' + (S.album || []).length, 538, () => openPage('结局收藏'))
     label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
 }
 
@@ -304,7 +350,8 @@ function render() {
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
-    if (!S.active) home()
+    if (S.active && S.invitation && typeof enter === 'function') enter();
+    else if (!S.active) home()
     else if (S.end) {
         sky();
         art();
@@ -314,7 +361,8 @@ function render() {
         row([
             ['分享结局', share],
             ['再来一局', reset]
-        ], 524)
+        ], 524);
+        label('已收集 ' + (S.album || []).length + ' 种结局', 180, 604, 14, accent)
     } else play()
     if (popup) {
         buttons = [];
@@ -338,7 +386,7 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup === '玩法说明' ? help : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            let lines = wrap(popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
             lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
@@ -357,7 +405,10 @@ let S
 try {
     S = JSON.parse(wx.getStorageSync(title + '@1'))
 } catch (e) {}
-if (!S || !Array.isArray(S.history)) reset()
+if (!S || !Array.isArray(S.history)) {
+    S = null;
+    reset()
+}
 
 function xy(p) {
     return [(p.clientX - ox) / scale, (p.clientY - oy) / scale]
@@ -366,6 +417,11 @@ wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
     if (b) {
+        pulse = {
+            x,
+            y,
+            t: Date.now()
+        };
         drag = null;
         b.f(x, y);
         save();
@@ -401,7 +457,7 @@ if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room
 
 function frame() {
     let now = Date.now()
-    if (!paused && now - last >= 32) {
+    if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
         last = now
