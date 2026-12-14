@@ -1,0 +1,452 @@
+const title = "如果那天"
+const accent = '#ffb986',
+    intro = '一张车票，两段人生。\n与你没能成为的那个人交换日记。',
+    help = '每道岔路做一次选择，另一个你会走相反方向。\n三项数值代表积蓄、亲密和自由。积蓄不足会消耗自由，孤单会影响下一次选择。\n在第六站和第十站，可以交换两条人生。结局由各自最深的牵挂决定。记录里保留两个人的经历。'
+const years = [
+    [17, '校报只剩最后一版', '刊登我的小说', '替同桌登寻人启事', [0, 0, 3],
+        [0, 3, 0]
+    ],
+    [18, '录取通知书到了', '去海边读书', '留下照料奶奶', [-2, 0, 4],
+        [1, 4, -1]
+    ],
+    [22, '毕业那天下起了雨', '搭上末班招聘车', '和朋友合租工作室', [5, -1, -2],
+        [-2, 2, 4]
+    ],
+    [25, '妈妈说家里一切都好', '连夜回家看看', '接下外派名额', [-1, 4, 0],
+        [6, -3, 1]
+    ],
+    [28, '喜欢的人想开家小店', '拿出积蓄合伙', '保留自己的计划', [-4, 5, 1],
+        [3, -1, 2]
+    ],
+    [32, '有人要买断你的故事', '签约换一套小房子', '坚持自己署名', [7, 1, -4],
+        [-1, 0, 5]
+    ],
+    [36, '旧同学约你一起回母校', '请假赴约', '赶完手上的工作', [-2, 4, 1],
+        [5, -2, -1]
+    ],
+    [41, '家中屋顶漏了一整夜', '修好老宅的屋顶', '卖掉老宅去旅行', [-3, 5, 0],
+        [2, -3, 4]
+    ],
+    [47, '你有整整一年的空闲', '重新开始写书', '陪父亲整理老照片', [-2, 0, 6],
+        [0, 5, -1]
+    ],
+    [52, '年轻人想跟你学手艺', '收下第一个学生', '把手艺做成品牌', [0, 4, 1],
+        [6, -1, -2]
+    ],
+    [58, '收到一张没有署名的明信片', '沿邮戳寻找寄信人', '在门口挂上旧信箱', [-2, 1, 5],
+        [1, 3, 0]
+    ],
+    [66, '退休第一天，晨光照进屋子', '办一场街坊家宴', '独自搭船出海', [-2, 6, 0],
+        [-1, 0, 6]
+    ]
+]
+
+function fresh() {
+    return {
+        i: 0,
+        a: [5, 5, 5],
+        b: [5, 5, 5],
+        swap: 0
+    }
+}
+
+function art() {
+    dot(238, 115, 34, accent);
+    for (let i = 0; i < 18; i++) {
+        let x = 17 + i * 18,
+            h = 22 + i * 27 % 58;
+        box(x, 186 - h, 17, h, i % 2 ? '#484864' : '#343850');
+        for (let j = 0; j < h - 10; j += 13) box(x + 5, 182 - h + j, 4, 5, accent)
+    }
+    for (let f of [-1, 1]) {
+        let x = 180 + f * (38 + S.i * 5);
+        poly([163, 241, 197, 241, x + 5, 181, x - 5, 181], f === 1 ? '#77728c' : '#b07768');
+        dot(x, 173 + Math.sin(T * 3) * 2, 6, ink);
+        line(x, 180, x, 194, ink, 5)
+    }
+}
+
+function ending(a) {
+    return ['守住一方屋檐', '灯火可亲', '浪迹天涯'][a.indexOf(Math.max(...a))]
+}
+
+function go(k) {
+    let q = years[S.i++];
+    for (let [a, j] of [
+            [S.a, k],
+            [S.b, 1 - k]
+        ]) {
+        q[j + 4].forEach((v, i) => a[i] += v);
+        if (a[0] < 0) {
+            a[2] += a[0];
+            a[0] = 0
+        }
+        if (a[1] < 2) a[2]--;
+        a[2] = Math.max(0, a[2])
+    }
+    log(q[0] + '岁 · 你' + q[k + 2] + '，另一个你' + q[3 - k] + '。')
+    if (S.i === years.length) finish(ending(S.a), '你的积蓄、亲密、自由为 ' + S.a.join(' / ') + '。\n另一条路的结局是「' + ending(S.b) + '」，留下了 ' + S.b.join(' / ') + '。\n翻开记录，看看岔路从哪里开始。')
+}
+
+function play() {
+    let q = years[S.i];
+    sky();
+    art();
+    stats(['积蓄 ' + S.a[0], '亲密 ' + S.a[1], '自由 ' + S.a[2]]);
+    heading(q[0] + ' 岁 · ' + (S.i + 1) + ' / 12');
+    paragraph(q[1], 350)
+    choices([
+        [q[2], () => go(0)],
+        [q[3], () => go(1)]
+    ], 390)
+    if ([5, 9].includes(S.i) && S.swap !== S.i) btn('交换人生', 505, () => {
+        [S.a, S.b] = [S.b, S.a];
+        S.swap = S.i;
+        log(q[0] + '岁 · 两条人生交换了')
+    })
+    label('另一条路   ' + S.b.join('   /   '), 180, 586, 14, dim)
+}
+
+
+// 独立微信小游戏 • 逻辑坐标 360 × 640
+const cv = wx.createCanvas(),
+    c = cv.getContext('2d'),
+    info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+const W = info.windowWidth,
+    H = info.windowHeight,
+    d = Math.min(info.pixelRatio || 1, 3)
+cv.width = W * d;
+cv.height = H * d
+const top = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
+const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - top) / 628)
+const ox = (W - 360 * scale) / 2,
+    oy = top + (H - top - 628 * scale) / 3
+c.scale(d, d);
+c.translate(ox, oy);
+c.scale(scale, scale)
+const ink = '#fff9ec',
+    dim = '#b9c8d5',
+    dark = '#111726',
+    shade = '#233047'
+let buttons = [],
+    T = 0,
+    popup = '',
+    page = 0,
+    notice = '',
+    until = 0,
+    paused = false,
+    drag = null,
+    last = Date.now(),
+    clock = 0
+const pick = a => a[Math.floor(Math.random() * a.length)],
+    clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
+    rnd = n => Math.floor(Math.random() * n)
+
+function box(x, y, w, h, color, r = 0) {
+    r = Math.min(r, w / 2, h / 2);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.fill()
+}
+
+function dot(x, y, r, color) {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = color;
+    c.fill()
+}
+
+function line(x, y, a, b, color, width = 2) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(a, b);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.lineCap = 'round';
+    c.stroke()
+}
+
+function poly(points, color) {
+    c.beginPath();
+    for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill()
+}
+
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+    c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
+    c.fillStyle = color;
+    c.textBaseline = 'middle';
+    c.textAlign = align
+    if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
+    c.fillText(String(str), x, y)
+}
+
+function wrap(str, max = 300, size = 15) {
+    c.font = size + 'px sans-serif';
+    let a = [],
+        s = ''
+    for (let v of str) {
+        if (v === '\n' || c.measureText(s + v).width > max) {
+            a.push(s);
+            s = ''
+        }
+        if (v !== '\n') s += v
+    }
+    a.push(s);
+    return a
+}
+
+function paragraph(str, y, max = 300, size = 15) {
+    wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+}
+
+function hit(x, y, w, h, f) {
+    buttons.push({
+        x,
+        y,
+        w,
+        h,
+        f
+    })
+}
+
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+    box(x, y, w, h, primary ? accent : shade, 14);
+    label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
+    hit(x, y, w, h, f)
+}
+
+function row(a, y) {
+    let w = 332 / a.length;
+    a.forEach(([s, f], i) => btn(s, y, f, 18 + w * i, w - 8, i === 0))
+}
+
+function choices(a, y = 380, gap = 55) {
+    a.forEach(([s, f], i) => btn(s, y + i * gap, f, 18, 324, !i))
+}
+
+function stats(a, y = 270) {
+    a.forEach((s, i) => label(s, (i + .5) * 360 / a.length, y, 15, accent, 'center', 350 / a.length - 8, true))
+}
+
+function heading(str, y = 308) {
+    label(str, 180, y, 21, ink, 'center', 322, true)
+}
+
+function sky(col = '#293654', start = 60, h = 186) {
+    let g = c.createLinearGradient(0, start, 0, start + h);
+    g.addColorStop(0, col);
+    g.addColorStop(1, dark);
+    box(12, start, 336, h, g, 22)
+    for (let i = 1; i < 30; i++) {
+        c.globalAlpha = .48 + .35 * Math.sin(T * 2 + i);
+        dot(24 + i * 79 % 310, start + 9 + i * 113 % (h - 25), i % 3 ? 1 : 1.8, ink)
+    }
+    c.globalAlpha = 1
+}
+
+function house(x, y, z, roof) {
+    box(x - z, y - z, z * 2, z, '#efd9b1');
+    poly([x - z * 1.4, y - z, x, y - 2 * z, x + z * 1.4, y - z], roof);
+    box(x - z * .22, y - z * .65, z * .44, z * .65, dark);
+    box(x - z * .75, y - z * .7, z * .32, z * .32, '#ffa949')
+}
+
+function tree(x, y, z, col) {
+    line(x, y, x, y - z, '#b38369', z / 6);
+    dot(x, y - z * 1.2, z * .68, col);
+    dot(x + z * .33, y - z, z * .36, col)
+}
+
+function toast(s) {
+    notice = s;
+    until = Date.now() + 2000
+}
+
+function log(s) {
+    S.history.unshift(s);
+    S.history.length = Math.min(S.history.length, 120)
+}
+
+function save() {
+    try {
+        wx.setStorageSync(title + '@1', JSON.stringify(S))
+    } catch (e) {
+        toast('存档失败，请检查本机空间')
+    }
+}
+
+function finish(s, desc) {
+    S.end = [s, desc];
+    log(s);
+    S.clears++;
+    save()
+}
+
+function reset() {
+    S = {
+        ...fresh(),
+        history: [],
+        clears: S?.clears || 0
+    };
+    popup = '';
+    drag = null;
+    save()
+}
+
+function openPage(p) {
+    popup = p;
+    page = 0;
+    drag = null
+}
+
+function home() {
+    sky();
+    art();
+    heading(title, 278);
+    paragraph(intro, 320);
+    btn(S.active ? '继续本局' : '开始游戏', 413, () => {
+        S.active = true;
+        save()
+    }, 18, 324, true, 54)
+    row([
+        ['玩法说明', () => openPage('玩法说明')],
+        ['本局记录', () => openPage('本局记录')]
+    ], 480)
+    if (S.active) btn('重新开始', 538, () => openPage('重新开始'))
+    label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
+}
+
+function share() {
+    wx.shareAppMessage({
+        title: shareText(),
+        query: S.room ? 'room=' + S.room : ''
+    })
+}
+
+function shareText() {
+    return title + ' · ' + (S.room ? '加入我的房间' : S.end?.[0] || intro.split('\n')[0])
+}
+
+function render() {
+    buttons = [];
+    box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
+    label(title, 18, 27, 19, ink, 'left', 226, true)
+    if (S.active) {
+        btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
+    }
+    if (!S.active) home()
+    else if (S.end) {
+        sky();
+        art();
+        heading(S.end[0], 273);
+        paragraph(S.end[1], 310, 302, 15)
+        btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
+        row([
+            ['分享结局', share],
+            ['再来一局', reset]
+        ], 524)
+    } else play()
+    if (popup) {
+        buttons = [];
+        box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
+        heading(popup, 54)
+        if (popup === '菜单') choices([
+            ['继续游戏', () => popup = ''],
+            ['玩法说明', () => openPage('玩法说明')],
+            ['本局记录', () => openPage('本局记录')],
+            ['分享给好友', share],
+            ['返回首页', () => {
+                S.active = false;
+                popup = ''
+            }],
+            ['重新开始', () => openPage('重新开始')]
+        ], 120)
+        else if (popup === '重新开始') {
+            paragraph('当前进度会被清除，确认重新开始？', 222);
+            row([
+                ['保留进度', () => popup = ''],
+                ['确定重开', reset]
+            ], 345)
+        } else {
+            let lines = wrap(popup === '玩法说明' ? help : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            row([
+                ['上一页', () => page = Math.max(0, page - 1)],
+                ['返回', () => popup = ''],
+                ['下一页', () => page = Math.min(Math.ceil(lines.length / 16) - 1, page + 1)]
+            ], 540)
+            label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
+        }
+    }
+    if (Date.now() < until) {
+        box(22, 65, 316, 44, ink, 14);
+        label(notice, 180, 87, 15, dark)
+    }
+}
+let S
+try {
+    S = JSON.parse(wx.getStorageSync(title + '@1'))
+} catch (e) {}
+if (!S || !Array.isArray(S.history)) reset()
+
+function xy(p) {
+    return [(p.clientX - ox) / scale, (p.clientY - oy) / scale]
+}
+wx.onTouchStart(e => {
+    if (paused || !e.touches.length) return
+    let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
+    if (b) {
+        drag = null;
+        b.f(x, y);
+        save();
+        render()
+    }
+})
+wx.onTouchMove(e => {
+    if (drag && e.touches.length) drag(...xy(e.touches[0]))
+})
+wx.onTouchEnd(() => {
+    if (drag) save();
+    drag = null
+})
+wx.onTouchCancel?.(() => drag = null)
+wx.onHide(() => {
+    paused = true;
+    drag = null;
+    save()
+})
+wx.onShow(o => {
+    paused = false;
+    last = Date.now();
+    if (typeof invite === 'function') invite(o?.query?.room)
+})
+wx.showShareMenu?.({
+    withShareTicket: false
+});
+wx.onShareAppMessage?.(() => ({
+    title: shareText(),
+    query: S.room ? 'room=' + S.room : ''
+}))
+if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
+
+function frame() {
+    let now = Date.now()
+    if (!paused && now - last >= 32) {
+        let dt = Math.min(.08, (now - last) / 1000);
+        T += dt;
+        last = now
+        if (S.active && !S.end && !popup && typeof tick === 'function') tick(dt)
+        render()
+    }
+    requestAnimationFrame(frame)
+}
+render();
+frame()
