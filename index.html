@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>十个小世界 · 本地试玩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}main{margin:auto;max-width:500px;padding:40px 20px}a{color:#ffe3a5;text-decoration:none}p{color:#bccada;font-size:14px;line-height:1.7}main a{display:block;padding:15px 8px;border-bottom:1px solid #ffffff25;font-weight:bold}small{color:#99b7be;margin-right:18px}canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}#back{position:fixed;left:16px;top:max(8px,env(safe-area-inset-top));z-index:2;font-size:14px;padding:6px}#msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
+</style>
+<main><small>LOCAL PLAY　/　10</small><h1>十个小世界</h1><p>选择游戏直接试玩。浏览器进度仅保存在此设备，好友房请在微信版体验。</p></main>
+<a hidden id="back" href="#">‹ 游戏列表</a><div hidden id="msg"></div>
+<script>
+(()=>{
+const names=["如果那天","谁偷了我的时间","全群只有一个正常人","我死后成了祖宗","借我一分钟","消失的第13层","万物有价","今天轮到你当神","未来的我正在求救","你画的它活了"],i=Number(location.hash.slice(1))-1
+const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
+addEventListener('hashchange',()=>location.reload())
+if(!names[i]){names.forEach((name,j)=>{const a=document.createElement('a');a.innerHTML='<small>'+String(j+1).padStart(2,'0')+'</small>'+name+'　›';a.href='#'+(j+1);main.appendChild(a)});return}
+main.remove();back.hidden=false;document.title=names[i]
+let cv=document.createElement('canvas'),events={},width=Math.min(innerWidth,480),height=innerHeight
+document.body.append(cv);cv.style.width=width+'px';cv.style.height=height+'px'
+for(let t of ['down','move','up','cancel'])cv.addEventListener('pointer'+t,e=>{
+if(!e.isPrimary)return
+if(t==='down')cv.setPointerCapture(e.pointerId)
+let r=cv.getBoundingClientRect()
+events[t]?.({touches:[{clientX:e.clientX-r.left,clientY:e.clientY-r.top}]})
+})
+let timer
+function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);timer=setTimeout(()=>msg.hidden=true,2400)}
+window.wx={createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
+getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
+onTouchStart:f=>events.down=f,onTouchMove:f=>events.move=f,onTouchEnd:f=>events.up=f,onTouchCancel:f=>events.cancel=f,
+onShow:f=>events.show=f,onHide:f=>events.hide=f,shareAppMessage:({title})=>{if(navigator.share)navigator.share({title,text:title}).catch(()=>{});else info(title)}}
+document.addEventListener('visibilitychange',()=>events[document.hidden?'hide':'show']?.({}))
+addEventListener('pagehide',()=>events.hide?.())
+addEventListener('pageshow',()=>events.show?.({}))
+addEventListener('orientationchange',()=>setTimeout(()=>location.reload(),300))
+window.module={};window.require=()=>window.module.exports
+function load(file,done){let script=document.createElement('script');script.src='./'+names[i]+'/client/'+file+'.js';script.onload=done;script.onerror=()=>info('请保留目录结构，检查本地脚本读取权限');document.body.append(script)}
+if([2,4].includes(i))load('rules',()=>load('game'));else load('game')
+})()
+</script></html>
