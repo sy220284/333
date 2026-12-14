@@ -28,6 +28,8 @@ function art() {
     dot(180, 137, 6, accent)
 }
 
+const seasons=['春汛','晒谷','商会','严冬']
+function extras(){btn('挑战  ·  漫长冬季',538,()=>{S.active=true;S.winter=true;S.time=Date.now();S.g=8;S.food=12;S.back=3;log('严冬每四季损失六粮，春汛获得三粮。')})}
 function season() {
     const {
         history,
@@ -39,6 +41,13 @@ function season() {
     let [f, w, b] = S.b
     S.food += 2 * f - Math.ceil(S.p / 3);
     S.g += w + 1
+    if(S.winter){
+     if(S.q%4===1)S.food+=3
+     if(S.q%4===0)S.food-=6
+     if(S.q%4===3)S.g+=w
+    }
+    if(S.q%6===0&&S.b[2]){let found=S.b[2]+1;S.g+=found;log('第'+S.q+'季，学徒修复了 '+found+' 枚齿轮')}
+    if(S.q===12&&S.clue===3){S.food+=6;log('钟表匠在旧地窖找到了六袋麦子')}
     if (!(S.q % 4) && S.clue < 3) {
         S.food -= 3;
         log('第' + S.q + '季 · 粮袋上留下黄铜脚印')
@@ -48,7 +57,7 @@ function season() {
         S.p--;
         log('饥荒中一户居民离开了')
     } else if (S.food >= 3 && S.q % 2 === 0) S.p += b
-    if (S.q === 24 || !S.p) finish(S.clue === 3 && S.p >= 8 ? '钟表匠归来' : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? '钟表匠一直在替居民保存遗失的回忆。' : '旧齿轮里还有没解开的秘密。'))
+    if (S.q === 24 || !S.p) finish(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':'钟表匠归来') : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? '钟表匠一直在替居民保存遗失的回忆。' : '旧齿轮里还有没解开的秘密。'))
 }
 
 function tick() {
@@ -69,12 +78,23 @@ function play() {
     art();
     hit(104, 65, 152, 152, () => {
         tick();
-        if (S.end) return;
+        if (S.end||S.market) return;
         S.time = Date.now();
         season()
     });
     stats(['人口 ' + S.p, '粮 ' + S.food, '齿轮 ' + S.g]);
     heading('第 ' + S.q + ' / 24 季');
+    btn('集市',100,()=>S.market=true,249,80,false,42)
+    if(S.market){
+      box(8,252,344,356,dark)
+      stats(['齿轮 '+S.g,'粮食 '+S.food,'人口 '+S.p])
+      heading('钟楼下的集市',316)
+      paragraph('用余粮换齿轮，或补齐过冬的口粮。',350)
+      choices([['买入 5 粮  ·  花费 3 齿轮',()=>trade(3,5)],['卖出 6 粮  ·  换取 2 齿轮',()=>trade(-2,-6)],['返回小镇',()=>S.market=false]])
+      return
+    }
+    if(S.winter)label('下一季 · '+['春汛 +3粮','晒谷','商会 工坊加产','严冬 −6粮'][S.q%4],180,608,13,accent)
+    function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足');S.g-=price;S.food+=grain;log('第'+S.q+'季交易，粮食变化 '+grain)}
     label('点钟面推进一季 · 自动推进 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
     choices(['麦田', '工坊', '书院'].map((n, i) => [n + ' × ' + S.b[i] + '     扩建需 ' + (3 + S.b[i]) + ' 齿轮', () => {
         let cost = 3 + S.b[i];
@@ -95,7 +115,7 @@ function play() {
             if (!S.prev || !S.back) return toast('没有可以回拨的时间');
             let b = S.back;
             Object.assign(S, JSON.parse(S.prev));
-            S.back = b - 1;
+            S.market=false;S.back = b - 1;
             S.time = Date.now();
             delete S.prev;
             log('钟针逆转了一季')
@@ -356,7 +376,7 @@ function home(){
  label(genre,180,282,13,accent)
  paragraph(intro,322)
  if(S.paused) label('已保存进度  ·  '+(S.history[0]||'旅程刚刚开始'),180,384,13,dim,'center',299)
- btn(S.paused?'继续本局':'开始游戏',413,()=>{S.active=true;S.paused=false;save()},18,324,true,54)
+ btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused)S.time=Date.now();S.active=true;S.paused=false;save()},18,324,true,54)
  row([['玩法说明',()=>openPage('玩法说明')],['结局收藏  '+(S.album||[]).length,()=>openPage('结局收藏')]],480)
  if(S.paused)row([['本局记录',()=>openPage('本局记录')],['重新开始',()=>openPage('重新开始')]],538)
  else if(typeof extras==='function') extras()

@@ -45,9 +45,15 @@ function art() {
     label(Math.min(10, S.i + 1), 180, 151, 23, accent)
 }
 
+const midnight=[['把一场噩梦还给海',6,0,4],['时间停止的十秒',0,4,7],['让陌生人记住你的名字',3,7,0],['找回忘记的生日',8,1,1],['失落古城的钥匙',0,3,8],['会做梦的画笔',0,9,0],['永远有人等你回家',10,0,0],['读懂动物的语言',2,1,8],['创造一种新颜色',0,10,0],['和十年前的自己谈话',4,4,4]]
+function extras(){btn('午夜拍场  ·  新拍品与限时契约',538,()=>{S.night=true;S.active=true;S.life=64;log('午夜场只有64年。连续两次放弃返还3年。')})}
+function priceFor(q){return Math.max(...S.rivals.map(v=>3+rnd(7)+Math.floor(q[v+1]*.65)))}
 function bid(b) {
-    let q = lots[S.i],
-        price = Math.max(...S.rivals.map(v => 3 + rnd(7) + Math.floor(q[v + 1] * .65)))
+    let q = (S.night?midnight:lots)[S.i],
+        price=S.price??priceFor(q)
+    delete S.price
+    S.skips=b?0:(S.skips||0)+1
+    if(S.night&&S.skips===2){S.life+=3;S.skips=0;log('守夜契约生效，返还三年')}
     if (b > price) {
         S.life -= b;
         S.wins.push(S.i);
@@ -62,15 +68,21 @@ function bid(b) {
     log(q[0] + ' · ' + S.last);
     S.life--;
     S.rivals = [rnd(3), rnd(3)]
-    if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? '圆满人生' : S.wins.length ? '珍藏有价' : '守时人', '成交 ' + S.wins.length + ' 件，还剩 ' + S.life + ' 年。\n爱情、创造、见识分别为 ' + S.a.join(' / ') + '。\n' + S.last)
+    if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人', '成交 ' + S.wins.length + ' 件，还剩 ' + S.life + ' 年。\n爱情、创造、见识分别为 ' + S.a.join(' / ') + '。\n' + S.last)
     S.bid = Math.min(S.life - 1, 7)
 }
 
 function play() {
     illustration();
     stats(['爱情 ' + S.a[0], '创造 ' + S.a[1], '见识 ' + S.a[2]]);
-    let q = lots[S.i];
+    let q = (S.night?midnight:lots)[S.i];
     heading(q[0]);
+    btn(S.price?'底价 '+(S.price+1)+' 年':'探价 × '+(2-(S.looks||0)),184,()=>{
+     if(S.price||S.looks>=2)return
+     S.price=priceFor(q);S.looks=(S.looks||0)+1
+    },222,112,false,42)
+    label((S.night?'午夜场':'日光场')+'   '+(S.i+1)+'/10',80,214,14,ink)
+    if(S.night)label('连续放弃两次返还三年 · '+(S.skips||0)+'/2',180,610,13,accent)
     label('收益  +' + q.slice(1).join('   /   +') + '     对手偏爱 ' + S.rivals.map(i => ['爱', '创', '知'][i]).join('、'), 180, 343, 14, dim)
     heading('出价 ' + S.bid + ' 年   /   余寿 ' + S.life, 394)
     row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => S.bid = clamp(S.bid + v, 1, S.life - 1)]), 433)

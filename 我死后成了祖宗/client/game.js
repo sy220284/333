@@ -42,11 +42,22 @@ function art() {
     }
 }
 
+const houses=['江南陆家','杏林顾家','北地裴家']
+function kinship(){
+ heading('两姓之约 · 第'+(S.i+1)+'代')
+ label('选择姻亲，盟约持续三代',180,343,15,accent)
+ choices(['陆氏船队 · 经商多得 5 家产','顾氏医馆 · 每代多留 2 人丁','裴氏义仓 · 免旱灾家产损失'].map((s,k)=>[s,()=>{S.ally=k;S.betrothal=false;log('与'+houses[k]+'结亲，'+s)}]))
+}
 function dream(j) {
     let k = S.kids[S.sel],
         cost = j === 3 ? 0 : 2;
     if (S.f < cost) return toast('香火不足，试试顺其自然')
     let job = cost && rnd(10) < Math.min(9, S.f + 3) ? j : k.t
+    if(S.ally===0&&job===0) S.g+=5
+    if(S.ally===1)S.p+=2
+    if(S.ally===2&&S.w===1)S.g+=6
+    let same=job===S.trade;S.chain=same?(S.chain||1)+1:1;S.trade=job
+    if(S.chain===3){S.relics=(S.relics||0)+1;S.r+=5;S.f+=2;log('三代传承 · 获得'+['鎏金算盘','松烟古墨','稻穗玉佩'][job]+'，声望 +5，香火 +2')}
     if (S.legacy === 1) S.g += 2;
     if (S.legacy === 2) S.r += 2;
     if (S.legacy === 3) S.f++;
@@ -57,7 +68,7 @@ function dream(j) {
     let result = k.name + (cost && job !== j ? ' 没听劝，' : ' 选择了') + jobs[job];
     log('第' + (S.i + 1) + '代 · ' + weather[S.w] + ' · ' + result + '，家产' + S.g + '，人丁' + S.p);
     toast(result)
-    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', '传承 ' + S.i + ' 代，家产 ' + S.g + '，声望 ' + S.r + '。\n翻开本局记录，读一读沈氏族谱。')
+    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics>=2?'百年世家':S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', '传承 ' + S.i + ' 代，家产 ' + S.g + '，声望 ' + S.r + '。\n翻开本局记录，读一读沈氏族谱。')
     if (S.i % 3 === 0) S.decree = true;
     S.sel = -1;
     S.kids = heirs(S.i, job);
@@ -69,12 +80,14 @@ function play() {
     stats(['家产 ' + S.g, '人丁 ' + S.p, '声望 ' + S.r, '香火 ' + S.f]);
     heading('第 ' + (S.i + 1) + ' 代 · ' + weather[S.w]);
     label(S.sel < 0 ? '挑选一位继承人' : S.kids[S.sel].name + ' 正在梦中', 180, 345, 15, dim)
+    if(S.betrothal){box(14,285,332,309,dark);return kinship()}
+    if(S.ally!=null)label(houses[S.ally]+' · '+jobs[S.trade]+'已传 '+S.chain+' 代',180,602,13,accent)
     if (S.decree) {
         box(15, 324, 330, 270, dark);
         label('修订祖训，影响后续每一代', 180, 349, 15, accent);
         choices(['勤俭持家 · 每代家产 +2', '诗书传家 · 每代声望 +2', '敬奉先人 · 每代香火 +1'].map((s, i) => [s, () => {
             S.decree = false;
-            S.legacy = i + 1;
+            S.legacy = i + 1;S.betrothal=true;
             log('立下祖训 · ' + s)
         }]));
         return

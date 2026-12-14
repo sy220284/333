@@ -34,6 +34,14 @@ function art() {
     dot(180 + 135 * Math.sin(T * .55), 154 + 35 * Math.cos(T * .55), 7, ink)
 }
 
+function council(){
+ const stage=S.i/5-1
+ const projects=[['梯田 · 每回合两岸森林 +1','渡口 · 每四百年互换学识'],['灯塔 · 每次降雨带来移民','星图 · 赐火时传授对岸知识'],['神庙 · 白鸭赐予额外智慧','粮仓 · 避免森林枯竭时的饥荒']]
+ box(12,310,336,300,dark)
+ heading('两岸议会',345)
+ paragraph('选择一项永久工程，每次只能建一项。',388)
+ choices(projects[stage].map((s,k)=>[s,()=>{S.tech=(S.tech||[]).concat(stage*2+k);S.council=false;log('两岸合建'+s)}]),440)
+}
 function age(j) {
     let a = S.tribes[S.k],
         b = S.tribes[1 - S.k];
@@ -41,6 +49,13 @@ function age(j) {
     a[1] += [6, -2, 1][j];
     a[2] += [0, 3, 0][j];
     a[3] += [0, 0, 3][j]
+    const has=id=>(S.tech||[]).includes(id)
+    if(has(0))for(let t of S.tribes)if(t[0])t[1]++
+    if(has(1)&&S.i%4===3&&b[0]){a[2]++;b[2]++}
+    if(has(2)&&j===0)a[0]+=3
+    if(has(3)&&j===1&&b[0])b[2]+=2
+    if(has(4)&&j===2)a[2]+=3
+    if(has(5))for(let t of S.tribes)if(t[0])t[1]=Math.max(4,t[1])
     let msg = ['雨水汇成圣湖', '陶窑点燃了夜空', '白鸭被奉为月神'][j]
     if (j === 2 && a[3] >= 6) msg = '鸭神的羽毛成了货币'
     if (a[2] > 8 && a[3] > 3) msg = '学者开始用鸭羽绘制星图'
@@ -58,9 +73,9 @@ function age(j) {
         b[2]++;
         msg += '，商旅带走了新知识'
     }
-    S.event = (S.k ? '东岸' : '西岸') + ' · ' + msg;
+    if(S.i%5===0&&S.i<20)S.council=true;S.event = (S.k ? '东岸' : '西岸') + ' · ' + msg;
     log(S.i * 100 + ' 年 ' + S.event)
-    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 ? '双星文明' : '海上遗迹', '人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '。\n' + S.event)
+    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 ? (a[3]+b[3]>=24?'白羽神国':a[2]+b[2]>=55?'群星航路':'双星文明') : '海上遗迹', '人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '。\n' + S.event)
 }
 
 function play() {
@@ -70,7 +85,7 @@ function play() {
         hit(18 + i * 162, 64, 162, 180, () => S.k = i);
         label((S.k === i ? '◆ ' : '') + (i ? '东岸' : '西岸') + '   人口 ' + t[0] + '   林 ' + t[1] + '   知 ' + t[2] + '   信 ' + t[3], 180, 269 + i * 26, 15, i === S.k ? accent : dim)
     })
-    heading('纪元 ' + S.i * 100 + ' / 2000 年', 336);
+    if(S.council)return council();heading('纪元 ' + S.i * 100 + ' / 2000 年', 336);
     paragraph(S.event, 371, 300, 14)
     choices(['降下甘霖', '赐予火种', '放飞白鸭'].map((s, i) => [s, () => age(i)]), 436)
 }

@@ -112,6 +112,7 @@ function run(name, i) {
                 tap(522, 85);
                 break
             case 8:
+                if (s.council) { tap(458); break }
                 tap(140, s.i % 2 ? 248 : 100);
                 tap(453 + Math.floor(s.i / 2) % 3 * 55);
                 break
