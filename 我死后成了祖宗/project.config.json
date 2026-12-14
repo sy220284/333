@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "projectname": "我死后成了祖宗",
+  "miniprogramRoot": "client/",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}

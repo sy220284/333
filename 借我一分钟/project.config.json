@@ -1,0 +1,12 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "projectname": "借我一分钟",
+  "miniprogramRoot": "client/",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  },
+  "cloudfunctionRoot": "cloud/"
+}

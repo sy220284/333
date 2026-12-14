@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "projectname": "谁偷了我的时间",
+  "miniprogramRoot": "client/",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "projectname": "今天轮到你当神",
+  "miniprogramRoot": "client/",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}

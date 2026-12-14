@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "compileType": "game",
+  "projectname": "消失的第13层",
+  "miniprogramRoot": "client/",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}
