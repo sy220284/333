@@ -32,6 +32,7 @@ function panel(r) {
     illustration();
     stats(['积蓄 ' + r.a[0], '亲情 ' + r.a[1], '梦想 ' + r.a[2]]);
     heading(r.q[0]);
+    if(r.history.length){box(23,190,314,41,'rgba(9,13,25,.86)',11);label(r.history[0],180,211,14,ink,'center',296)}
     label('你是 ' + (r.i + 1) + ' 号 · 第 ' + (r.step + 1) + ' / 15 站', 180, 348, 15, dim)
     if (r.owner < 0) {
         if (r.last === r.i) paragraph('请将接力棒交给好友。', 426);

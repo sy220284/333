@@ -10,7 +10,28 @@ const questions = [
     ['用一年假期做一件事', ['环游世界', '写一本书', '在家躺着']],
     ['朋友把你忘了怎么办', ['重新认识', '翻出合照', '假装陌生人']]
 ]
-const tasks = ['孤胆派 · 只有你选中该项', '随大流 · 选中唯一最多项', '默契派 · 和下一席选得一样']
+questions.push(
+ ['你们三人合租一座岛，谁先醒？',['饿醒的人','被海鸥吵醒的人','还在加班的人']],
+ ['穿回古代，只能带一样东西',['太阳能板','一袋土豆','百科全书']],
+ ['哪条朋友圈最想删掉？',['深夜感悟','童年自拍','年度计划']],
+ ['假如时间静止十分钟',['补一觉','躲起来','查清原因']],
+ ['只能在群里保留一种功能',['表情包','语音','撤回']],
+ ['如果猫会说话，第一句是？',['开罐头','别打扰我','你回来啦']],
+ ['朋友开了火锅店，你会',['办会员','带客上门','负责试菜']],
+ ['凌晨收到神秘包裹',['明早再看','立刻拆开','问遍群友']],
+ ['十年后的聚会，谁最晚到？',['发起人','离得最近的','现在的你']],
+ ['全员参加运动会，你报哪项？',['短跑','拔河','啦啦队']],
+ ['你变成了群里的一个物件',['置顶公告','未读红点','过期红包']],
+ ['大家一起拍电影，你抢什么岗位？',['导演','反派','盒饭供应']],
+ ['一次免单机会给谁？',['自己','最饿的人','服务员']],
+ ['突然失去手机一天',['出门远足','找人借一部','睡到明天']],
+ ['必须放弃一种味道',['甜','辣','咸']],
+ ['世界只剩一种天气',['晴空','细雨','小雪']],
+ ['朋友在台上忘词，你会',['带头鼓掌','偷偷提醒','上台接戏']],
+ ['从明天开始，哪种天赋最有用？',['不会迷路','听懂动物','过目不忘']],
+ ['聚餐只剩最后一块蛋糕',['切成小块','假装没看见','直接吃掉']],
+ ['在博物馆过夜，选哪个展厅？',['古代瓷器','海洋动物','星空投影']])
+const tasks = ['孤胆派 · 只有你选中该项', '随大流 · 选中唯一最多项', '默契派 · 和下一席选得一样','双生派 · 恰好两人选中此项','逆流派 · 选项票数低于最高票','镜像派 · 与上一席选择不同']
 
 function create(uid) {
     return {
@@ -27,7 +48,7 @@ function begin(r, now) {
     r.phase = 'vote';
     r.deadline = now + 180000;
     r.votes = r.ids.map(() => -1);
-    r.roles = r.ids.map(() => Math.floor(Math.random() * 3))
+    r.roles = r.ids.map(() => Math.floor(Math.random() * tasks.length))
 }
 
 function act(r, uid, a, now) {
@@ -41,7 +62,7 @@ function act(r, uid, a, now) {
     if (a.op === 'join' || a.op === 'read') return
     if (i === 0 && a.op === 'start' && r.phase === 'lobby' && r.ids.length >= 3) return begin(r, now)
     if (a.round !== r.round) throw Error('轮次已更新')
-    if (r.phase === 'reveal' && a.op === 'next' && i === 0) {
+    if (r.phase === 'reveal' && a.op === 'next' && (i===0||now>=r.handoff)) {
         r.round++;
         return begin(r, now)
     }
@@ -51,12 +72,12 @@ function act(r, uid, a, now) {
     if (!r.votes.includes(-1) || now >= r.deadline) {
         let counts = [0, 1, 2].map(v => r.votes.filter(x => x === v).length)
         let result = r.votes.map((v, j) => {
-            let ok = v >= 0 && [counts[v] === 1, counts.every((n, k) => v === k || n < counts[v]), v === r.votes[(j + 1) % r.ids.length]][r.roles[j]]
+            let ok = v >= 0 && [counts[v] === 1, counts.every((n, k) => v === k || n < counts[v]), v === r.votes[(j + 1) % r.ids.length],counts[v]===2,counts[v]<Math.max(...counts),r.votes[(j+r.ids.length-1)%r.ids.length]>=0&&v!==r.votes[(j+r.ids.length-1)%r.ids.length]][r.roles[j]]
             if (ok) r.scores[j]++
             return (j + 1) + '号 ' + tasks[r.roles[j]].slice(0, 3) + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
         })
         r.history.unshift('第' + (r.round + 1) + '轮 ' + questions[r.deck[r.round]][0], ...result)
-        r.phase = r.round === 4 ? 'end' : 'reveal'
+        r.handoff=now+30000; r.phase = r.round === 4 ? 'end' : 'reveal'
     }
 }
 
@@ -65,7 +86,7 @@ function view(r, uid) {
     if (i < 0) throw Error('尚未入座')
     return {
         i,
-        phase: r.phase,
+        phase: r.phase,handoff:r.handoff||0,
         round: r.round,
         scores: r.scores,
         history: r.history,

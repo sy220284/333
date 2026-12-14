@@ -46,6 +46,18 @@ const events = [
     ]
 ]
 
+function eventAt(r){
+ const p=r.path||[]
+ const echoes={
+ 3:[0,['二十岁 · 老狗陪你搬家','租带院的房子','回家住',[-3,4,1],[2,2,-1]],['二十岁 · 狗主人寄来感谢信','和他创业','拜他为师',[3,1,2],[-1,2,5]]],
+ 5:[1,['二十八岁 · 旧老板想挽留你','留下当店长','开自己的小店',[6,1,-2],[-3,1,5]],['二十八岁 · 第一幅画被看中','卖画还债','送给爱人',[6,0,-1],[0,5,2]]],
+ 6:[2,['三十岁 · 再次收到海岛来信','住进灯塔','把故事拍成电影',[-1,4,2],[-4,0,6]],['三十岁 · 祖宅屋檐漏雨','开一家民宿','改成社区书屋',[5,0,1],[-2,4,3]]],
+ 9:[4,['四十五岁 · 郊外通了地铁','开花店','卖房远行',[-2,3,4],[6,-2,3]],['四十五岁 · 旧室友成了作家','合作出版','陪他采风',[3,1,3],[-2,4,2]]],
+ 11:[7,['五十五岁 · 父亲想再看海','搬去海边','复原旧渡轮',[-2,5,1],[-4,2,6]],['五十五岁 · 相机里有卷旧底片','办家庭影展','寻访照片里的人',[-1,5,2],[-3,1,6]]],
+ 13:[8,['七十岁 · 那张地铁速写上了报纸','寻找画中人','捐给美术馆',[-2,4,3],[0,2,5]],['七十岁 · 老同事来信','重聚','传授经验',[-1,5,0],[2,1,3]]]}
+ const pair=echoes[r.step]
+ return pair&&p[pair[0]]!=null?pair[1+p[pair[0]]]:events[r.step]
+}
 function create(uid) {
     return {
         ids: [uid],
@@ -84,7 +96,7 @@ function act(r, uid, a, now) {
         return
     }
     if (r.owner !== i || a.op !== 'move' || a.step !== r.step || ![0, 1].includes(a.v)) throw Error('接力已更新')
-    let q = events[r.step++];
+    let q=eventAt(r);r.path=r.path||[];r.path[r.step++]=a.v;
     q[3 + a.v].forEach((v, k) => r.a[k] += v)
     let consequence = ''
     if (r.a[0] < 0) {
@@ -112,7 +124,7 @@ function view(r, uid) {
         last: r.last,
         step: r.step,
         deadline: r.deadline,
-        q: events[r.step]?.slice(0, 3) || [],
+        q: eventAt(r)?.slice(0, 3) || [],
         phase: r.step === 15 ? 'end' : 'relay'
     }
 }

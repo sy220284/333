@@ -35,6 +35,8 @@ function art() {
 }
 
 function room(b) {
+    const changed=id=>b===id||(S.twin&&!S.view&&b>=0&&id===S.second)
+
     box(15, 65, 330, 422, '#434053', 18);
     poly([15, 370, 345, 370, 345, 475, 15, 475], '#29283d')
     for (let i = 0; i < 7; i++) line(65 + i * 38, 371, 17 + i * 54, 480, '#413c50', 1)
@@ -43,59 +45,63 @@ function room(b) {
     box(139, 171, 88, 189, '#995953');
     dot(213, 285, 6, accent)
     box(159, 187, 47, 27, dark, 6);
-    label(b === 2 ? '13' : '12', 182, 201, 17, accent)
+    label(changed(2) ? '13' : '12', 182, 201, 17, accent)
     line(182, 65, 182, 104, ink);
     dot(182, 119, 14, '#fff2ab');
-    poly([151, 121, 165, 92, 199, 92, 213, 121], b === 3 ? '#86d4cb' : accent)
+    poly([151, 121, 165, 92, 199, 92, 213, 121], changed(3) ? '#86d4cb' : accent)
     dot(61, 140, 32, dark);
     dot(61, 140, 28, ink);
     line(61, 140, 61, 118, dark, 3);
-    line(61, 140, b === 0 ? 44 : 78, 140, dark, 4)
+    line(61, 140, changed(0) ? 44 : 78, 140, dark, 4)
     box(251, 95, 69, 86, dark);
     box(256, 100, 59, 76, '#557495');
-    dot(b === 7 ? 269 : 303, 120, 9, '#fff4c2');
+    dot(changed(7) ? 269 : 303, 120, 9, '#fff4c2');
     line(285, 96, 285, 178, dark, 5);
     line(254, 140, 318, 140, dark, 5)
     box(253, 219, 68, 61, '#e8c49a');
     box(258, 224, 58, 51, '#594971');
     dot(298, 239, 8, accent);
-    poly([258, 274, b === 4 ? 298 : 276, 236, 316, 274], '#89c4c6')
+    poly([258, 274, changed(4) ? 298 : 276, 236, 316, 274], '#89c4c6')
     for (let i = -1; i <= 1; i++) {
-        if (b === 1 && i === 1) continue;
+        if (changed(1) && i === 1) continue;
         line(56, 360, 56 + i * 19, 312 + Math.abs(i) * 12, '#a2cf8b', 4);
         dot(56 + i * 19, 309 + Math.abs(i) * 12, 12, '#79af84')
     }
     poly([32, 344, 80, 344, 73, 384, 39, 384], '#e19765')
     box(258, 327, 28, 42, ink, 6);
     box(262, 331, 20, 37, dark);
-    box(232, 345, 81, 54, b === 5 ? '#c8a855' : '#68979a', 9)
+    box(232, 345, 81, 54, changed(5) ? '#c8a855' : '#68979a', 9)
     for (let x of [247, 298]) {
         box(x, 345, 5, 54, dark);
         dot(x, 401, 4, dark)
     }
     box(65, 425, 195, 49, '#b45455', 24);
     box(74, 432, 177, 34, '#ecaa77', 17)
-    for (let i = 0; i < (b === 6 ? 4 : 5); i++) dot(98 + i * 32, 449, 8, '#984650')
+    for (let i = 0; i < (changed(6) ? 4 : 5); i++) dot(98 + i * 32, 449, 8, '#984650')
 }
 
+function extras(){btn('双重异常  ·  每站找出两处变化',538,()=>{S.twin=true;S.active=true;S.last='两处变化都要找出'})}
 function next() {
     let options = [-1, -1, -1, ...objects.map((_, i) => i), ...S.miss];
     let old = S.bad;
     do {
         S.bad = pick(options)
     } while (old === S.bad);
+    if(S.twin){S.bad=rnd(8);S.second=(S.bad+1+rnd(7))%8;S.first=-1}
     S.view = false
 }
 
 function guess(i) {
-    let ok = i === S.bad
+    if(S.twin&&i===S.first)return toast('请找出另一处')
+    let ok = i === S.bad || (S.twin&&S.second===i)
+    if(S.twin&&ok&&S.first===-1){S.first=i;S.last='已找到'+objects[i]+'，还差一处';return}
     if (!ok) {
         S.hp--;
         S.miss.push(S.bad)
     }
-    S.last = (ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : objects[S.bad] + '变了')
+    S.last = (ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : objects[S.bad]+(S.twin?'和'+objects[S.second]:'')+'变了')
     log('第' + (++S.i) + '站 ' + S.last)
-    if (!S.hp || S.i === 12) return finish(S.hp ? '天亮了，电梯到站' : '被困在第十三层', '经过 ' + S.i + ' 站，判断正确 ' + (S.i + S.hp - 3) + ' 次。\n' + S.last)
+    if (!S.hp || S.i === 12) return finish(S.hp ? (S.twin?'双重真相':'天亮了，电梯到站') : '被困在第十三层', '经过 ' + S.i + ' 站，判断正确 ' + (S.i + S.hp - 3) + ' 次。\n' + S.last)
     S.reveal = S.bad;
     S.wait = Date.now() + 1100;
     S.bad = -2
@@ -124,6 +130,8 @@ function play() {
         return
     }
     room(S.view ? -1 : S.bad);
+    if(!S.view&&S.twin&&S.first>=0){let [x,y]=places[S.first];dot(x,y,12,accent);label('✓',x,y,16,dark)}
+
     stats(['第 ' + Math.min(12, S.i + 1) + ' / 12 站', '灯油 ' + S.hp, '回看 ' + S.peek], 511)
     if (S.view) btn(S.i || S.peek !== 2 ? '返回现场' : '记住了，进电梯', 533, () => {
         if (!S.i && S.peek === 2) next();
@@ -132,7 +140,7 @@ function play() {
     else {
         places.forEach(([x, y, w, h], i) => hit(x - w, y - h, w * 2, h * 2, () => guess(i)))
         row([
-            ['一切如常', () => guess(-1)],
+            [S.twin?'双异常 · '+(S.first>=0?1:0)+'/2':'一切如常', () => S.twin?toast('请直接点变化的物件'):guess(-1)],
             ['回看原图', () => {
                 if (!S.peek) return toast('回看次数已用完');
                 S.view = true;
