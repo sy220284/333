@@ -1,0 +1,518 @@
+const title = "借我一分钟"
+const accent = '#ff9a88',
+    seats = 3,
+    intro = '三次选择，最多一分钟。\n下一位会如何续写你的人生？',
+    help = '同机三人传递，好友房至少两人轮换。抢到接力棒后在一分钟内作出最多三次选择。不能连续接棒，超时未完成的选择留给下一人。\n从六岁到八十岁，积蓄不足时需要牺牲梦想来还债。结局后可翻看所有玩家写成的人生。联网时点击刷新获取进度。'
+
+function fresh() {
+    return {}
+}
+
+function art() {
+    for (let j = 0; j < 3; j++) {
+        let x = 80 + j * 100,
+            y = 151 + Math.sin(T * 4 + j) * 6;
+        dot(x, y - 30, 13, accent);
+        for (let a of [-1, 1]) {
+            line(x, y + 15, x + a * Math.sin(T * 6) * 19, y + 45, ink, 7);
+            line(x, y - 6, x + a * 21, y + a * Math.sin(T * 6) * 14, accent, 6)
+        }
+        line(x, y - 14, x, y + 15, accent, 9)
+    }
+}
+
+function passed(op) {
+    let r = S.state
+    if (r.phase === 'end') return finish(['小城首富', '团圆之家', '追梦旅人'][r.a.indexOf(Math.max(...r.a))], '接棒 ' + r.round + ' 次，走完 15 个路口。\n积蓄、亲情、梦想为 ' + r.a.join(' / ') + '。\n本局记录里有完整人生。')
+    if (S.local && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
+}
+
+function panel(r) {
+    if (S.cover) return curtain()
+    sky();
+    art();
+    stats(['积蓄 ' + r.a[0], '亲情 ' + r.a[1], '梦想 ' + r.a[2]]);
+    heading(r.q[0]);
+    label('你是 ' + (r.i + 1) + ' 号 · 第 ' + (r.step + 1) + ' / 15 站', 180, 348, 15, dim)
+    if (r.owner < 0) {
+        if (r.last === r.i) paragraph('请将接力棒交给好友。', 426);
+        else btn('接棒 · 开始一分钟', 403, () => send('claim'), 18, 324, true)
+    } else if (!remaining()) btn('时间到，交棒', 414, () => send('read'))
+    else if (r.owner === r.i) {
+        label('剩余 ' + remaining() + ' 秒', 180, 382, 15, accent);
+        choices([0, 1].map(j => [r.q[j + 1], () => send('move', j)]), 404)
+    } else paragraph((r.owner + 1) + ' 号正在选择 · 还剩 ' + remaining() + ' 秒', 420)
+}
+
+const rules = require('./rules')
+let busy = false,
+    cloudReady = false
+
+function invite(id) {
+    if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
+        S.invitation = id;
+        S.active = true;
+        popup = '';
+        save()
+    }
+}
+
+function local(n) {
+    S.local = rules.create(0);
+    for (let i = 1; i < n; i++) rules.act(S.local, i, {
+        op: 'join'
+    }, Date.now())
+    S.user = 0;
+    S.state = rules.view(S.local, 0);
+    S.history = []
+}
+
+function remaining() {
+    return Math.max(0, Math.ceil((S.state.deadline - Date.now() - (S.offset || 0)) / 1000))
+}
+
+function send(op, v) {
+    if (busy) return
+    const a = {
+        op,
+        room: op === 'join' ? S.invitation : S.room || '',
+        round: S.state?.round ?? 0,
+        step: S.state?.step ?? 0,
+        v: v ?? 0
+    }
+    if (S.local) {
+        try {
+            rules.act(S.local, S.user, a, Date.now());
+            S.state = rules.view(S.local, S.user);
+            S.history = S.state.history;
+            passed(op);
+            save()
+        } catch (e) {
+            toast(e.message)
+        }
+        return
+    }
+    if (!wx.cloud) return toast('请在微信正式 AppID 下接入云开发')
+    let target = S;
+    busy = true
+    try {
+        if (!cloudReady) {
+            wx.cloud.init({
+                traceUser: false
+            });
+            cloudReady = true
+        }
+        wx.cloud.callFunction({
+            name: 'room',
+            data: a
+        }).then(({
+            result: r
+        }) => {
+            if (S !== target) return
+            if (!r || r.error) return toast(r?.error || '无法进入房间')
+            S.offset = r.now - Date.now();
+            S.room = r.room;
+            S.state = r.state;
+            S.history = r.state.history;
+            delete S.invitation;
+            passed(op);
+            save()
+        }).catch(() => toast('联网失败，请检查云函数部署')).finally(() => {
+            busy = false
+        })
+    } catch (e) {
+        busy = false;
+        toast('云环境尚未就绪，请先同机试玩')
+    }
+}
+
+function enter() {
+    sky();
+    art();
+    heading('选择玩法')
+    if (S.invitation) {
+        choices([
+            ['接受邀请并替换本局', () => {
+                let id = S.invitation;
+                reset();
+                S.active = true;
+                S.invitation = id;
+                send('join')
+            }],
+            ['取消', () => delete S.invitation]
+        ], 380);
+        return
+    }
+    choices([
+        ['同机传递 · ' + seats + ' 人', () => local(seats)],
+        ['微信好友 · 创建房间', () => send('create')]
+    ], 380)
+    label('好友房间保留 24 小时，需要已部署云开发', 180, 525, 13, dim)
+}
+
+function play() {
+    if (busy) {
+        heading('正在与房间同步…');
+        return
+    }
+    if (!S.state || S.invitation) return enter()
+    panel(S.state)
+    if (S.room && !S.end) row([
+        ['邀请好友', share],
+        ['刷新进度', () => send('read')]
+    ], 558)
+}
+
+function switchUser(i) {
+    S.user = i;
+    S.state = rules.view(S.local, i);
+    S.cover = true
+}
+
+function curtain() {
+    heading('请交给 ' + (S.user + 1) + ' 号玩家');
+    btn('我已接过手机', 380, () => S.cover = false, 18, 324, true)
+}
+
+// 独立微信小游戏 • 逻辑坐标 360 × 640
+const cv = wx.createCanvas(),
+    c = cv.getContext('2d'),
+    info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+const W = info.windowWidth,
+    H = info.windowHeight,
+    d = Math.min(info.pixelRatio || 1, 3)
+cv.width = W * d;
+cv.height = H * d
+const top = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
+const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - top) / 628)
+const ox = (W - 360 * scale) / 2,
+    oy = top + (H - top - 628 * scale) / 3
+c.scale(d, d);
+c.translate(ox, oy);
+c.scale(scale, scale)
+const ink = '#fff9ec',
+    dim = '#b9c8d5',
+    dark = '#111726',
+    shade = '#233047'
+let buttons = [],
+    T = 0,
+    popup = '',
+    page = 0,
+    notice = '',
+    until = 0,
+    paused = false,
+    drag = null,
+    last = Date.now(),
+    clock = 0
+const pick = a => a[Math.floor(Math.random() * a.length)],
+    clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
+    rnd = n => Math.floor(Math.random() * n)
+
+function box(x, y, w, h, color, r = 0) {
+    r = Math.min(r, w / 2, h / 2);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.fill()
+}
+
+function dot(x, y, r, color) {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = color;
+    c.fill()
+}
+
+function line(x, y, a, b, color, width = 2) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(a, b);
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.lineCap = 'round';
+    c.stroke()
+}
+
+function poly(points, color) {
+    c.beginPath();
+    for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill()
+}
+
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+    c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
+    c.fillStyle = color;
+    c.textBaseline = 'middle';
+    c.textAlign = align
+    if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
+    c.fillText(String(str), x, y)
+}
+
+function wrap(str, max = 300, size = 15) {
+    c.font = size + 'px sans-serif';
+    let a = [],
+        s = ''
+    for (let v of str) {
+        if (v === '\n' || c.measureText(s + v).width > max) {
+            a.push(s);
+            s = ''
+        }
+        if (v !== '\n') s += v
+    }
+    a.push(s);
+    return a
+}
+
+function paragraph(str, y, max = 300, size = 15) {
+    wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+}
+
+function hit(x, y, w, h, f) {
+    buttons.push({
+        x,
+        y,
+        w,
+        h,
+        f
+    })
+}
+
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+    box(x, y, w, h, primary ? accent : shade, 14);
+    label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
+    hit(x, y, w, h, f)
+}
+
+function row(a, y) {
+    let w = 332 / a.length;
+    a.forEach(([s, f], i) => btn(s, y, f, 18 + w * i, w - 8, i === 0))
+}
+
+function choices(a, y = 380, gap = 55) {
+    a.forEach(([s, f], i) => btn(s, y + i * gap, f, 18, 324, !i))
+}
+
+function stats(a, y = 270) {
+    a.forEach((s, i) => label(s, (i + .5) * 360 / a.length, y, 15, accent, 'center', 350 / a.length - 8, true))
+}
+
+function heading(str, y = 308) {
+    label(str, 180, y, 21, ink, 'center', 322, true)
+}
+
+function sky(col = '#293654', start = 60, h = 186) {
+    let g = c.createLinearGradient(0, start, 0, start + h);
+    g.addColorStop(0, col);
+    g.addColorStop(1, dark);
+    box(12, start, 336, h, g, 22)
+    for (let i = 1; i < 30; i++) {
+        c.globalAlpha = .48 + .35 * Math.sin(T * 2 + i);
+        dot(24 + i * 79 % 310, start + 9 + i * 113 % (h - 25), i % 3 ? 1 : 1.8, ink)
+    }
+    c.globalAlpha = 1
+}
+
+function house(x, y, z, roof) {
+    box(x - z, y - z, z * 2, z, '#efd9b1');
+    poly([x - z * 1.4, y - z, x, y - 2 * z, x + z * 1.4, y - z], roof);
+    box(x - z * .22, y - z * .65, z * .44, z * .65, dark);
+    box(x - z * .75, y - z * .7, z * .32, z * .32, '#ffa949')
+}
+
+function tree(x, y, z, col) {
+    line(x, y, x, y - z, '#b38369', z / 6);
+    dot(x, y - z * 1.2, z * .68, col);
+    dot(x + z * .33, y - z, z * .36, col)
+}
+
+function toast(s) {
+    notice = s;
+    until = Date.now() + 2000
+}
+
+function log(s) {
+    S.history.unshift(s);
+    S.history.length = Math.min(S.history.length, 120)
+}
+
+function save() {
+    try {
+        wx.setStorageSync(title + '@1', JSON.stringify(S))
+    } catch (e) {
+        toast('存档失败，请检查本机空间')
+    }
+}
+
+function finish(s, desc) {
+    S.end = [s, desc];
+    log(s);
+    S.clears++;
+    save()
+}
+
+function reset() {
+    S = {
+        ...fresh(),
+        history: [],
+        clears: S?.clears || 0
+    };
+    popup = '';
+    drag = null;
+    save()
+}
+
+function openPage(p) {
+    popup = p;
+    page = 0;
+    drag = null
+}
+
+function home() {
+    sky();
+    art();
+    heading(title, 278);
+    paragraph(intro, 320);
+    btn(S.active ? '继续本局' : '开始游戏', 413, () => {
+        S.active = true;
+        save()
+    }, 18, 324, true, 54)
+    row([
+        ['玩法说明', () => openPage('玩法说明')],
+        ['本局记录', () => openPage('本局记录')]
+    ], 480)
+    if (S.active) btn('重新开始', 538, () => openPage('重新开始'))
+    label('本机已完成 ' + S.clears + ' 局', 180, 603, 13, dim)
+}
+
+function share() {
+    wx.shareAppMessage({
+        title: shareText(),
+        query: S.room ? 'room=' + S.room : ''
+    })
+}
+
+function shareText() {
+    return title + ' · ' + (S.room ? '加入我的房间' : S.end?.[0] || intro.split('\n')[0])
+}
+
+function render() {
+    buttons = [];
+    box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
+    label(title, 18, 27, 19, ink, 'left', 226, true)
+    if (S.active) {
+        btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
+    }
+    if (!S.active) home()
+    else if (S.end) {
+        sky();
+        art();
+        heading(S.end[0], 273);
+        paragraph(S.end[1], 310, 302, 15)
+        btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
+        row([
+            ['分享结局', share],
+            ['再来一局', reset]
+        ], 524)
+    } else play()
+    if (popup) {
+        buttons = [];
+        box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
+        heading(popup, 54)
+        if (popup === '菜单') choices([
+            ['继续游戏', () => popup = ''],
+            ['玩法说明', () => openPage('玩法说明')],
+            ['本局记录', () => openPage('本局记录')],
+            ['分享给好友', share],
+            ['返回首页', () => {
+                S.active = false;
+                popup = ''
+            }],
+            ['重新开始', () => openPage('重新开始')]
+        ], 120)
+        else if (popup === '重新开始') {
+            paragraph('当前进度会被清除，确认重新开始？', 222);
+            row([
+                ['保留进度', () => popup = ''],
+                ['确定重开', reset]
+            ], 345)
+        } else {
+            let lines = wrap(popup === '玩法说明' ? help : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            row([
+                ['上一页', () => page = Math.max(0, page - 1)],
+                ['返回', () => popup = ''],
+                ['下一页', () => page = Math.min(Math.ceil(lines.length / 16) - 1, page + 1)]
+            ], 540)
+            label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
+        }
+    }
+    if (Date.now() < until) {
+        box(22, 65, 316, 44, ink, 14);
+        label(notice, 180, 87, 15, dark)
+    }
+}
+let S
+try {
+    S = JSON.parse(wx.getStorageSync(title + '@1'))
+} catch (e) {}
+if (!S || !Array.isArray(S.history)) reset()
+
+function xy(p) {
+    return [(p.clientX - ox) / scale, (p.clientY - oy) / scale]
+}
+wx.onTouchStart(e => {
+    if (paused || !e.touches.length) return
+    let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
+    if (b) {
+        drag = null;
+        b.f(x, y);
+        save();
+        render()
+    }
+})
+wx.onTouchMove(e => {
+    if (drag && e.touches.length) drag(...xy(e.touches[0]))
+})
+wx.onTouchEnd(() => {
+    if (drag) save();
+    drag = null
+})
+wx.onTouchCancel?.(() => drag = null)
+wx.onHide(() => {
+    paused = true;
+    drag = null;
+    save()
+})
+wx.onShow(o => {
+    paused = false;
+    last = Date.now();
+    if (typeof invite === 'function') invite(o?.query?.room)
+})
+wx.showShareMenu?.({
+    withShareTicket: false
+});
+wx.onShareAppMessage?.(() => ({
+    title: shareText(),
+    query: S.room ? 'room=' + S.room : ''
+}))
+if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
+
+function frame() {
+    let now = Date.now()
+    if (!paused && now - last >= 32) {
+        let dt = Math.min(.08, (now - last) / 1000);
+        T += dt;
+        last = now
+        if (S.active && !S.end && !popup && typeof tick === 'function') tick(dt)
+        render()
+    }
+    requestAnimationFrame(frame)
+}
+render();
+frame()
