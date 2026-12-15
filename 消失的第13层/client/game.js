@@ -1,7 +1,7 @@
 const title = "消失的第13层"
 const accent = '#f8a483',
     intro = '请记住十二楼的样子——每一件陈设。\n下一次开门，别相信自己的记忆。',
-    help = '这栋楼没有第十三层，可电梯总在十二楼停下。先记住原始房间：每停一站，屋里至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒；回看原图前期 2 次、中期 1 次、后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片随站数解锁。'
+    help = '这栋楼没有第十三层，可电梯总在十二楼停下。先记住原始房间：第 5、9 站切换到海底馆和观星台，会先给你看原图。每停一站，屋里至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒；回看原图前期 2 次、中期 1 次、后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片随站数解锁。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -171,8 +171,72 @@ function art() {
     label(Math.sin(T * 2.6) > .93 ? '13' : '12', 180, 34, 17, '#ff8a7a', 'center', 40, true)
 }
 
+const exhibits=[
+    objects,
+    ['舷窗','珊瑚','水压表','潜水灯','鱼群','宝箱','贝壳','水母'],
+    ['月亮','观测镜','星轨','北斗','流星','手稿','台阶','行星']
+]
+const details=[revealText,
+    ['深海静悄悄','舷窗横梁竖了起来','珊瑚末梢变成了蓝色','指针转向另一侧','灯光变成了红色','鱼群掉了头','宝箱锁扣移到了右边','一枚贝壳被潮水卷走了','水母少了两条触须'],
+    ['星空没有变化','月亮缺口换了方向','镜筒朝向地面','星轨上的星星换了位置','北斗少了一颗星','流星尾迹反向','手稿多了两行字','最上层台阶消失了','行星环翻转了']]
+function gallery(changed){
+    const sea=S.gallery===1, gold='#ffe2a1', ice='#9de6f1', coral='#fa987e'
+    const grad=c.createLinearGradient(0,63,0,484)
+    grad.addColorStop(0,sea?'#146a80':'#151739')
+    grad.addColorStop(1,sea?'#061e36':'#634574')
+    c.fillStyle=grad;c.fillRect(14,62,332,424)
+    for(let i=0;i<68;i++)dot(20+(i*71)%315,73+(i*i*19)%380,i%4===0?2:1,'rgba(223,252,255,.32)')
+    if(sea){
+        for(let i=0;i<6;i++)poly([44+i*61,62,74+i*61,62,14+i*50,292],'rgba(160,255,254,.055)')
+        for(let i=0;i<16;i++)dot(28+i*20,472,14+i%3*2,'#163850')
+        dot(61,140,33,'#a88261');dot(61,140,27,'#17546a')
+        if(changed(0))line(61,113,61,167,gold,5)
+        else line(34,140,88,140,gold,5)
+        for(let i=-2;i<=2;i++){
+            let x=55+i*15,y=300+Math.abs(i)*11
+            line(55,384,x,y,coral,6);dot(x,y,7,changed(1)?ice:coral)
+        }
+        dot(184,202,27,gold);dot(184,202,22,'#264259')
+        line(184,211,changed(2)?166:202,195,coral,4)
+        line(182,62,182,113,gold,3)
+        dot(182,120,17,changed(3)?coral:gold);box(163,97,38,16,'#25435a',7)
+        for(let i=0;i<3;i++){
+            const x=279+i%2*21,y=224+i*25,d=changed(4)?-1:1
+            dot(x,y,11,gold);dot(x+4*d,y-2,2,dark)
+            poly([x-8*d,y,x-21*d,y-8,x-21*d,y+8],coral)
+        }
+        box(227,338,90,62,'#a45a48',11);line(227,362,317,362,gold,5)
+        box(changed(5)?289:264,353,16,22,gold,4)
+        for(let i=0;i<(changed(6)?4:5);i++){
+            const x=92+i*35
+            dot(x,446,13,coral);dot(x,446,8,gold);dot(x,446,4,coral)
+        }
+        for(let i=0;i<(changed(7)?3:5);i++)line(263+i*11,132,269+i*11,176-i%2*9,ice,3)
+        dot(286,124,25,'#95cbee');box(255,130,62,10,ice,5)
+    }else{
+        poly([14,379,109,244,225,405,346,312,346,486,14,486],'#272846')
+        dot(61,140,29,gold);dot(changed(0)?48:74,135,26,'#232044')
+        line(55,338,30,391,gold,4);line(55,338,80,391,gold,4)
+        line(30,changed(1)?316:360,84,changed(1)?360:316,ice,17)
+        c.strokeStyle=ice;c.lineWidth=2;c.beginPath();c.arc(184,202,24,0,7);c.stroke()
+        dot(changed(2)?160:208,202,7,gold)
+        const stars=[[151,106],[160,122],[176,122],[182,106],[190,126],[203,129],[214,140]]
+        stars.slice(0,changed(3)?6:7).forEach(([x,y],i)=>{
+            if(i)line(...stars[i-1],x,y,ice,1)
+            dot(x,y,4,gold)
+        })
+        line(289,250,changed(4)?260:319,220,gold,4);dot(289,250,8,gold)
+        box(240,329,64,79,gold,5)
+        for(let i=0;i<(changed(5)?6:4);i++)line(250,342+i*10,294,342+i*10,'#885666',2)
+        for(let i=changed(6)?1:0;i<4;i++)box(110-i*13,422+i*14,104+i*26,12,'#9594b9',3)
+        dot(286,140,24,coral)
+        const slope=changed(7)?15:-15
+        line(251,140-slope,321,140+slope,gold,6)
+    }
+}
 function room(b) {
     const changed = id => b === id || (S.twin && !S.view && b >= 0 && id === S.second)
+    if(S.gallery)return gallery(changed)
     // 灯光故障：偶发短促闪烁（只压暗整体，不改变任何陈设特征）
     const glitch = Math.sin(T * 41) + Math.sin(T * 27 + 1.3) > 1.86,
         flick = .82 + .18 * Math.sin(T * 23) * Math.sin(T * 7.3)
@@ -461,7 +525,7 @@ function resolve(ok, timedOut) {
             else { S.bonus = (S.bonus || 0) + 50; fxFloat(S.streak + ' 连对 · +50分') }
         }
     }
-    S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : objects[S.bad] + (S.twin ? '和' + objects[S.second] : '') + '变了') + '——' + revealText[S.bad + 1]
+    S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : exhibits[S.gallery||0][S.bad] + (S.twin ? '和' + exhibits[S.gallery||0][S.second] : '') + '变了') + '——' + details[S.gallery||0][S.bad + 1]
     log('第' + (++S.i) + '站 ' + S.last)
     S.deadline = 0
     S.view = false
@@ -474,7 +538,7 @@ function resolve(ok, timedOut) {
 function guess(i) {
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
-    if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + objects[i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
+    if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
     resolve(ok, false)
 }
 
@@ -484,7 +548,10 @@ function tick() {
     lastTick = now
     if (S.bad === -2 && now >= S.wait) {
         S.bad = S.reveal;
-        next();
+        if(S.i===4||S.i===8){
+            S.gallery=S.i/4;S.view=true;S.arriving=true
+            S.miss=[];S.first=-1;S.last='新区域 · 请记住八件陈设'
+        }else next();
         save()
     } else if (S.deadline && S.bad !== -2 && now >= S.deadline) {
         resolve(false, true)
@@ -534,7 +601,7 @@ function play() {
         c.restore()
         hud()
         heading(S.last.split('——')[0], 539)
-        label(revealText[S.reveal + 1], 180, 568, 13.5, '#ffb59d')
+        label(details[S.gallery||0][S.reveal + 1], 180, 568, 13.5, '#ffb59d')
         label(legend[Math.min(5, Math.floor((S.i - 1) / 2))], 180, 594, 12, dim)
         return
     }
@@ -546,7 +613,7 @@ function play() {
             line(pt[0], pt[1], pt[0], pt[1] + sy * 26, accent, 3.4)
         })
         box(138, 76, 84, 24, 'rgba(12,11,22,.8)', 8)
-        label('原始房间', 180, 88, 13, accent, 'center', 76, true)
+        label(['原始房间','海底馆','观星台'][S.gallery||0], 180, 88, 13, accent, 'center', 76, true)
     }
     if (!S.view && S.twin && S.first >= 0) { // 双异常已找到一处
         const [x, y] = places[S.first], fp = vAnim('found', 600)
@@ -562,8 +629,8 @@ function play() {
             frac = Math.max(0, (S.deadline - Date.now()) / (limit * 1000))
         vBar(18, 527, 324, 4, frac, remain <= 5 ? (Math.sin(T * 10) > 0 ? '#ff5a4e' : '#ff9a3c') : '#ffca7a')
     }
-    if (S.view) btn(S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
-        if (!S.started && !S.i) next();
+    if (S.view) btn(S.arriving?'记住了，开始计时':S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
+        if (S.arriving||(!S.started && !S.i)){S.arriving=false;next()}
         else { S.view = false; vFx('door') }
     }, 18, 324, true)
     else {

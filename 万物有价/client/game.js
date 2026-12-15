@@ -106,7 +106,7 @@ function bid(b) {
     if (S.i === 4) S.last += ' 槌爷：「下半场，拍品更烫手。」'
     log(q[0] + ' · ' + S.last);
     // 落槌动画与粒子（纯视觉）
-    fx.result = res; fx.stamp = res === 'win' ? '成 交' : res === 'lose' ? '流 拍' : '放 弃'; setFx('gavel')
+    fx.result = res; fx.stamp = res === 'win' ? '成 交' : res === 'lose' ? '易 主' : '放 弃'; setFx('gavel')
     if (res === 'win') burst(146, 212, '#ffd166', 26)
     else if (res === 'lose') burst(146, 212, '#9aa7bd', 10)
     S.life--;
@@ -187,7 +187,7 @@ function stage(q) {
         }
         c.restore()
     }
-    if (S.price) { // 底价吊牌
+    if (S.price!=null) { // 底价吊牌
         c.save(); c.translate(108, 190); c.rotate(-.18 + Math.sin(T * 3) * .05)
         box(-30, -11, 60, 22, '#ffd166', 6); dot(-23, 0, 3, '#5d3820')
         label('底价' + (S.price + 1) + '年', 3, 1, 12, '#5d3820', 'center', 52, true)

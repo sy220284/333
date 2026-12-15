@@ -40,7 +40,7 @@ function run(name, i, mode="经典") {
             Date: class extends Date {static now(){return now}},
             require: () => require('../' + name + '/client/rules')
         }
-        vm.runInNewContext(fs.readFileSync(name + '/client/game.js', 'utf8') + '\nthis.inspect=()=>({S,ox,oy,scale,popup,nextGate:typeof hurdle==="function" ? hurdle(S.passed):0,locations:typeof places==="undefined"?[]:places})', obj)
+        vm.runInNewContext(fs.readFileSync(name + '/client/game.js', 'utf8') + '\nthis.inspect=()=>({S,ox,oy,scale,popup,request:typeof prayer==="function"?prayer()[S.promised||0]:null,nextGate:typeof hurdle==="function" ? hurdle(S.passed):0,locations:typeof places==="undefined"?[]:places})', obj)
         return obj.inspect
     }
     let read = boot()
@@ -58,8 +58,8 @@ function run(name, i, mode="经典") {
             }]
         })
     }
-    if(mode==='经典'||i===5)tap(436);else tap(554,i===6?(mode==='双重'?85:265):180)
-    if(mode!=='经典'&&i!==5)assert(read().S[({1:'island',2:'winter',6:mode==='双重'?'twin':'daily',7:'night',9:'train',10:'rally'})[i]],name+' '+mode)
+    if(mode==='经典'||i===5)tap(436);else tap(554,i===6?(mode==='双重'?85:265):i===9?(mode==='失城'?265:85):180)
+    if(mode!=='经典'&&i!==5)assert(read().S[({1:'island',2:'winter',6:mode==='双重'?'twin':'daily',7:'night',9:mode==='失城'?'city':'train',10:'rally'})[i]],name+' '+mode)
 
     assert(read().S.active);
     ev.Hide();
@@ -86,7 +86,13 @@ function run(name, i, mode="经典") {
                 tap(405);
                 break
             case 2:
-                if(s.caseOpen) tap(400+55*s.culprit);
+                if(s.caseOpen){
+                    if(!s.excluded.length){
+                        tap(400+55*((s.culprit+1)%3))
+                        assert.equal(s.excluded.length,1)
+                    }
+                    tap(400+55*s.culprit)
+                }
                 else if (s.clue < 3 && s.g >= 2 && (s.thefts || 0) > s.clue) tap(562, 76);
                 else if (!s.b[2] && s.g >= 3) tap(497);
                 else if (s.g >= 3 + s.b[0]) tap(389);
@@ -119,11 +125,13 @@ function run(name, i, mode="经典") {
                 break
             case 8:
                 if (s.council) { tap(458); break }
-                tap(140, s.i % 2 ? 248 : 100);
-                tap(453 + Math.floor(s.i / 2) % 3 * 55);
+                const [bank,action]=read().request||[s.i%2,1]
+                tap(140,bank?248:100)
+                tap(453+(s.tribes[bank][1]<4?0:action)*55)
                 break
             case 9:
-                tap(s.i === 6 ? 460 : 435 + ((s.order && s.order[s.i]) || s.orders?.['c' + s.i] || [0,1,2]).indexOf((s.train?[1,0,2,1,0,2]:[1,0,2,1,2,0])[s.i]) * 55);
+                if(s.city&&s.i<6){tap(135,180);tap(135,290)}
+                tap(s.i === 6 ? 460 : 435 + ((s.order && s.order[s.i]) || s.orders?.['c' + s.i] || [0,1,2]).indexOf(s.city?s.city[s.i][5]:(s.train?[1,0,2,1,0,2]:[1,0,2,1,2,0])[s.i]) * 55);
                 break
             case 10:
                 if (!s.race) {
@@ -140,6 +148,7 @@ function run(name, i, mode="经典") {
     assert(read().S.end, name + ' 无法结束')
     assert.equal(shares,0,'未经点击不应调起分享')
     if(i===5&&mode==='单人'){assert.equal(read().S.state.step,15);for(const n of [1,2,3])assert(read().S.history.some(v=>v.startsWith(n+'号')))}
+    if(i===8)assert(read().S.kept>=3 && read().S.end[0]!=='海上遗迹')
     if(i===9)assert.equal(read().S.i,6)
     if(i===10&&mode==='拉力')assert(read().S.totalStars>=10)
     console.log(name,mode,read().S.end[0], turns)
@@ -151,7 +160,7 @@ function run(name, i, mode="经典") {
     assert(!read().S.active && !read().S.end)
 }
 names.forEach((n, i) => run(n, i + 1))
-for(let [i,m] of [[1,'守塔人'],[2,'严冬'],[5,'单人'],[6,'双重'],[6,'每日'],[7,'午夜'],[9,'列车'],[10,'拉力']])run(names[i-1],i,m)
+for(let [i,m] of [[1,'守塔人'],[2,'严冬'],[5,'单人'],[6,'双重'],[6,'每日'],[7,'午夜'],[9,'列车'],[9,'失城'],[10,'拉力']])run(names[i-1],i,m)
 for (let i of [2, 4]) {
     let name = names[i],
         p = name + '/cloud/room/rules.js'

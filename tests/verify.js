@@ -28,6 +28,7 @@ try{
  run('tests/check.js')
  run('tests/cloud.js')
  run('tests/rooms.js')
+ run('tests/balance.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})

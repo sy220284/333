@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线的证词——其中一条在说谎——选择能让因果闭合的行动。选项每局洗牌，别背位置。\n提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线的证词——其中一条在说谎——选择能让因果闭合的行动。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -71,8 +71,33 @@ function makeOrder() {
     })
 }
 
-// 进第二卷：完整重置（fresh 新局 + 新洗牌），只保留结局收藏/局数/上局记录
-function extras(){btn('第二卷  ·  没有终点的末班车',538,()=>{S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],train:true,hp:3,active:true};log('第二卷：二十年前的站台录音里，出现了明天的你。蓝线这次只发声音。');fxTrack('start',{mode:'vol2'});vFx('flip');save()})}
+// 每轮有一对相反的证词，其中恰好一句为真，第三句必须为真。
+function lostCity(){
+    return [
+        ['哪条街会在午夜消失？',['白塔街','槐树街','井南街']],
+        ['沿街走，在哪间店接头？',['旧书铺','钟表行','照相馆']],
+        ['谁知道避难所的位置？',['快递员','店主','钢琴师']],
+        ['带走哪件信物？',['蓝雨衣','红围巾','白手套']],
+        ['在哪个入口等我？',['北门','西门','南门']],
+        ['救援船几点离岸？',['23:40','23:50','23:55']]
+    ].map(([question,options])=>{
+        const answer=rnd(3), other=(answer+1+rnd(2))%3, third=3-answer-other
+        const claim=(id)=>[options[id]+'，我敢肯定。','档案指向'+options[id]+'。','录音提到的是'+options[id]+'。'][rnd(3)]
+        const pair=rnd(2)?[claim(other),'已排除'+options[other]+'。']:
+            ['只能在'+options[answer]+'和'+options[other]+'里选。','只有'+options[third]+'符合。']
+        pair.splice(rnd(3),0,claim(answer))
+        return [question,...pair,options,answer,'相反两句抵消，剩下的是'+options[answer]]
+    })
+}
+function extras(){
+    function startBook(city){
+        S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],train:!city,hp:3,active:true}
+        if(city)S.city=lostCity()
+        log(city?'失城：每轮恰好一人说谎，找出两句矛盾证词。':'第二卷：二十年前的站台录音里，出现了明天的你。蓝线这次只发声音。')
+        fxTrack('start',{mode:city?'city':'vol2'});vFx('flip');save()
+    }
+    row([['第二卷 · 末班车',()=>startBook(false)],['随机案 · 午夜失城',()=>startBook(true)]],538)
+}
 function fresh() {
     return {
         i: 0,
@@ -145,7 +170,7 @@ function interference(strength) {
 function board(q) {
     const tokens = s => (s.match(/\d+|北|东|西|南|红|蓝|绿|白|偶数|灯塔|星河/g) || []).join(',')
     const seenAll = (S.seen & 7) === 7,
-        contra = seenAll && new Set([1, 2, 3].map(i => tokens(q[i]))).size > 1
+        contra = !S.city && seenAll && new Set([1, 2, 3].map(i => tokens(q[i]))).size > 1
     lineMeta.forEach((m, k) => {
         const x = 18 + k * 110, seen = S.seen & (1 << k), cur = S.k === k
         if (cur) box(x - 2, 266, 106, 66, m[2], 12)
@@ -210,7 +235,7 @@ function endGame(name, desc) {
     fxSfx(name === '信号中断' ? 'bad' : 'win')
     if (name === '信号中断') { fxBuzz(); vFx('badfx') } else vBurst(180, 276, accent, 28)
     fxTrack('finish', { ending: name, train: S.train ? 1 : 0, hp: S.hp, hints: S.hintsUsed || 0 })
-    fxShare(title + ' · ' + name, [...desc.split('\n'), '信号剩余 ' + S.hp + ' · 使用提示 ' + (S.hintsUsed || 0) + ' 次', S.train ? '第二卷 · 没有终点的末班车' : '第一卷'])
+    fxShare(title + ' · ' + name, [...desc.split('\n'), '信号剩余 ' + S.hp + ' · 使用提示 ' + (S.hintsUsed || 0) + ' 次', S.city?'午夜失城':S.train ? '第二卷 · 没有终点的末班车' : '第一卷'])
     finish(name, desc)
 }
 
@@ -218,7 +243,7 @@ function giveHint(q) {
     if (S.hintLv === 0) {
         S.hintLv = 1;
         S.hintsUsed = (S.hintsUsed || 0) + 1;
-        S.hint = weak[S.train ? 1 : 0][S.i];
+        S.hint = S.city?'相反的两句话必有一假，剩下那句为真':weak[S.train ? 1 : 0][S.i];
         fxSfx('click'); vFx('hintfx')
     } else if (S.hintLv === 1) {
         if (S.hp <= 1) return toast('信号太弱，再抽走一点就会断线');
@@ -232,23 +257,25 @@ function giveHint(q) {
 }
 
 function reply(d) {
-    let q = (S.train?station:chapters)[S.i];
+    let q = (S.city||(S.train?station:chapters))[S.i];
+    if(S.city&&S.seen!==7)return toast("先接通三线，核对全部证词")
     let j = S.order && S.order[S.i] ? S.order[S.i][d] : d; // 显示位映射回原始下标判分
     log('档案 ' + (S.i + 1) + ' · ' + q[0] + ' ' + q[4][j] + ' / ' + q[1] + ' ' + q[2] + ' ' + q[3])
     if (j !== q[5]) {
         // 答错逐级放提示：第一次弱提示，第二次起强提示
-        if (S.hintLv < 1) { S.hintLv = 1; S.hint = weak[S.train ? 1 : 0][S.i] }
+        if (S.hintLv < 1) { S.hintLv = 1; S.hint = S.city?'相反的两句话必有一假，剩下那句为真':weak[S.train ? 1 : 0][S.i] }
         else { S.hintLv = 2; S.hint = '强信号：' + q[6] }
         fxSfx('bad'); fxBuzz(); fxFloat('信号 -1', '#ff8a7a'); vFx('badfx') // 干扰雪花 + 震屏
         if (!--S.hp) endGame('信号中断', '最后一条消息停在半句：“别去——”\n你留下的线索：' + q[6] + '\n三条时间线，一条接一条暗了下去。');
         return
     }
-    if (S.train) toast(['站牌上浮出旧字：白桥', '检票机“嘀”地亮了', '第四站的门，在黑暗里打开', '箱底躺着一只录音笔', '广播在空站台里回响', '蓝线传来最后的声音'][S.i]);
+    if(S.city)toast("已确认 · "+q[4][j])
+    else if (S.train) toast(['站牌上浮出旧字：白桥', '检票机“嘀”地亮了', '第四站的门，在黑暗里打开', '箱底躺着一只录音笔', '广播在空站台里回响', '蓝线传来最后的声音'][S.i]);
     else toast(['“拾光”的招牌重新亮起', '监控时间校准，事故尚未发生', '门后的合影里，多出一个人', '信封里是你自己的笔迹', '灰线撤回了第一条消息', '投递成功，时间开始对齐'][S.i]);
     fxSfx('good'); fxFloat('因果闭合 ' + (S.i + 1) + '/6')
     vFx('goodfx'); vFx('flip') // 信号增强波 + 新证词卡翻入
     vBurst(52 + S.i * 51.2, 100, lineMeta[S.k][2], 18)
-    if (!S.train && S.i === 4) log('揭晓：灰线不是敌人——它是已经循环过很多次的你。每次循环它都想改一个细节，每次都让事情更糟；它撒谎，是怕你重蹈它的覆辙。')
+    if (!S.city && !S.train && S.i === 4) log('揭晓：灰线不是敌人——它是已经循环过很多次的你。每次循环它都想改一个细节，每次都让事情更糟；它撒谎，是怕你重蹈它的覆辙。')
     if (S.train && S.i === 5) log('揭晓：蓝线从来不是人，是站台广播设备把你的声音存了二十年，一遍遍替你求救。')
     S.i++;
     S.seen = 1;
@@ -256,7 +283,7 @@ function reply(d) {
     S.hint = '';
     S.hintLv = 0;
     if (S.i === 6) vFx('finale')
-    if (S.i === 6 && !S.train) log('你回到了合影里，身旁却空了一把椅子。灰线的位置，空了。')
+    if (S.i === 6 && !S.city && !S.train) log('你回到了合影里，身旁却空了一把椅子。灰线的位置，空了。')
 }
 
 function play() {
@@ -269,7 +296,15 @@ function play() {
     if (S.i === 6) { // —— 卷末：双结局画面 + 叙事收束（选项坐标不变）——
         illustration();
         endScene()
-        if (S.train) {
+        if(S.city){
+            const [street,shop,guide,item,gate,time]=S.city.map(q=>q[4][q[5]])
+            heading('船上还剩最后一个位置')
+            paragraph(time+'，'+guide+'带着'+item+'赶到'+gate+'。你认出了那张脸，和镜子里的一模一样。',342)
+            choices([
+                ['让过去的我登船',()=>endGame('午夜渡口',street+'消失了。十年前的你活了下来，手里攥着一张写有「'+shop+'」的船票。')],
+                ['一起回到街上',()=>endGame('永不靠岸',shop+'的灯重新亮了。你们在'+street+'的每一扇门上都写下了明天的日期。')]
+            ],432)
+        }else if (S.train) {
             heading('留在站台的声音')
             paragraph('“我替你等了二十年。”\n广播说，“现在，该你决定了。”', 344)
             choices([
@@ -288,8 +323,8 @@ function play() {
         c.restore()
         return
     }
-    let q = (S.train ? station : chapters)[S.i],
-        maxHp = S.train ? 3 : 4,
+    let q = (S.city||(S.train ? station : chapters))[S.i],
+        maxHp = S.city||S.train ? 3 : 4,
         goodP = vAnim('goodfx', 900)
     // HUD：卷宗 / 信号条 / 提示（答对时信号条闪光增强）
     label('卷宗 ' + (S.i + 1) + '/6', 52, 80, 15, accent, 'center', 92, true)
@@ -330,7 +365,7 @@ function play() {
     heading(q[0], 350)
     const hintP = vAnim('hintfx', 700)
     if (S.hint && hintP < 1) box(28, 366, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    label(S.hint || sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词', 180, 384, 13.5,
+    label(S.hint || (S.city?'每轮恰有一句假话 · 先接通三线':sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词'), 180, 384, 13.5,
         S.hint ? '#ffe9b0' : S.hp <= 1 ? '#ff8a7a' : dim)
     choices(S.order[S.i].map((orig, d) => [q[4][orig], () => reply(d)]), 415)
     btn(S.hintLv === 0 ? '弱信号 · 免费' : S.hintLv === 1 ? '强信号 · 消耗 1 信号' : '强信号已传到', 578, () => giveHint(q), 18, 324, false, 40)
