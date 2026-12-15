@@ -31,6 +31,26 @@ questions.push(
  ['从明天开始，哪种天赋最有用？',['不会迷路','听懂动物','过目不忘']],
  ['聚餐只剩最后一块蛋糕',['切成小块','假装没看见','直接吃掉']],
  ['在博物馆过夜，选哪个展厅？',['古代瓷器','海洋动物','星空投影']])
+questions.push(
+ ['群主突然会读心，你先想什么？',['一片空白','涨工资','昨晚的梦']],
+ ['外星人要带走一个群友',['自荐','抽签','送走群主']],
+ ['如果道歉只能送一件东西',['免单券','时间机','大喇叭']],
+ ['前任在群里发红包',['秒抢','退群','谢谢老板']],
+ ['群聊被拍成电影，片名是',['失踪人口','深夜食堂','无人应答']],
+ ['发现朋友的秘密基地',['留下暗号','悄悄离开','点个外卖']],
+ ['团建只能带一件装备',['充电宝','帐篷','请假条']],
+ ['老板误把吐槽发进大群',['接着吐槽','假装断网','帮忙刷屏']],
+ ['梦里中奖，醒来先做什么？',['记号码','继续睡','查余额']],
+ ['聚会上撞衫了',['拍合照','换一套','认亲']],
+ ['能把群友变成一种动物',['树懒','鹦鹉','海豚']],
+ ['朋友说五分钟就到',['再睡一觉','开始点菜','下楼接人']])
+function task(r,i){
+    if(r.ids.length>=9){
+        if(r.roles[i]===0)return '冷门派 · 选有票项中最少的（可并列）'
+        if(r.roles[i]===3)return '均衡派 · 本项票数距 '+Math.round(r.ids.length/3)+' 不超过一票'
+    }
+    return tasks[r.roles[i]]
+}
 const tasks = ['孤胆派 · 只有你选中该项', '随大流 · 选中唯一最多项', '默契派 · 和下一席选得一样','双生派 · 恰好两人选中此项','逆流派 · 选项票数低于最高票','镜像派 · 与上一席选择不同']
 
 function nickname(value,seat){
@@ -74,14 +94,20 @@ function act(r, uid, a, now) {
         return begin(r, now)
     }
     if (r.phase !== 'vote') throw Error('请刷新房间')
+    if(a.op==='redraw' && r.votes[i]<0 && now<r.deadline && !r.used?.[i]){
+        r.used=r.used||r.ids.map(()=>false)
+        r.used[i]=true
+        r.roles[i]=(r.roles[i]+1+Math.floor(Math.random()*5))%6
+        return
+    }
     if (a.op === 'vote' && r.votes[i] < 0 && [0, 1, 2].includes(a.v) && now < r.deadline) r.votes[i] = a.v
     else if (!(a.op === 'timeout' && now >= r.deadline)) throw Error('本次投票无效')
     if (!r.votes.includes(-1) || now >= r.deadline) {
         let counts = [0, 1, 2].map(v => r.votes.filter(x => x === v).length)
         r.recap=[];let result = r.votes.map((v, j) => {
-            let ok = v >= 0 && [counts[v] === 1, counts.every((n, k) => v === k || n < counts[v]), v === r.votes[(j + 1) % r.ids.length],counts[v]===2,counts[v]<Math.max(...counts),r.votes[(j+r.ids.length-1)%r.ids.length]>=0&&v!==r.votes[(j+r.ids.length-1)%r.ids.length]][r.roles[j]]
-            if (ok) r.scores[j]++;r.recap.push({task:tasks[r.roles[j]].slice(0,3),value:v,scored:ok})
-            return (j + 1) + '号 ' + tasks[r.roles[j]].slice(0, 3) + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
+            let ok = v >= 0 && [r.ids.length>=9?counts[v]===Math.min(...counts.filter(Boolean)):counts[v] === 1, counts.every((n, k) => v === k || n < counts[v]), v === r.votes[(j + 1) % r.ids.length],r.ids.length>=9?Math.abs(counts[v]-Math.round(r.ids.length/3))<=1:counts[v]===2,counts[v]<Math.max(...counts),r.votes[(j+r.ids.length-1)%r.ids.length]>=0&&v!==r.votes[(j+r.ids.length-1)%r.ids.length]][r.roles[j]]
+            if (ok) r.scores[j]++;r.recap.push({task:task(r,j).slice(0,3),value:v,scored:ok})
+            return (j + 1) + '号 ' + task(r,j).slice(0, 3) + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
         })
         r.history.unshift('第' + (r.round + 1) + '轮 ' + questions[r.deck[r.round]][0], ...result)
         r.handoff=now+30000; let top=Math.max(...r.scores); r.phase = r.round >= 5 || (r.round === 4 && r.scores.filter(s=>s===top).length===1) ? 'end' : 'reveal'; if(r.round===4&&r.phase==='reveal')r.history.unshift('并列！加赛决胜轮')
@@ -99,7 +125,7 @@ function view(r, uid) {
         names: r.names || r.ids.map((_, k) => (k + 1) + '号'),
         history: r.history,
         q: questions[r.deck[r.round]],
-        role: tasks[r.roles?.[i]],
+        role: r.roles && task(r,i), redraw: !r.used?.[i],
         voted: r.votes?.[i] >= 0,
         total: r.votes?.filter(v => v >= 0).length,
         deadline: r.deadline || 0

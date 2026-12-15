@@ -86,7 +86,8 @@ function run(name, i, mode="经典") {
                 tap(405);
                 break
             case 2:
-                if (s.clue < 3 && s.g >= 2 && (s.thefts || 0) > s.clue) tap(562, 76);
+                if(s.caseOpen) tap(400+55*s.culprit);
+                else if (s.clue < 3 && s.g >= 2 && (s.thefts || 0) > s.clue) tap(562, 76);
                 else if (!s.b[2] && s.g >= 3) tap(497);
                 else if (s.g >= 3 + s.b[0]) tap(389);
                 else { now += 60000; f() }

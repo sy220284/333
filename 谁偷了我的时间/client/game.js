@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，连点推不完一整年。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，连点推不完一整年。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次，集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -24,7 +24,7 @@ function fresh() {
         b: [1, 0, 0],
         time: Date.now(),
         back: 2,
-        clue: 0,
+        clue: 0, culprit:rnd(3),keyOwner:rnd(3),reverse:!!rnd(2),excluded:[],
         pins: 3, // 拨针：点钟面推进消耗，每 20 秒恢复 1 枚
         pinAt: Date.now(),
         thefts: 0, // 已发生的失窃次数，追查门控依据
@@ -67,11 +67,28 @@ const SUSPECTS = [
     { name: '阿澈', role: '巡夜人', col: '#6ec3ff', seed: 4, trait: '提灯夜巡，哼歌永远走调' },
     { name: '老温', role: '钟表匠', col: '#c9a7eb', seed: 7, trait: '沉默寡言，袖口有机油香' }
 ]
-const CLUES = [
-    { toast: '地窖旧信：阿穗的账，一粒不差', log: '线索一 · 地窖里有一封旧信，笔迹颤抖：「借走的，会还。」阿穗的账本一粒不差，她先洗清了嫌疑。信封下压着两袋麦子。', verdict: '阿穗 · 嫌疑洗清', line: '「我守的是粮，不是时间。」' },
-    { toast: '信封画着倒走的钟，阿澈作证', log: '线索二 · 信封上画着倒走的钟。阿澈说失窃夜听见钟声慢了半拍，脚印是黄铜的——不像人的脚。夹层里有两枚齿轮。', verdict: '阿澈 · 证词可信', line: '「那晚的钟声，慢了半拍。」' },
-    { toast: '找到了老温，偷窃停止', log: '线索三 · 钟楼地窖深处，老温守着一墙停摆的钟：「居民丢掉的回忆，我替他们存着。粮……是我借的，怕他们忘了饿。」偷窃停止，地窖里有六袋麦子。', verdict: '老温 · 真相揭晓', line: '「时间没丢，只是被存起来了。」' }
-]
+const confessions = ['阿穗给荒年藏下了种粮，地窖长出了第一株麦苗。','阿澈把粮送往城外，失散的巡夜队跟着灯火回来了。','老温把居民遗失的回忆存进了停摆的钟里。']
+function evidence(){
+    const k=S.culprit??2, a=S.keyOwner??0, names=SUSPECTS.map(s=>s.name)
+    const keys=['铜','银','铁'], dir=S.reverse?2:1
+    return [names[a]+'保管铜钥匙',names[(a+dir)%3]+'拿的是银钥匙','锁孔里留下了'+keys[((k-a+3)*dir)%3]+'屑']
+}
+function trial(){
+    sky('#453d61')
+    heading('钟楼听证会',103)
+    label('三人各持一把钥匙 · 铜、银、铁各一把',180,147)
+    evidence().forEach((s,i)=>label('证词 '+(i+1)+'   '+s,180,196+i*37,16,accent))
+    label('谁开了粮仓？误判扣 2 粮，再选一次',180,328,14)
+    choices(SUSPECTS.map((p,i)=>[S.excluded.includes(i)?p.name+' · 已排除':p.name+' · '+p.role,()=>{
+        if(S.excluded.includes(i))return
+        if(i!==S.culprit){
+            S.excluded.push(i);S.food=Math.max(0,S.food-2)
+            log(p.name+'出示了不在场证明');return toast('指认有误 · 损失口粮')
+        }
+        S.caseOpen=false;S.time=Date.now();S.food+=6
+        log(confessions[i]);toast(p.name+'归还了六袋麦子')
+    }]))
+}
 const THEFT_TXT = [
     '子夜钟声慢了半拍，粮袋上留下黄铜脚印',
     '巡夜的灯晃了三晃，库存又少了一角',
@@ -338,10 +355,11 @@ function season() {
         S.p--;
         log('饥荒中一户居民离开了小镇，门牌还挂着')
     } else if (S.food >= 3 && S.q % 2 === 0) S.p += b
-    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':'钟表匠归来') : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? '真相揭晓：老温把居民遗失的回忆一格格存进停摆的钟里，借走的粮，是怕他们忘了饥饿的滋味。钟针重新走动，小镇把时间领了回来。' : '旧齿轮里还有没解开的秘密，黄铜脚印在子夜里渐渐淡去。'))
+    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':['地下麦田','远方的灯火','钟表匠归来'][S.culprit??2]) : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? confessions[S.culprit??2] : '旧齿轮里还有没解开的秘密，黄铜脚印在子夜里渐渐淡去。'))
 }
 
 function tick() {
+    if(S.caseOpen)return
     regenPins()
     if (Date.now() < S.time) S.time = Date.now();
     if (Date.now() - S.time >= 60000) {
@@ -361,11 +379,11 @@ function suspectBoard() {
     // 嫌疑人头像 + 线索板（底部空白带，只画不设点击区）
     box(14, 594, 332, 32, 'rgba(0,0,0,.34)', 10)
     SUSPECTS.forEach((su, i) => {
-        const x = 42 + i * 52, cleared = S.clue > i, culprit = S.clue === 3 && i === 2
+        const x = 42 + i * 52, culprit = S.clue === 3 && i === (S.culprit??2), cleared = S.clue===3&&!culprit
         if (culprit) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, 610, 14 + 1.6 * Math.sin(T * 5), 0, Math.PI * 2); c.stroke() }
         vFace(x, 610, 11, i, cleared ? 1 : 0)
         label(su.name, x + 20, 604, 11, culprit ? '#ffd166' : ink, 'left', 34, true)
-        label(['粮仓' + (cleared ? '·清白' : ''), '巡夜' + (cleared ? '·清白' : ''), '钟表' + (culprit ? '·真相' : '')][i], x + 20, 617, 9, culprit ? '#ffd166' : dim, 'left', 40)
+        label(['粮仓','巡夜','钟表'][i]+(culprit?'·真相':cleared?'·清白':''), x + 20, 617, 9, culprit ? '#ffd166' : dim, 'left', 40)
     })
     // 线索卡：已查清翻开，未查清扣着
     for (let i = 0; i < 3; i++) {
@@ -392,13 +410,14 @@ function suspectBoard() {
         vFace(56, 116, r, V.clueIdx, 1)
         box(96, 88, 168, 56, 'rgba(10,16,26,.88)', 12)
         poly([96, 108, 84, 116, 96, 124], 'rgba(10,16,26,.88)')
-        label(CLUES[V.clueIdx].verdict, 180, 104, 15, '#ffd166', 'center', 158, true)
-        label(CLUES[V.clueIdx].line, 180, 126, 12.5, ink, 'center', 158)
+        label('证词 '+(V.clueIdx+1), 180, 104, 15, '#ffd166', 'center', 158, true)
+        label(evidence()[V.clueIdx], 180, 126, 12.5, ink, 'center', 158)
         c.globalAlpha = 1
     }
 }
 
 function play() {
+    if(S.caseOpen)return trial()
     regenPins()
     sky(SEASON_ART[S.q % 4].sky);
     art();
@@ -462,7 +481,7 @@ function play() {
     })
     row([
         [S.clue === 3 ? '真相已查清' : S.thefts > S.clue ? '追查 ' + S.clue + '/3 · 有新痕迹' : '追查 ' + S.clue + '/3 · 等失窃', () => {
-            if (S.clue === 3) return toast('已经查清，老温不再借粮了');
+            if (S.clue === 3) return toast('已经查清，粮仓已经封好');
             if (S.thefts <= S.clue) {
                 toast('还没有新的失窃痕迹，每四季失窃后才能追查');
                 fxBuzz();
@@ -470,12 +489,12 @@ function play() {
             }
             if (S.g < 2) return toast('需要两枚齿轮开地窖锁');
             S.g -= 2;
-            let s = CLUES[S.clue].toast;
-            log(CLUES[S.clue].log);
+            let s = evidence()[S.clue];
+            log(s);
             S.clue++;
             if (S.clue === 1) S.food += 2
             if (S.clue === 2) S.g += 2
-            if (S.clue === 3) S.food += 6
+            if (S.clue === 3) {S.caseOpen=true;S.excluded=[];S.culprit=S.culprit??2}
             V.clueAt = Date.now(); V.clueIdx = S.clue - 1
             vBurst(180, 112, '#ffd166', 24)
             toast(s)
