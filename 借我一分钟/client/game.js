@@ -215,7 +215,7 @@ function playerName(r, i) {
 function seatX(i, n) { return 180 + (i - (n - 1) / 2) * Math.min(88, 330 / Math.max(n, 1)) }
 // 接力头像行 + 接力棒飞行 + 持棒者倒计时环
 function relayRow(r) {
-    let n = playerCount(r), cy = 364
+    let n = playerCount(r), cy = 373
     let targetKey = r.owner >= 0 ? 'o' + r.owner : 'center'
     if (fx.batonKey === undefined) { fx.batonKey = targetKey; fx.batonFrom = [180, cy - 26] }
     if (fx.batonKey !== targetKey) {
@@ -231,15 +231,15 @@ function relayRow(r) {
             fullRing(x, cy, 23, 'rgba(255,249,236,.18)', 4)
             ringArc(x, cy, 23, left / 60, left <= 10 ? '#ff5a4e' : accent, 4)
         }
-        let ar = Math.min(19, 150 / Math.max(n, 1))
+        let ar = Math.min(15, 150 / Math.max(n, 1))
         dot(x, cy, ar, own ? accent : shade)
         avatar(x, cy, ar - 2.5, i + 1, own ? 1 : 0)
-        if (S.solo && i > 0) { box(x + 8, cy - 24, 24, 13, '#8ecae6', 6); label('AI', x + 20, cy - 17, 9, dark, 'center', 22, true) }
-        if (i === r.i) { box(x - 30, cy - 27, 26, 14, accent, 7); label('你', x - 17, cy - 20, 10, dark, 'center', 24, true) }
-        if (n <= 6 || own || i === r.i) label(playerName(r, i), x, cy + 29, 11, own ? accent : dim, 'center', 80, own)
+        if (S.solo && i > 0) { box(x + 8, cy - 19, 24, 13, '#8ecae6', 6); label('AI', x + 20, cy - 12, 9, dark, 'center', 22, true) }
+        if (i === r.i) { box(x - 33, cy - 20, 26, 14, accent, 7); label('你', x - 20, cy - 13, 10, dark, 'center', 24, true) }
+        if (n <= 6 || own || i === r.i) label(playerName(r, i), x, cy + 21, 11, own ? accent : dim, 'center', 80, own)
         if (own) for (let k = 0; k < 3; k++) dot(x + 26 + k * 7, cy - 14 + Math.sin(T * 6 + k) * 2, 2.4, accent)
     }
-    let to = r.owner >= 0 ? [seatX(r.owner, n), cy - 24] : [180, cy - 28 + Math.sin(T * 3.2) * 4]
+    let to = r.owner >= 0 ? [seatX(r.owner, n), cy - 17] : [180, cy - 10 + Math.sin(T * 3.2) * 4]
     let p = easeOut(anim('batonFly', 780))
     let bx = fx.batonFrom[0] + (to[0] - fx.batonFrom[0]) * p
     let by = fx.batonFrom[1] + (to[1] - fx.batonFrom[1]) * p - Math.sin(p * Math.PI) * 34
@@ -301,6 +301,7 @@ function passed(op) {
         sfx('win'); burst(180, 150, accent, 26)
         return finish(title2, '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
     }
+    if(S.solo){S.cover=false;S.user=0}
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
 }
 
@@ -309,8 +310,8 @@ function panel(r) {
     lifeScene(r)
     statCards(r)
     let cp = copyOf(r)
-    heading(cp[0], 320)
-    label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 342, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
+    heading(cp[0], 316)
+    label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
     relayRow(r)
     if (r.owner < 0) {
         if (r.last === r.i&&r.active!==1) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
@@ -327,7 +328,7 @@ function panel(r) {
         ;[0, 1].forEach(j => bigCard(cp[j + 1], ['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
         label('剩余 ' + remaining() + ' 秒 · 最多三次选择', 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
-    if(!S.room)btn('退出到模式选择', 560, () => {reset();S.active=true}, 83,194,false,40)
+    if(!S.room)btn('返回首页 · 保留进度',560,()=>{S.active=false;S.paused=true},70,220,false,40)
     
 }
 
@@ -347,8 +348,9 @@ function tick() {
 }
 
 function invite(id) {
+    if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
-        S.invitation = id;
+        if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
         S.active = true;
         popup = '';
         save()
@@ -399,7 +401,7 @@ function send(op, v) {
         step: S.state?.step ?? 0,
         v: v ?? 0
     }
-    if (S.local) {
+    if (S.local && op!=='join') {
         try {
             rules.act(S.local, S.user, a, Date.now());
             S.state = rules.view(S.local, S.user);
@@ -465,7 +467,7 @@ function enter() {
             S.invitation = id;
             send('join')
         }, 'heart', accent, 0)
-        bigCard('取消', '先让胶片停一停', 435, () => delete S.invitation, 'moon', '#8ecae6', 1)
+        bigCard('取消', '先让胶片停一停', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', '#8ecae6', 1)
         return
     }
     bigCard('单人模式 · AI队友', '亲情派与追梦派陪你接力', 380, solo, 'star', accent, 0)
@@ -829,7 +831,7 @@ function shareCard(cardTitle,lines,query){
    g.fillStyle=ink;g.textAlign='center';g.font='bold 34px sans-serif';g.fillText(String(cardTitle||title),250,90,460)
    g.font='22px sans-serif';(lines||[]).slice(0,6).forEach((l,i)=>g.fillText(String(l),250,150+i*38,460))
    g.fillStyle=accent;g.font='18px sans-serif';g.fillText(genre,250,372)
-   const url=oc.toTempFilePathSync?oc.toTempFilePathSync({}):null
+   const url=oc.toTempFilePathSync?oc.toTempFilePathSync({}):undefined
    wx.shareAppMessage({title:shareText(),imageUrl:url||undefined,query:query||(S.room&&!S.end?'room='+S.room:'')});track('share_card');return}
  }catch(e){}
  wx.shareAppMessage({title:shareText(),query:query||(S.room&&!S.end?'room='+S.room:'')})
@@ -930,7 +932,7 @@ function render() {
     buttons = [];
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
-    if (S.active) {
+    if (S.active&&!S.pendingPet) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
     if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();

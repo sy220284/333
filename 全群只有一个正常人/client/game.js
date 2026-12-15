@@ -351,8 +351,9 @@ function tick() {
 }
 
 function invite(id) {
+    if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
-        S.invitation = id;
+        if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
         S.active = true;
         popup = '';
         save()
@@ -382,7 +383,7 @@ function send(op, v) {
         step: S.state?.step ?? 0,
         v: v ?? 0
     }
-    if (S.local) {
+    if (S.local && op!=='join') {
         try {
             rules.act(S.local, S.user, a, Date.now());
             S.state = rules.view(S.local, S.user);
@@ -447,7 +448,7 @@ function enter() {
             S.invitation = id;
             send('join')
         }, 'users', optCols[0], null, 0)
-        bigCard('取消', '先在门外偷听一会儿', 435, () => delete S.invitation, 'moon', optCols[2], null, 1)
+        bigCard('取消', '先在门外偷听一会儿', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', optCols[2], null, 1)
         return
     }
     bigCard('同机传递 · ' + seats + ' 人', '一台手机，轮流装正常', 380, () => local(seats), 'phone', optCols[0], null, 0)
@@ -807,7 +808,7 @@ function shareCard(cardTitle,lines,query){
    g.fillStyle=ink;g.textAlign='center';g.font='bold 34px sans-serif';g.fillText(String(cardTitle||title),250,90,460)
    g.font='22px sans-serif';(lines||[]).slice(0,6).forEach((l,i)=>g.fillText(String(l),250,150+i*38,460))
    g.fillStyle=accent;g.font='18px sans-serif';g.fillText(genre,250,372)
-   const url=oc.toTempFilePathSync?oc.toTempFilePathSync({}):null
+   const url=oc.toTempFilePathSync?oc.toTempFilePathSync({}):undefined
    wx.shareAppMessage({title:shareText(),imageUrl:url||undefined,query:query||(S.room&&!S.end?'room='+S.room:'')});track('share_card');return}
  }catch(e){}
  wx.shareAppMessage({title:shareText(),query:query||(S.room&&!S.end?'room='+S.room:'')})
@@ -908,7 +909,7 @@ function render() {
     buttons = [];
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
-    if (S.active) {
+    if (S.active&&!S.pendingPet) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
     if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();

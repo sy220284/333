@@ -647,7 +647,7 @@ function shareCard(cardTitle,lines,query){
    g.fillStyle=ink;g.textAlign='center';g.font='bold 34px sans-serif';g.fillText(String(cardTitle||title),250,90,460)
    g.font='22px sans-serif';(lines||[]).slice(0,6).forEach((l,i)=>g.fillText(String(l),250,150+i*38,460))
    g.fillStyle=accent;g.font='18px sans-serif';g.fillText(genre,250,372)
-   const url=oc.toTempFilePathSync?oc.toTempFilePathSync({}):null
+   const url=oc.toTempFilePathSync?oc.toTempFilePathSync({}):undefined
    wx.shareAppMessage({title:shareText(),imageUrl:url||undefined,query:query||(S.room&&!S.end?'room='+S.room:'')});track('share_card');return}
  }catch(e){}
  wx.shareAppMessage({title:shareText(),query:query||(S.room&&!S.end?'room='+S.room:'')})
@@ -748,7 +748,7 @@ function render() {
     buttons = [];
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
-    if (S.active) {
+    if (S.active&&!S.pendingPet) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
     if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();
