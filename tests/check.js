@@ -3,8 +3,8 @@ const fs = require('node:fs'),
     assert = require('node:assert/strict')
 const names = ["如果那天", "谁偷了我的时间", "全群只有一个正常人", "我死后成了祖宗", "借我一分钟", "消失的第13层", "万物有价", "今天轮到你当神", "未来的我正在求救", "你画的它活了"]
 
-function run(name, i) {
-    let store = '',
+function run(name, i, mode="经典") {
+    let shares=0;let store = '',
         now = 1800000000000,
         ev = {},
         f
@@ -21,7 +21,7 @@ function run(name, i) {
         }, {
             get: (a, k) => a[k] || (() => {})
         })
-        let wx = {
+        let wx = {shareAppMessage:()=>shares++,
             getWindowInfo: () => ({
                 windowWidth: 390,
                 windowHeight: 844,
@@ -37,9 +37,7 @@ function run(name, i) {
         let obj = {
             wx,
             requestAnimationFrame: a => f = a,
-            Date: {
-                now: () => now
-            },
+            Date: class extends Date {static now(){return now}},
             require: () => require('../' + name + '/client/rules')
         }
         vm.runInNewContext(fs.readFileSync(name + '/client/game.js', 'utf8') + '\nthis.inspect=()=>({S,ox,oy,scale,popup,locations:typeof places==="undefined"?[]:places})', obj)
@@ -60,7 +58,9 @@ function run(name, i) {
             }]
         })
     }
-    tap(436);
+    if(mode==='经典'||i===5)tap(436);else tap(554,i===6?(mode==='双重'?85:265):180)
+    if(mode!=='经典'&&i!==5)assert(read().S[({1:'island',2:'winter',6:mode==='双重'?'twin':'daily',7:'night',9:'train',10:'rally'})[i]],name+' '+mode)
+
     assert(read().S.active);
     ev.Hide();
     read = boot();
@@ -69,7 +69,7 @@ function run(name, i) {
     tap(26, 300);
     assert.equal(read().popup, '菜单');
     tap(141)
-    if (i === 3 || i === 5) tap(400)
+    if(i===3)tap(400);if(i===5)tap(mode==='经典'?455:400)
     if (i === 10) {
         tap(200, 92);
         for (let j = 1; j < 100; j++) tap(250 + 80 * Math.sin(j * .063), 180 - 88 * Math.cos(j * .063), 'TouchMove');
@@ -98,6 +98,10 @@ function run(name, i) {
                 tap(s.sel < 0 ? 399 : 567);
                 break
             case 5:
+                if(mode==='单人'){
+                   assert(!s.cover&&s.user===0)
+                   if(r.owner>0||r.owner<0&&r.last===0){now+=1000;f();break}
+                }
                 tap(s.cover ? 405 : r.owner < 0 ? 420 : 424);
                 break
             case 6:
@@ -107,7 +111,7 @@ function run(name, i) {
                     break
                 }
                 if (s.view || s.bad < 0) tap(550, 75);
-                else tap(locations[s.bad][1], locations[s.bad][0]);
+                else tap(locations[s.twin&&s.first>=0?s.second:s.bad][1], locations[s.twin&&s.first>=0?s.second:s.bad][0]);
                 break
             case 7:
                 tap(522, 85);
@@ -118,7 +122,7 @@ function run(name, i) {
                 tap(453 + Math.floor(s.i / 2) % 3 * 55);
                 break
             case 9:
-                tap(s.i === 6 ? 460 : 435 + ((s.order && s.order[s.i]) || s.orders?.['c' + s.i] || [0,1,2]).indexOf([1, 0, 2, 1, 2, 0][s.i]) * 55);
+                tap(s.i === 6 ? 460 : 435 + ((s.order && s.order[s.i]) || s.orders?.['c' + s.i] || [0,1,2]).indexOf((s.train?[1,0,2,1,0,2]:[1,0,2,1,2,0])[s.i]) * 55);
                 break
             case 10:
                 if (!s.race) {
@@ -133,7 +137,11 @@ function run(name, i) {
         }
     }
     assert(read().S.end, name + ' 无法结束')
-    console.log(name, read().S.end[0], turns)
+    assert.equal(shares,0,'未经点击不应调起分享')
+    if(i===5&&mode==='单人'){assert.equal(read().S.state.step,15);for(const n of [1,2,3])assert(read().S.history.some(v=>v.startsWith(n+'号')))}
+    if(i===9)assert.equal(read().S.i,6)
+    if(i===10&&mode==='拉力')assert(read().S.totalStars>=10)
+    console.log(name,mode,read().S.end[0], turns)
     if (i === 6) assert(read().S.hp >= 3)
     if (i === 10) assert.equal(read().S.stage, 3)
     read = boot();
@@ -142,6 +150,7 @@ function run(name, i) {
     assert(!read().S.active && !read().S.end)
 }
 names.forEach((n, i) => run(n, i + 1))
+for(let [i,m] of [[1,'守塔人'],[2,'严冬'],[5,'单人'],[6,'双重'],[6,'每日'],[7,'午夜'],[9,'列车'],[10,'拉力']])run(names[i-1],i,m)
 for (let i of [2, 4]) {
     let name = names[i],
         p = name + '/cloud/room/rules.js'

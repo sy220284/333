@@ -36,8 +36,8 @@ function art() {
     for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) box(330 + q * 8, 150 + r * 8, 8, 8, (r + q) % 2 ? ink : dark)
 }
 
-function shape() {
-    let p = S.pts,
+function shape(p=S.pts) {
+    let 
         xs = p.map(q => q[0]),
         ys = p.map(q => q[1]),
         l = Math.min(...xs),
@@ -134,12 +134,49 @@ function pet(x, y, z, col) {
 function bestKey(){return title+'@best'}
 function loadBest(){try{return JSON.parse(wx.getStorageSync(bestKey())||'[]')}catch(e){return[]}}
 function saveBest(){let b=loadBest();S.best.forEach((v,i)=>{if(v&&(!b[i]||v<b[i]))b[i]=v});try{wx.setStorageSync(bestKey(),JSON.stringify(b))}catch(e){}return b}
-function encodePts(){let p=S.pts.filter((_,i)=>i%3===0).slice(0,120);return p.map(q=>Math.round(q[0])+','+Math.round(q[1])).join(';')}
-function decodePts(s){try{return decodeURIComponent(s).split(';').map(v=>v.split(',').map(Number)).filter(q=>q.length===2&&isFinite(q[0]))}catch(e){return[]}}
-function invite(room){let q=(wx.getLaunchOptionsSync&&wx.getLaunchOptionsSync().query)||{};let pts=q.pet?decodePts(q.pet):[];if(pts.length>5){S.pts=pts;S.challenge=true;toast('好友的怪兽已到场，起跑挑战它！')}}
-function sharePet(){let m=shape();shareCard('我的小怪兽「'+petName(m)+'」',['赛道 '+lanes[Math.min(2,S.stage)],'最佳 '+(loadBest().map(v=>v?v.toFixed(2)+'s':'-').join(' / ')||'未记录'),'点开链接，和它同场跑一局'],'pet='+encodeURIComponent(encodePts()))}
-
-
+// 以固定长度的整数坐标传递整条轮廓，限制分享参数长度。
+function encodePts(){
+    const n=Math.min(60,S.pts.length)
+    return S.pts.length<6?'':Array.from({length:n},(_,i)=>S.pts[Math.round(i*(S.pts.length-1)/(n-1))].map(x=>Math.round(x).toString(36).padStart(2,'0')).join('')).join('')
+}
+function decodePts(data){
+    if(typeof data!=='string'||data.length>240||data.length<24||data.length%4||!/^[a-z0-9]+$/.test(data))return []
+    const points=data.match(/.{4}/g).map(v=>[parseInt(v.slice(0,2),36),parseInt(v.slice(2),36)])
+    return points.every(([x,y])=>x>=17&&x<=343&&y>=107&&y<=430)&&shape(points)?points:[]
+}
+function invite(_,q){
+    if(!q?.pet||q.pet===S.seenPet||S.pendingPet)return
+    const pts=decodePts(q.pet)
+    if(!pts.length)return toast('挑战画稿无效，请重新分享')
+    const scores=String(q.times||'').split('.').slice(0,3).map(v=>Number.isInteger(+v)&&+v>=700&&+v<=2000?Number(v)/100:0)
+    S.pendingPet={pts,scores,id:q.pet}
+    popup='';save()
+}
+function challengePrompt(){
+    const pending=S.pendingPet
+    illustration();heading('收到一只「'+petName(shape(pending.pts))+'」')
+    paragraph('保留自己的画稿，和好友的怪兽赛跑。\n有成绩按配速跑，否则按轮廓估算。',351)
+    choices([['接受好友挑战',()=>{
+      S.seenPet=pending.id;delete S.pendingPet
+      if(S.end||S.race){S.nextRival=pending;toast('已保留，下次新开局生效');return}
+      S.rival=pending;S.active=true;S.paused=false
+    }],['保留原局，不挑战',()=>{S.seenPet=pending.id;delete S.pendingPet}]],424)
+}
+function sharePet(){
+    const m=shape()
+    if(!m)return toast('先画一只完整的小怪兽')
+    const times=(S.best||[]).map(v=>Math.round(v*100)).join('.')
+    shareCard('我的小怪兽「'+petName(m)+'」',['赛道 '+lanes[Math.min(2,S.stage)],'点开挑战我的怪兽'],'pet='+encodePts()+'&times='+times)
+}
+function rivalSpeed(){
+    const normal=70+S.stage*4
+    if(!S.rival)return normal
+    const record=S.rival.scores[S.stage]
+    return record?1020/record:clamp(shape(S.rival.pts).speed*.9,normal-4,normal+6)
+}
+function extras(){
+ btn('星光拉力赛  ·  三场收集十颗星',538,()=>{S.active=true;S.rally=true;log('完美越障时获得星星，三颗星触发冲刺。')})
+}
 function start() {
     S.m = shape();
     if (!S.m) return toast('画得再大一点嘛，至少一圈或几条折线～')
@@ -151,7 +188,7 @@ function start() {
         race: true,
         retry: false,
         slow: 0,
-        passed: 0
+        passed: 0,stars:0,double:2,rush:0
     })
     setFx('go'); fx.prevH = 0
 }
@@ -162,18 +199,19 @@ function ground(x) {
 
 function tick(dt) {
     if (!S.race) return;
-    S.time += dt;
+    S.time += dt;S.rush=Math.max(0,(S.rush||0)-dt);
     S.vy -= (530 - S.stage * 40) * dt;
     S.h = Math.max(0, S.h + dt * S.vy);
     if (!S.h) S.vy = 0
     S.slow = Math.max(0, S.slow - dt);
-    S.x += dt * (S.m.speed - (S.slow ? 49 : 0) - Math.max(0, -Math.cos(S.x / 65)) * S.stage * 4)
+    S.x += dt * (S.m.speed+(S.rush?30:0) - (S.slow ? 49 : 0) - Math.max(0, -Math.cos(S.x / 65)) * S.stage * 4)
     if (S.x >= 160 + S.passed * 176) {
         if (S.h < 23 + S.stage * 4) { S.slow = 1.15; setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz() }
+        if(S.h>=35+S.stage*3){S.stars=(S.stars||0)+1;burst(82,ground(S.x)-55,accent,8);if(S.stars%3===0)S.rush=1.6}
         S.passed++
     }
-    if (S.x >= 1020 || S.time >= 1020 / (70 + S.stage * 4)) {
-        let won = S.x >= 1020 && S.time <= 1020 / (70 + S.stage * 4);
+    if (S.x >= 1020 || S.time >= 1020 / rivalSpeed()) {
+        let won = S.x >= 1020 && S.time <= 1020 / rivalSpeed();
         S.race = false;
         S.retry = true;
         fx.won = won; setFx('settle')
@@ -181,8 +219,8 @@ function tick(dt) {
         if (won) { burst(180, 210, '#ffd166', 30); burst(110, 250, '#79ccca', 18); burst(250, 250, '#ef8e86', 18); sfx('good') }
         log(lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
         if (won) {
-            S.best.push(S.time);
-            saveBest();if (++S.stage === 3) return finish('三冠小怪兽', '三场总用时 ' + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n那团随手画的线条，跑成了三冠王——领奖时它回头，冲你眨了眨眼。');
+            S.best.push(S.time);S.totalStars=(S.totalStars||0)+(S.stars||0);
+            saveBest();if (++S.stage === 3) return finish(S.rally?(S.totalStars>=10?'星光车神':'遗落的星星'):S.rival?'好友挑战冠军':'三冠小怪兽','收集 '+S.totalStars+' / 15 颗星。\n'+ '三场总用时 ' + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n那团随手画的线条，跑成了三冠王——领奖时它回头，冲你眨了眨眼。');
             S.retry = false
         }
         save()
@@ -271,7 +309,7 @@ function play() {
             ['擦掉重画', () => S.pts = []]
         ], 500)
         label(anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : drawComment(m), 180, 565, 13.5, accent, 'center', 334)
-        label(S.retry ? '小提示：路障前提前半秒起跳' : '开跑后点屏幕跳过红色路障', 180, 586, 12, dim)
+        label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':'轻触跳跃 · 空中再点可二段跳', 180, 586, 12, dim)
         btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
         return
     }
@@ -314,7 +352,7 @@ function play() {
         line(bx, 296, bx, 258, '#6e4525', 3); poly([bx, 258, bx, 292, bx + 22, 292], ink)
     }
     // 观众席小人欢呼
-    let ghost = S.time * (70 + S.stage * 4), ahead = S.x >= ghost, nearEnd = 1020 - S.x < 150
+    let ghost = S.time * rivalSpeed(), ahead = S.x >= ghost, nearEnd = 1020 - S.x < 150
     box(0, 296, 360, 34, 'rgba(20,26,44,.35)')
     for (let i = 0; i < 24; i++) {
         let hx = 10 + i * 15, bob = Math.sin(T * (ahead || nearEnd ? 9 : 4) + i * 1.4) * (ahead || nearEnd ? 3.4 : 1.4)
@@ -342,7 +380,7 @@ function play() {
         line(sx - 9, gy, sx - 9, gy - h - 12, '#8a5a33', 4); line(sx + 9, gy, sx + 9, gy - h - 12, '#8a5a33', 4)
         for (let s2 = 0; s2 < 3; s2++) box(sx - 14 + s2 * 9.5, gy - h - 21, 9.5, 10, s2 % 2 ? ink : '#fb7365', 2)
         poly([sx + 9, gy - h - 21, sx + 25, gy - h - 16 + Math.sin(T * 8 + i) * 2, sx + 9, gy - h - 11], '#fb7365')
-        if (near) { let sc = 1 + .3 * Math.sin(T * 14); c.save(); c.translate(sx, gy - h - 36); c.scale(sc, sc); label('!', 0, 0, 20, '#fb7365', 'center', 30, true); c.restore() }
+        if(i>=S.passed)label('★',sx,gy-h-57,20,'#ffb536');if (near) { let sc = 1 + .3 * Math.sin(T * 14); c.save(); c.translate(sx, gy - h - 36); c.scale(sc, sc); label('!', 0, 0, 20, '#fb7365', 'center', 30, true); c.restore() }
     }
     // 终点：格纹彩带 + 双旗
     let fxX = 1020 - cam
@@ -354,7 +392,14 @@ function play() {
     }
     // 幽灵选手
     let gx = ghost - cam, gy2 = ground(ghost) - 16 + Math.sin(T * 5) * 3
-    if (gx > -40 && gx < 400) {
+    if(S.rival&&gx>-40&&gx<400){
+          const p=S.rival.pts,m=shape(p)
+          c.save();c.translate(gx,gy2+8);c.globalAlpha=.84
+          const k=45/Math.max(m.w,m.h)
+          c.beginPath();for(let [x,y] of p)c.lineTo((x-m.l-m.w/2)*k,(y-m.u-m.h)*k)
+          c.strokeStyle='#ae59d7';c.lineWidth=4;c.stroke();dot(5,-14,5,ink);dot(6,-14,2,dark);c.restore()
+          label('好友',gx,gy2-49,12,dark)
+    }else if (gx > -40 && gx < 400) {
         c.globalAlpha = .82
         dot(gx, gy2 - 6, 14, '#dfe9f5'); box(gx - 14, gy2 - 6, 28, 16, '#dfe9f5')
         for (let i = 0; i < 4; i++) dot(gx - 10 + i * 7, gy2 + 11 + Math.sin(T * 9 + i * 1.6) * 2.4, 4, '#dfe9f5')
@@ -384,7 +429,7 @@ function play() {
     label('🏁', 340, 428, 14, ink)
     label(S.time.toFixed(1) + ' 秒', 52, 452, 13, dim, 'center', 90, true)
     label(Math.floor(S.x) + ' / 1020 米', 308, 452, 13, dim, 'center', 110, true)
-    let live = S.slow ? '解说员：撞上路障啦！晃晃脑袋，继续冲！'
+    label('★ '+(S.stars||0)+'/5   '+(S.rush?'冲刺中':'二段跳 × '+(S.double||0)),180,451,12,accent);let live = S.slow ? '解说员：撞上路障啦！晃晃脑袋，继续冲！'
         : nearEnd ? '解说员：终点就在眼前，观众全站起来了！'
         : S.h > 30 ? '解说员：飞起来了——这滞空，绝了！'
         : ahead ? '解说员：领先！它跑得像一阵风！'
@@ -396,7 +441,7 @@ function play() {
             S.vy = S.m.leap;
             S.h = .1
             burst(82, ground(S.x), '#e6d7ae', 5)
-        }
+        }else if(S.double>0&&S.h>8&&S.h<66){S.vy=S.m.leap*.72;S.double--}
     }
     hit(0, 58, 360, 555, jump);
     btn('跳 跃', 506, jump, 18, 324, true, 64)
@@ -646,7 +691,10 @@ function save() {
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];col.__day=Math.floor(Date.now()/86400000);wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
+ if(col.__day!==day)col.__today=[]
+ col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
+ wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -656,6 +704,8 @@ function finish(s, desc) {
 
 function reset() {
     S = {
+        ...(S?.nextRival?{rival:S.nextRival}:{}),
+        ...(S?.seenPet?{seenPet:S.seenPet}:{}),
         ...fresh(),
         history: [],
         clears: S?.clears || 0,
@@ -699,7 +749,7 @@ function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEac
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
-}catch(e){} callback&&callback(true)}
+}catch(e){} callback&&callback(false)}
 function shareCard(cardTitle,lines,query){
  try{
   const oc=wx.createOffscreenCanvas?wx.createOffscreenCanvas({type:'2d',width:500,height:400}):null
@@ -785,7 +835,7 @@ function home(){
  label(genre,180,282,13,accent)
  paragraph(intro,322)
  if(S.paused) label('已保存进度  ·  '+(S.history[0]||'旅程刚刚开始'),180,384,13,dim,'center',299)
- btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused)S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
+ btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused&&title==='谁偷了我的时间')S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
  row([['玩法说明',()=>openPage('玩法说明')],['结局收藏  '+(S.album||[]).length,()=>openPage('结局收藏')]],480)
  if(S.paused)row([['本局记录',()=>openPage('本局记录')],['重新开始',()=>openPage('重新开始')]],538)
  else if(typeof extras==='function') extras()
@@ -793,6 +843,8 @@ function home(){
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
 function share() {
+    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+
     wx.shareAppMessage({
         title: shareText(),
         query: S.room && !S.end ? 'room=' + S.room : ''
@@ -810,12 +862,14 @@ function render() {
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
-    if (S.active && S.invitation && typeof enter === 'function') enter();
+    if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();
     else if (!S.active) home()
     else if (S.end) {
         illustration();
         heading(S.end[0], 273);
-        paragraph(S.end[1], 310, 302, 15)
+        const lines=wrap(S.end[1],302,15)
+        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*21,15))
+        if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
             ['分享结局', share],
@@ -845,7 +899,7 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
             lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
@@ -906,7 +960,7 @@ wx.onHide(() => {
 wx.onShow(o => {
     paused = false;
     last = Date.now();
-    if (typeof invite === 'function') invite(o?.query?.room)
+    if (typeof invite === 'function') invite(o?.query?.room,o?.query)
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -915,7 +969,7 @@ wx.onShareAppMessage?.(() => ({
     title: shareText(),
     query: S.room && !S.end ? 'room=' + S.room : ''
 }))
-if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
+if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
     let now = Date.now()
@@ -923,7 +977,7 @@ function frame() {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
         last = now
-        if (S.active && !S.end && !popup && typeof tick === 'function') tick(dt)
+        if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()
     }
     requestAnimationFrame(frame)

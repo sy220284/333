@@ -33,10 +33,13 @@ questions.push(
  ['在博物馆过夜，选哪个展厅？',['古代瓷器','海洋动物','星空投影']])
 const tasks = ['孤胆派 · 只有你选中该项', '随大流 · 选中唯一最多项', '默契派 · 和下一席选得一样','双生派 · 恰好两人选中此项','逆流派 · 选项票数低于最高票','镜像派 · 与上一席选择不同']
 
+function nickname(value,seat){
+    return typeof value==='string'&&/^[a-zA-Z0-9一-龥]{1,8}$/.test(value)?value:seat+'号'
+}
 function create(uid, name) {
     return {
         ids: [uid],
-        names: [name || '1号'],
+        names: [nickname(name,1)],
         scores: [0],
         phase: 'lobby',
         round: 0,
@@ -46,7 +49,7 @@ function create(uid, name) {
 }
 
 function begin(r, now) {
-    r.phase = 'vote';
+    r.phase = 'vote';delete r.recap;
     r.deadline = now + 180000;
     r.votes = r.ids.map(() => -1);
     let n = r.ids.length
@@ -58,9 +61,9 @@ function act(r, uid, a, now) {
     let i = r.ids.indexOf(uid)
     if (i < 0) {
         if (a.op !== 'join' || r.phase !== 'lobby' || r.ids.length >= 20) throw Error('无法入座');
-        r.ids.push(uid);
+        r.names=r.names||r.ids.map((_,j)=>(j+1)+'号');r.ids.push(uid);
         r.scores.push(0);
-        (r.names = r.names || []).push(a.name || (r.ids.length + '号'));
+        r.names.push(nickname(a.name,r.ids.length));
         return
     }
     if (a.op === 'join' || a.op === 'read') return
@@ -75,9 +78,9 @@ function act(r, uid, a, now) {
     else if (!(a.op === 'timeout' && now >= r.deadline)) throw Error('本次投票无效')
     if (!r.votes.includes(-1) || now >= r.deadline) {
         let counts = [0, 1, 2].map(v => r.votes.filter(x => x === v).length)
-        let result = r.votes.map((v, j) => {
+        r.recap=[];let result = r.votes.map((v, j) => {
             let ok = v >= 0 && [counts[v] === 1, counts.every((n, k) => v === k || n < counts[v]), v === r.votes[(j + 1) % r.ids.length],counts[v]===2,counts[v]<Math.max(...counts),r.votes[(j+r.ids.length-1)%r.ids.length]>=0&&v!==r.votes[(j+r.ids.length-1)%r.ids.length]][r.roles[j]]
-            if (ok) r.scores[j]++
+            if (ok) r.scores[j]++;r.recap.push({task:tasks[r.roles[j]].slice(0,3),value:v,scored:ok})
             return (j + 1) + '号 ' + tasks[r.roles[j]].slice(0, 3) + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
         })
         r.history.unshift('第' + (r.round + 1) + '轮 ' + questions[r.deck[r.round]][0], ...result)
@@ -90,7 +93,7 @@ function view(r, uid) {
     if (i < 0) throw Error('尚未入座')
     return {
         i,
-        phase: r.phase,handoff:r.handoff||0,
+        ...(r.phase==='reveal'&&r.recap?{recap:r.recap}:{}),phase: r.phase,handoff:r.handoff||0,
         round: r.round,
         scores: r.scores,
         names: r.names || r.ids.map((_, k) => (k + 1) + '号'),

@@ -206,7 +206,7 @@ function lifeScene(r) {
     label(r.history.length ? r.history[0] : '胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
 }
 function playerCount(r) {
-    return S.local ? seats : Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
+    return S.local ? seats : r.count||Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
 }
 function playerName(r, i) {
     if (S.solo && i > 0) return aiNames[i]
@@ -301,7 +301,7 @@ function passed(op) {
         sfx('win'); burst(180, 150, accent, 26)
         return finish(title2, '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
     }
-    if (S.local && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
+    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
 }
 
 function panel(r) {
@@ -313,7 +313,7 @@ function panel(r) {
     label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 342, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
     relayRow(r)
     if (r.owner < 0) {
-        if (r.last === r.i) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
+        if (r.last === r.i&&r.active!==1) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
         else {
             btn('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
             glyph('key', 52, 426, 12, dark)
@@ -327,8 +327,8 @@ function panel(r) {
         ;[0, 1].forEach(j => bigCard(cp[j + 1], ['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
         label('剩余 ' + remaining() + ' 秒 · 最多三次选择', 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
-    btn('离开本局', 560, () => send('leave'), 90, 180, false, 34)
-    glyph('house', 122, 577, 9, dim)
+    if(!S.room)btn('退出到模式选择', 560, () => {reset();S.active=true}, 83,194,false,40)
+    
 }
 
 const rules = require('./rules')
@@ -359,18 +359,23 @@ function invite(id) {
 const aiNames = ['稳健派AI', '亲情派AI', '追梦派AI']
 function solo() { S.solo = true; local(3); S.user = 0; S.state = rules.view(S.local, 0); toast('单人模式：亲情派与追梦派 AI 陪你接力') }
 function aiTurn() {
-    if (!S.solo || !S.local || S.end) return
-    let r = S.local; if (r.step >= 15) return
-    if (r.owner < 0 && r.last !== 1 && r.last !== 2) { rules.act(r, 1, { op: 'claim', round: r.turn, step: r.step }, Date.now()) }
-    if (r.owner === 1 || r.owner === 2) {
-        let fav = r.owner === 1 ? 1 : 2 // 亲情/梦想
-        for (let n = 0; n < 3 && r.owner >= 0 && r.step < 15; n++) {
-            let q = rules.view(r, r.owner).q; rules.act(r, r.owner, { op: 'move', round: r.turn, step: r.step, v: Math.random() < .7 ? fav % 2 : 1 - fav % 2 }, Date.now())
-        }
-        S.state = rules.view(r, 0); S.history = S.state.history; passed('move'); save()
+    if(!S.solo||!S.local||S.end)return
+    const r=S.local,now=Date.now()
+    S.user=0;S.cover=false
+    if(r.owner===0||r.step>=15||r.owner<0&&r.last!==0)return
+    if(now<(fx.aiAt||0))return
+    fx.aiAt=now+900
+    if(r.owner<0){
+        const seat=S.nextBot===2?2:1
+        rules.act(r,seat,{op:'claim',round:r.turn,step:r.step},now)
+        S.nextBot=3-seat
+    }else if(now>=r.deadline) rules.act(r,0,{op:'read'},now)
+    else{
+        const seat=r.owner
+        rules.act(r,seat,{op:'move',round:r.turn,step:r.step,v:rules.prefer(r,seat)},now)
     }
+    S.state=rules.view(r,0);S.history=S.state.history;passed('move');save()
 }
-
 function local(n) {
     S.local = rules.create(0);
     for (let i = 1; i < n; i++) rules.act(S.local, i, {
@@ -429,6 +434,8 @@ function send(op, v) {
                 return toast(r?.error || '无法进入房间')
             }
             failures = 0
+            if(op==='leave'){reset();S.active=true;save();return}
+            if(op==='join'){reset();S.active=true}
             S.offset = r.now - Date.now();
             S.room = r.room;
             S.state = r.state;
@@ -455,8 +462,6 @@ function enter() {
     if (S.invitation) {
         bigCard('接受邀请并替换本局', '接过这根棒，续写他的人生', 380, () => {
             let id = S.invitation;
-            reset();
-            S.active = true;
             S.invitation = id;
             send('join')
         }, 'heart', accent, 0)
@@ -478,7 +483,7 @@ function play() {
     panel(S.state)
     if (S.room && !S.end) row([
         ['邀请好友', share],
-        ['刷新进度', () => send('read')]
+        ['刷新进度', () => send('read')],['离开房间',()=>send('leave')]
     ], 558)
 }
 
@@ -757,7 +762,10 @@ function save() {
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];col.__day=Math.floor(Date.now()/86400000);wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
+ if(col.__day!==day)col.__today=[]
+ col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
+ wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -767,6 +775,8 @@ function finish(s, desc) {
 
 function reset() {
     S = {
+        ...(S?.nextRival?{rival:S.nextRival}:{}),
+        ...(S?.seenPet?{seenPet:S.seenPet}:{}),
         ...fresh(),
         history: [],
         clears: S?.clears || 0,
@@ -810,7 +820,7 @@ function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEac
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
-}catch(e){} callback&&callback(true)}
+}catch(e){} callback&&callback(false)}
 function shareCard(cardTitle,lines,query){
  try{
   const oc=wx.createOffscreenCanvas?wx.createOffscreenCanvas({type:'2d',width:500,height:400}):null
@@ -896,7 +906,7 @@ function home(){
  label(genre,180,282,13,accent)
  paragraph(intro,322)
  if(S.paused) label('已保存进度  ·  '+(S.history[0]||'旅程刚刚开始'),180,384,13,dim,'center',299)
- btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused)S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
+ btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused&&title==='谁偷了我的时间')S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
  row([['玩法说明',()=>openPage('玩法说明')],['结局收藏  '+(S.album||[]).length,()=>openPage('结局收藏')]],480)
  if(S.paused)row([['本局记录',()=>openPage('本局记录')],['重新开始',()=>openPage('重新开始')]],538)
  else if(typeof extras==='function') extras()
@@ -904,6 +914,8 @@ function home(){
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
 function share() {
+    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+
     wx.shareAppMessage({
         title: shareText(),
         query: S.room && !S.end ? 'room=' + S.room : ''
@@ -921,12 +933,14 @@ function render() {
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
-    if (S.active && S.invitation && typeof enter === 'function') enter();
+    if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();
     else if (!S.active) home()
     else if (S.end) {
         illustration();
         heading(S.end[0], 273);
-        paragraph(S.end[1], 310, 302, 15)
+        const lines=wrap(S.end[1],302,15)
+        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*21,15))
+        if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
             ['分享结局', share],
@@ -956,7 +970,7 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
             lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
@@ -1017,7 +1031,7 @@ wx.onHide(() => {
 wx.onShow(o => {
     paused = false;
     last = Date.now();
-    if (typeof invite === 'function') invite(o?.query?.room)
+    if (typeof invite === 'function') invite(o?.query?.room,o?.query)
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1026,7 +1040,7 @@ wx.onShareAppMessage?.(() => ({
     title: shareText(),
     query: S.room && !S.end ? 'room=' + S.room : ''
 }))
-if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
+if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
     let now = Date.now()
@@ -1034,7 +1048,7 @@ function frame() {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
         last = now
-        if (S.active && !S.end && !popup && typeof tick === 'function') tick(dt)
+        if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()
     }
     requestAnimationFrame(frame)

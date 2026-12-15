@@ -14,7 +14,17 @@ const images=names.map(n=>'./'+n+'/client/scene.jpg')
 const tags=['双线叙事','离线经营','好友博弈','家族经营','人生接力','观察解谜','策略竞价','文明演化','推理解谜','手绘竞速']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
 addEventListener('hashchange',()=>location.reload())
-if(!names[i]){try{const seed=[...new Date().toDateString()].reduce((a,c)=>a+c.charCodeAt(0),0);const picks=[0,1,2].map(k=>names[(seed+k*3)%10]);document.querySelector('#daily').textContent='今日任务：'+picks.join(' · ')+' 各玩一局';const col=JSON.parse(localStorage.getItem('collection@1')||'{}');const got=Object.keys(col).filter(k=>k!=='__day');document.querySelector('#wall').textContent=got.length?'收藏墙：'+got.map(k=>k+'（'+col[k].length+'结局）').join(' · '):'收藏墙：通关任意一款点亮你的第一枚结局'}catch(e){}}
+if(!names[i]){
+ const day=new Date().toDateString()
+ const seed=[...day].reduce((a,c)=>a+c.charCodeAt(0),0)
+ const picks=[0,1,2].map(k=>names[(seed+k*3)%10])
+ let col={}
+ try{col=JSON.parse(localStorage.getItem('collection@1')||'{}')||{}}catch{}
+ const done=col.__day===day&&Array.isArray(col.__today)?col.__today:[]
+ const got=names.filter(k=>Array.isArray(col[k])&&col[k].length)
+ document.querySelector('#daily').textContent='今日任务 '+picks.filter(n=>done.includes(n)).length+'/3　'+picks.map(n=>(done.includes(n)?'✓ ':'')+n).join(' · ')
+ document.querySelector('#wall').textContent='结局收藏 '+got.length+'/10　已收集 '+got.reduce((s,k)=>s+col[k].length,0)+' 种结局'
+}
 if(!names[i]){names.forEach((name,j)=>{const a=document.createElement('a');a.innerHTML='<small>'+String(j+1).padStart(2,'0')+'</small>'+name+'　›';a.href='#'+(j+1);a.style.backgroundImage='linear-gradient(0deg,#091221f5,transparent 85%),url("'+images[j]+'")';a.textContent=name;let tag=document.createElement('small');tag.textContent=tags[j];a.appendChild(tag);main.appendChild(a)});return}
 main.remove();back.hidden=false;document.title=names[i]
 let cv=document.createElement('canvas'),events={},width=Math.min(innerWidth,480),height=innerHeight
@@ -30,7 +40,11 @@ function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);ti
 window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
 getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
 onTouchStart:f=>events.down=f,onTouchMove:f=>events.move=f,onTouchEnd:f=>events.up=f,onTouchCancel:f=>events.cancel=f,
-onShow:f=>events.show=f,onHide:f=>events.hide=f,vibrateShort:()=>navigator.vibrate&&navigator.vibrate(18),reportEvent:()=>{},createOffscreenCanvas:()=>document.createElement('canvas'),getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),shareAppMessage:({title,query})=>{const url=location.href.split('#')[0]+(query?'?'+query:'')+location.hash;if(navigator.share)navigator.share({title,text:title,url}).catch(()=>{});else info(title+' '+url)}}
+onShow:f=>events.show=f,onHide:f=>events.hide=f,vibrateShort:()=>navigator.vibrate&&navigator.vibrate(18),reportEvent:()=>{},createOffscreenCanvas:()=>document.createElement('canvas'),getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),shareAppMessage:({title,query})=>{const target=new URL(location.href);target.search=query||''
+ const online=/^https?:$/.test(target.protocol)
+ const payload=online?{title,text:title,url:target.href}:{title,text:title}
+ if(!online&&query)return info('离线试玩不支持链接邀请')
+ if(navigator.share)navigator.share(payload).catch(()=>{});else if(online&&navigator.clipboard)navigator.clipboard.writeText(target.href).then(()=>info('已复制链接'),()=>info('请使用浏览器分享菜单'));else info(title)}}
 document.addEventListener('visibilitychange',()=>events[document.hidden?'hide':'show']?.({}))
 addEventListener('pagehide',()=>events.hide?.())
 addEventListener('pageshow',()=>events.show?.({}))

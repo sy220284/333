@@ -188,6 +188,9 @@ function passed(op) {
 }
 
 function revealData(r) {
+ if(r.recap){const counts=[0,0,0]
+ const rows=r.recap.map(({task,value,scored})=>{if(value>=0)counts[value]++;return {task,choice:r.q[1][value]||'缺席',scored}})
+ return {rows,counts}}
     let n = r.scores.length
     let at = r.history.findIndex(s => s.indexOf('第' + (r.round + 1) + '轮') === 0)
     let lines = at >= 0 ? r.history.slice(at + 1, at + 1 + n) : []
@@ -256,7 +259,7 @@ function panel(r) {
         let cardH = n <= 6 ? 92 : n <= 12 ? 42 : 20
         rows.forEach((row, j) => {
             let cx = 18 + (j % cols) * (cardW + 8), cy = 264 + Math.floor(j / cols) * (cardH + 6)
-            let p = clamp(rp * 1.55 - .35 - j * .09, 0, 1)
+            let p = clamp(rp * 1.55 - .05 - j * .45/Math.max(1,n-1), 0, 1)
             let front = flipCard(cx, cy, cardW, cardH, easeOut(p), p > .5 ? shade : accent)
             if (!front) { if (p > .04) label('?', cx + cardW / 2, cy + cardH / 2, 20, dark, 'center', cardW * .6, true); return }
             let jump = row.scored ? Math.abs(Math.sin(T * 5 + j)) * 6 : 0
@@ -286,7 +289,7 @@ function panel(r) {
         }
         for (let k = 0; k < 18; k++) { c.globalAlpha = .55; box((k * 61) % 360, 492 + ((k * 37 + T * 30) % 52), 5, 8, seatCols[k % 6], 2) }
         c.globalAlpha = 1
-        label('累计得分  ' + r.scores.join(' · '), 180, 562, 13, accent)
+        label('累计得分  ' + r.scores.join(' · '), 180, 529, 13, accent)
         return
     }
     // 投票阶段：圆桌 + 秘密任务翻牌 + 三张选项大卡
@@ -414,6 +417,7 @@ function send(op, v) {
                 return toast(r?.error || '无法进入房间')
             }
             failures = 0
+            if(op==='join'){reset();S.active=true}
             S.offset = r.now - Date.now();
             S.room = r.room;
             S.state = r.state;
@@ -440,8 +444,6 @@ function enter() {
     if (S.invitation) {
         bigCard('接受邀请并替换本局', '上桌！别让全群等你', 380, () => {
             let id = S.invitation;
-            reset();
-            S.active = true;
             S.invitation = id;
             send('join')
         }, 'users', optCols[0], null, 0)
@@ -461,7 +463,7 @@ function play() {
     if (!S.state || S.invitation) return enter()
     panel(S.state)
     if (S.room && !S.end) row([
-        ['邀请好友', share],
+        [S.state.phase==='lobby'?'邀请好友':'本轮记录', S.state.phase==='lobby'?share:()=>openPage('本局记录')],
         ['刷新进度', () => send('read')]
     ], 558)
 }
@@ -738,7 +740,10 @@ function save() {
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];col.__day=Math.floor(Date.now()/86400000);wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
+ if(col.__day!==day)col.__today=[]
+ col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
+ wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -748,6 +753,8 @@ function finish(s, desc) {
 
 function reset() {
     S = {
+        ...(S?.nextRival?{rival:S.nextRival}:{}),
+        ...(S?.seenPet?{seenPet:S.seenPet}:{}),
         ...fresh(),
         history: [],
         clears: S?.clears || 0,
@@ -791,7 +798,7 @@ function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEac
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
-}catch(e){} callback&&callback(true)}
+}catch(e){} callback&&callback(false)}
 function shareCard(cardTitle,lines,query){
  try{
   const oc=wx.createOffscreenCanvas?wx.createOffscreenCanvas({type:'2d',width:500,height:400}):null
@@ -877,7 +884,7 @@ function home(){
  label(genre,180,282,13,accent)
  paragraph(intro,322)
  if(S.paused) label('已保存进度  ·  '+(S.history[0]||'旅程刚刚开始'),180,384,13,dim,'center',299)
- btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused)S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
+ btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused&&title==='谁偷了我的时间')S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
  row([['玩法说明',()=>openPage('玩法说明')],['结局收藏  '+(S.album||[]).length,()=>openPage('结局收藏')]],480)
  if(S.paused)row([['本局记录',()=>openPage('本局记录')],['重新开始',()=>openPage('重新开始')]],538)
  else if(typeof extras==='function') extras()
@@ -885,6 +892,8 @@ function home(){
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
 function share() {
+    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+
     wx.shareAppMessage({
         title: shareText(),
         query: S.room && !S.end ? 'room=' + S.room : ''
@@ -902,12 +911,14 @@ function render() {
     if (S.active) {
         btn('菜单', 7, () => openPage('菜单'), 278, 64, false, 39)
     }
-    if (S.active && S.invitation && typeof enter === 'function') enter();
+    if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();
     else if (!S.active) home()
     else if (S.end) {
         illustration();
         heading(S.end[0], 273);
-        paragraph(S.end[1], 310, 302, 15)
+        const lines=wrap(S.end[1],302,15)
+        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*21,15))
+        if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
             ['分享结局', share],
@@ -937,7 +948,7 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
             lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
@@ -998,7 +1009,7 @@ wx.onHide(() => {
 wx.onShow(o => {
     paused = false;
     last = Date.now();
-    if (typeof invite === 'function') invite(o?.query?.room)
+    if (typeof invite === 'function') invite(o?.query?.room,o?.query)
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1007,7 +1018,7 @@ wx.onShareAppMessage?.(() => ({
     title: shareText(),
     query: S.room && !S.end ? 'room=' + S.room : ''
 }))
-if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room)
+if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
     let now = Date.now()
@@ -1015,7 +1026,7 @@ function frame() {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
         last = now
-        if (S.active && !S.end && !popup && typeof tick === 'function') tick(dt)
+        if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()
     }
     requestAnimationFrame(frame)

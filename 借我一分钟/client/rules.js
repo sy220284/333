@@ -88,7 +88,10 @@ function act(r, uid, a, now) {
         r.ids.push(uid);
         return
     }
-    if (['read', 'join'].includes(a.op)) return
+    if(a.op==='join'&&r.left)delete r.left[i]
+    if (['read','join'].includes(a.op)) return
+    if(r.left?.[i])throw Error('请重新加入房间')
+    if (a.round !== r.turn || r.step >= events.length) throw Error('请刷新进度')
     if (a.op === 'leave') { // 离开/跳过：释放接力棒，剩余玩家可继续（防卡死）
         if (r.owner === i) { r.owner = -1; r.turn++ }
         if (r.last === i) r.last = -1
@@ -96,8 +99,7 @@ function act(r, uid, a, now) {
         r.history.unshift((i + 1) + '号离开，接力棒已释放')
         return
     }
-    if (a.op === 'skip' && r.owner < 0) { r.last = -1; return }
-    if (a.round !== r.turn || r.step >= events.length) throw Error('请刷新进度')
+    
     if (a.op === 'claim' && r.owner < 0 && (i !== r.last || r.ids.length === 1 || Object.keys(r.left || {}).length >= r.ids.length - 1)) {
         r.owner = i;
         r.deadline = now + 60000;
@@ -125,7 +127,7 @@ function view(r, uid) {
     if (i < 0) throw Error('未加入')
     return {
         i,
-        round: r.turn,
+        active:r.ids.filter((_,j)=>!r.left?.[j]).length,count:r.ids.length,round: r.turn,
         history: r.history,
         a: r.a,
         owner: r.owner,
@@ -136,7 +138,11 @@ function view(r, uid) {
         phase: r.step === 15 ? 'end' : 'relay'
     }
 }
-module.exports = {
+function prefer(r,axis){
+    const q=eventAt(r)
+    return q[3][axis]===q[4][axis]?Number(q[4][0]>q[3][0]):Number(q[4][axis]>q[3][axis])
+}
+module.exports = {prefer,
     create,
     act,
     view
