@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机三人传递，单人模式有两位 AI 队友，好友房至少两人轮换。\n每棒最后的选择会给下一棒留下约定。三次选择结束时指定属性净增至少 3，再奖励 3。单次积蓄增加至少 3，另得 2 本金。抢到接力棒后，在一分钟内作出最多三次选择；不能连续接棒，超时未完成的选择留给下一人。\n每棒末次选择留下约定，下一棒对应属性净增 3 可获额外 3 点。单次收入至少 3 时再奖 2 点本金。人生胶片共 15 站，从六岁走到八十岁。早年的选择会在多年后回响，积蓄不足时需要牺牲梦想来还债。\n结局后可翻看所有玩家共同写成的人生小传。联网时自动同步，也可手动刷新。'
+    help = '同机三人传递，单人模式有两位 AI 队友，好友房至少两人轮换。\n每棒第三步可以先猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。每棒最后的选择会给下一棒留下约定。三次选择结束时指定属性净增至少 3，再奖励 3。单次积蓄增加至少 3，另得 2 本金。抢到接力棒后，在一分钟内作出最多三次选择；不能连续接棒，超时未完成的选择留给下一人。\n每棒末次选择留下约定，下一棒对应属性净增 3 可获额外 3 点。单次收入至少 3 时再奖 2 点本金。人生胶片共 15 站，从六岁走到八十岁。早年的选择会在多年后回响，积蓄不足时需要牺牲梦想来还债。\n结局后可翻看所有玩家共同写成的人生小传。联网时自动同步，也可手动刷新。'
 
 function fresh() {
     return {}
@@ -289,17 +289,18 @@ function art() {
 }
 
 function passed(op) {
+    if(op==='move')delete S.letter
     let r = S.state
     if (r.phase === 'end') {
         let best = r.a.indexOf(Math.max(...r.a))
-        let title2 = r.fulfilled===4?'四封回信 · 一生守约':r.business>=4&&best===0?'从学徒到掌柜':['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
+        let title2 = r.matches===4?'隔空知己 · 四次猜中':r.opened===4&&!r.matches?'每次都出乎意料':r.fulfilled===4?'四封回信 · 一生守约':r.business>=4&&best===0?'从学徒到掌柜':['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
         let bio = [
             '他攒下的不只是钱，还有在每个路口停下来算一算的底气。',
             '他这一生最值钱的，是饭桌上永远多摆的那副碗筷。',
             '他把日子过成了远行，行囊里装满没兑现完的梦。'
         ][best]
         sfx('win'); burst(180, 150, accent, 26)
-        return finish(title2, '兑现约定 '+(r.fulfilled||0)+'/4 · ' + '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
+        return finish(title2, '猜中 '+(r.matches||0)+'/'+(r.opened||0)+' · 兑现约定 '+(r.fulfilled||0)+'/4 · ' + '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
     }
     if(S.solo){S.cover=false;S.user=0}
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
@@ -309,6 +310,18 @@ function panel(r) {
     if (S.cover) return curtain()
     lifeScene(r)
     statCards(r)
+    const letter=S.letter
+    if(letter && (letter.round!==r.round||letter.step!==r.step||letter.seat!==r.i||r.owner!==r.i||!r.upcoming))delete S.letter
+    if(S.letter&&remaining()){
+        const next=r.upcoming
+        heading('猜猜下一位怎么选',319)
+        label(next[0],180,354,16,accent)
+        label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,380,13)
+        choices([0,1].map(j=>['封存预测 · '+next[j+1],()=>send('move',letter.v,j)]),405)
+        btn('不猜，直接交棒',520,()=>send('move',letter.v))
+        btn('返回修改选择',573,()=>{delete S.letter},70,220,false,40)
+        return
+    }
     let cp = copyOf(r)
     heading(cp[0], 316)
     label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
@@ -325,8 +338,8 @@ function panel(r) {
         btn('时间到，交棒', 414, () => send('read'))
         glyph('moon', 52, 437, 12, accent)
     } else if (r.owner === r.i) {
-        ;[0, 1].forEach(j => bigCard(cp[j + 1], ['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
-        label('剩余 ' + remaining() + ' 秒 · 最多三次选择', 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
+        ;[0, 1].forEach(j => bigCard(cp[j + 1], r.waiting?'选完揭晓上一位的预测':r.upcoming?'下一步可以猜接棒人的选择':['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
+        label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · 猜中 '+(r.matches||0)+'/'+(r.opened||0), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
     if(!S.room)btn('返回首页 · 保留进度',560,()=>{S.active=false;S.paused=true},70,220,false,40)
     
@@ -374,7 +387,7 @@ function aiTurn() {
     }else if(now>=r.deadline) rules.act(r,0,{op:'read'},now)
     else{
         const seat=r.owner
-        rules.act(r,seat,{op:'move',round:r.turn,step:r.step,v:rules.prefer(r,seat)},now)
+        rules.act(r,seat,{op:'move',round:r.turn,step:r.step,guess:r.step%3===2&&r.step<14?rnd(2):undefined,v:rules.prefer(r,seat)},now)
     }
     S.state=rules.view(r,0);S.history=S.state.history;passed('move');save()
 }
@@ -392,7 +405,7 @@ function remaining() {
     return Math.max(0, Math.ceil((S.state.deadline - Date.now() - (S.offset || 0)) / 1000))
 }
 
-function send(op, v) {
+function send(op, v,guess) {
     if (busy) return
     const a = {
         op,
@@ -401,6 +414,7 @@ function send(op, v) {
         step: S.state?.step ?? 0,
         v: v ?? 0
     }
+    if(guess!=null)a.guess=guess
     if (S.local && op!=='join') {
         try {
             rules.act(S.local, S.user, a, Date.now());

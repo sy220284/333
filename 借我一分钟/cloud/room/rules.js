@@ -78,6 +78,10 @@ function create(uid) {
     }
 }
 
+function nextPage(r){
+    if(r.step%3!==2||r.step>=14)return null
+    return eventAt({...r,step:r.step+1}).slice(0,3)
+}
 function expire(r, now) {
     if (r.owner >= 0 && now >= r.deadline) {
         r.history.unshift('第' + (r.owner + 1) + '席时间耗尽，剩余选择交给下一位');
@@ -113,9 +117,22 @@ function act(r, uid, a, now) {
         return
     }
     if (r.owner !== i || a.op !== 'move' || a.step !== r.step || ![0, 1].includes(a.v)) throw Error('接力已更新')
+    const upcoming=nextPage(r)
+    if(a.guess!=null&&(!upcoming||![0,1].includes(a.guess)))throw Error('这不是交棒时刻')
     let q=eventAt(r);r.path=r.path||[];r.path[r.step++]=a.v;
     q[3 + a.v].forEach((v, k) => r.a[k] += v)
     let consequence = ''
+    if(r.sealed&&r.sealed.step===r.step-1){
+        const {seat,guess}=r.sealed
+        const match=guess===a.v
+        r.matches=(r.matches||0)+Number(match)
+        r.opened=(r.opened||0)+1
+        r.a[match?1:2]+=2
+        r.reply=(seat+1)+'号猜你会「'+q[1+guess]+'」'+(match?' · 心有灵犀，亲情 +2':' · 另辟蹊径，梦想 +2')
+        r.history.unshift(r.reply)
+        delete r.sealed
+    }
+    if(upcoming&&a.guess!=null)r.sealed={seat:i,guess:a.guess,step:r.step}
     if (r.a[0] < 0) {
         r.a[0] = 0;
         r.a[2] -= 2;
@@ -154,6 +171,8 @@ function view(r, uid) {
         last: r.last,
         step: r.step,
         deadline: r.deadline,
+        upcoming:r.owner===i?nextPage(r):null,waiting:!!r.sealed,
+        matches:r.matches||0,opened:r.opened||0,reply:r.reply||'',
         wish:promise(r),fulfilled:r.fulfilled||0,business:r.business||0,q: eventAt(r)?.slice(0, 3) || [],
         phase: r.step === 15 ? 'end' : 'relay'
     }

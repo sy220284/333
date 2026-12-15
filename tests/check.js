@@ -70,6 +70,17 @@ function run(name, i, mode="经典") {
     assert.equal(read().popup, '菜单');
     tap(141)
     if(i===3)tap(400);if(i===5)tap(mode==='经典'?455:400)
+    if(i===2&&mode==='经典'){
+        for(let n=0;n<4;n++)tap(133,180)
+        assert(read().S.winding)
+        for(let n=0;n<110&&read().S.winding;n++){
+            now+=80;f()
+            const target=[-1.25,.6,2.5,-2.6,1.7,-.3][read().S.mark]
+            if(Math.cos(now/1000*2.35-target)>.99)tap(468)
+        }
+        assert.equal(read().S.pins,3)
+        assert.equal(read().S.hits,3)
+    }
     if (i === 10) {
         tap(200, 92);
         for (let j = 1; j < 100; j++) tap(250 + 80 * Math.sin(j * .063), 180 - 88 * Math.cos(j * .063), 'TouchMove');
@@ -147,6 +158,7 @@ function run(name, i, mode="经典") {
     }
     assert(read().S.end, name + ' 无法结束')
     assert.equal(shares,0,'未经点击不应调起分享')
+    if(i===5)assert.equal(read().S.state.opened,4)
     if(i===5&&mode==='单人'){assert.equal(read().S.state.step,15);for(const n of [1,2,3])assert(read().S.history.some(v=>v.startsWith(n+'号')))}
     if(i===8)assert(read().S.kept>=3 && read().S.end[0]!=='海上遗迹')
     if(i===9)assert.equal(read().S.i,6)

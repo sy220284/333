@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，连点推不完一整年。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次，集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次，集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -325,13 +325,51 @@ function endGame(name, desc) {
     finish(name, desc + '\n评分 ' + S.score + ' · 最佳 ' + S.best)
 }
 
+// 按最后绘制的位置判定，避免低帧率下画面与触摸时间不符。
+const dialMarks=[-1.25,.6,2.5,-2.6,1.7,-.3]
+function strikeDial(distance){
+    if(!S.winding||S.pins>=3)return
+    if(distance>.48-.07*S.hits){
+        S.hits=0;S.mark=(S.mark+1)%6
+        fxSfx('bad');return toast('偏了一点，已拿到的拨针保留')
+    }
+    S.pins++;S.hits++
+    S.mark=(S.mark+2+rnd(3))%6
+    fxSfx('good');vBurst(180,219,accent,18)
+    if(S.pins===3){
+        if(S.hits===3){S.g+=2;log('钟塔三连准 · 工匠送来两枚齿轮')}
+        S.winding=false
+        toast(S.hits===3?'三连准！拨针已满，齿轮 +2':'发条已上满')
+    }
+}
+function windClock(){
+    const angle=Date.now()/1000*2.35, center=dialMarks[S.mark]
+    const gap=Math.acos(clamp(Math.cos(angle-center),-1,1))
+    const width=.48-.07*S.hits
+    heading('为钟楼上发条',96)
+    dot(180,238,114,'#8e603d');dot(180,238,109,'#18374a')
+    for(let i=0;i<60;i++){
+        const a=i*Math.PI/30,r=i%5?92:82
+        line(180+r*Math.cos(a),238+r*Math.sin(a),180+99*Math.cos(a),238+99*Math.sin(a),i%5?dim:ink,i%5?1:3)
+    }
+    c.beginPath();c.arc(180,238,95,center-width,center+width)
+    c.strokeStyle='#ffd166';c.lineWidth=18;c.stroke()
+    vGear(180,238,29,-angle*.4,'#b7834a')
+    line(180,238,180+96*Math.cos(angle),238+96*Math.sin(angle),gap<=width?'#8df6bb':ink,5)
+    dot(180,238,8,accent)
+    label('拨针 '+S.pins+'/3   ·   连中 '+S.hits+'/3',180,383,17,accent)
+    label('指针进入金色区就点，三连准加 2 齿轮',180,414,14)
+    hit(60,120,240,236,()=>strikeDial(gap))
+    btn('锁定指针',445,()=>strikeDial(gap),18,324,true,56)
+    btn('带着已拿到的拨针回镇',518,()=>{S.winding=false})
+}
 function season() {
     const {
         history,
         prev,
         ...rest
     } = S;
-    S.prev = JSON.stringify(rest);
+    S.prev = JSON.stringify({...rest,winding:false});
     S.q++;
     if (!quiet) V.seasonAt = Date.now()
     let [f, w, b] = S.b
@@ -419,13 +457,15 @@ function suspectBoard() {
 function play() {
     if(S.caseOpen)return trial()
     regenPins()
+    if(S.winding&&S.pins<3)return windClock()
+    S.winding=false
     sky(SEASON_ART[S.q % 4].sky);
     art();
     hit(104, 65, 152, 152, () => {
         tick();
         if (S.end||S.market) return;
         if (S.pins < 1) {
-            toast('拨针恢复中，还需 ' + pinWait() + ' 秒');
+            S.winding=true;S.mark=rnd(6);S.hits=0;
             fxBuzz();
             return
         }
@@ -461,7 +501,7 @@ function play() {
     }
     if(S.winter){box(12,140,168,24,'rgba(10,16,26,.72)',10);label('漫长冬季 · 下一季 '+['春汛 +3粮','晒谷','商会 工坊加产','严冬 −6粮'][S.q%4],96,152,12,accent,'center',162,true)}
     function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
-    label('点钟面推进 · 拨针 ' + '●'.repeat(S.pins) + '○'.repeat(3 - S.pins) + (S.pins < 3 ? ' · ' + pinWait() + ' 秒恢复' : '') + ' · 自动 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
+    label((S.pins?'点钟面推进 · 拨针 ':'点钟面上发条 · ') + '●'.repeat(S.pins) + '○'.repeat(3 - S.pins) + (S.pins < 3 ? ' · ' + pinWait() + ' 秒恢复' : '') + ' · 自动 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
     choices(['麦田', '工坊', '书院'].map((n, i) => [n + ' × ' + S.b[i] + '     扩建需 ' + (3 + S.b[i]) + ' 齿轮', () => {
         let cost = 3 + S.b[i];
         if (S.g < cost) return toast('齿轮不足，工坊师傅摊手');

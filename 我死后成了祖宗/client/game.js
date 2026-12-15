@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人，再花 2 点香火托梦让他经商、求学或务农，也可以顺其自然。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。'
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人，再花 2 点香火托梦让他经商、求学或务农，也可以顺其自然。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -27,6 +27,7 @@ const dreamLines = [
 const obeyLines = ['孩儿记下了，祖宗放心。', '醒来便照梦里说的去做。', '对着牌位磕了个头：听祖宗的。']
 const disobeyLines = ['祖宗，时代变了。', '梦是好梦，可我有我的路。', '您那套，搁现在行不通啦。', '先斩后奏，回来再烧纸赔罪。']
 const endingNotes = {
+    '三卷传世':'水渠、书坊与医车都留了下来。三卷家书，已经传到了沈家门外。',
     '旧宅易主': '族谱批注：田契易手那日，牌位被请进祠堂角落。香火未断，只是换了人家。',
     '百年世家': '族谱批注：十二代人，一块祖田。族谱合上时，满堂儿孙齐声喊了一声祖宗。',
     '天下名门': '族谱批注：沈氏之名传遍州县，族谱的纸都比别家厚三分。',
@@ -48,10 +49,51 @@ let resFrom = null,
     lastDream = null,
     booted = false
 
+const crafts=[
+    ['护井','旱年家产 +6，保住 2 人'],
+    ['送粮','务农多 5 家产'],
+    ['掌柜','开市或经商得 3 声望'],
+    ['抄书','求学得 6 家产'],
+    ['义诊','家中不足 8 人时添 3 人'],
+    ['巧匠','转行多 4 家产']
+]
+const bonds=['引水开田','刻书远销','行医造车']
+function talent(k,job){
+    if(k.skill==null)return
+    const s=k.skill,old=S.mentor
+    const active=[S.w===1,job===2,S.w===2||job===0,job===1,S.p<8,S.trade!=null&&job!==S.trade][s]
+    if(active){
+        S.g+=[6,5,0,6,0,4][s];S.p+=[2,0,0,0,3,0][s]
+        if(s===2)S.r+=3
+        log(k.name+'施展'+crafts[s][0]+' · '+crafts[s][1])
+    }
+    if(old&&old.skill===(s^1)){
+        const id=Math.floor(s/2)
+        S.books=S.books||[]
+        if(S.books.includes(id)){
+            S.r++;log(k.name+'重印《'+bonds[id]+'》 · 声望 +1')
+            S.mentor={name:k.name,skill:s}
+            return
+        }
+        S.books.push(id)
+        S.g+=5;S.r+=4
+        log(old.name+'与'+k.name+'合著《'+bonds[id]+'》 · 家产 +5 声望 +4')
+        floatText('两代合著 · '+bonds[id])
+    }
+    S.mentor={name:k.name,skill:s}
+}
 function heirs(i, t) {
+    const bag=[0,1,2,3,4,5]
+    for(let j=5;j>0;j--){const k=rnd(j+1);[bag[j],bag[k]]=[bag[k],bag[j]]}
+    if(i>0&&S.mentor){
+        const needed=S.mentor.skill^1
+        const pos=rnd(3)
+        bag.splice(bag.indexOf(needed),1);bag.splice(pos,0,needed)
+
+    }
     return [0, 1, 2].map((_, j) => ({
         name: '沈' + '长安明月照松山春风又一年' [i] + pick(['禾宁川', '秋棠溪', '远舟白'][j]),
-        t: rnd(3) ? rnd(3) : t
+        skill:bag[j],t: rnd(3) ? rnd(3) : t
     }))
 }
 
@@ -415,8 +457,9 @@ function drawHeirCard(k, i, y) {
     box(18, y, 7, 46, jobCol[k.t], 3);
     dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
     avatar(50, y + 23 + Math.sin(T * 2.4 + i * 2) * 1.4, 16.5, heirSeed(k, S.i), i === 1 ? 1 : 0);
-    label(k.name, 76, y + 15, 16, ink, 'left', 120, true);
-    label(traits[k.t] + ' · ' + traitLines[k.t][(S.i + i) % 3], 76, y + 33, 12, dim, 'left', 148);
+    const match=S.mentor&&k.skill===(S.mentor.skill^1)
+    label(k.name+(k.skill==null?'':' · '+crafts[k.skill][0])+(match?' ★':''),76,y+15,15,match?accent:ink,'left',143,true);
+    label(k.skill==null?traits[k.t]:crafts[k.skill][1], 76, y + 33, 12, dim, 'left', 148);
     jobIcon(238, y + 23, 13, k.t);
     bubble(297, y + 23, 78, wishLines[k.t], false);
     c.restore()
@@ -493,6 +536,7 @@ function dream(j) {
     resFrom = [S.g, S.p, S.r, S.f];
     let job = cost && rnd(10) < Math.min(9, S.f + 3) ? j : k.t,
         obeyed = !cost || job === j;
+    talent(k,job)
     if (S.ally === 0 && job === 0) S.g += 5
     if (S.ally === 1) S.p += 2
     if (S.ally === 2 && S.w === 1) S.g += 6
@@ -541,7 +585,7 @@ function dream(j) {
     floatText(jobs[job] + ' · 家产' + S.g + ' 人丁' + S.p, accent);
     log('第' + (S.i + 1) + '代 · ' + weather[S.w] + '年。' + weatherStory[S.w][S.i % 3] + k.name + '（' + traits[k.t] + '）' + (cost ? (obeyed ? '听了托梦' : '没听劝：「' + line + '」') : '顺其自然') + '，选择了' + jobs[job] + '。家产' + S.g + '，人丁' + S.p + '，声望' + S.r + '，香火' + S.f + '。');
     toast(result + '「' + line + '」')
-    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', endingNotes[S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p + ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') + '\n翻开本局记录，读一读沈氏族谱。')
+    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.books?.length===3?'三卷传世':S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', endingNotes[S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.books?.length===3?'三卷传世':S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p + ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') + '\n翻开本局记录，读一读沈氏族谱。')
     if (S.i % 3 === 0) S.decree = true;
     if(S.i%3===2&&!S.work)S.offer=true
     S.sel = -1;
@@ -599,7 +643,7 @@ function play() {
     heading('第 ' + (S.i + 1) + ' 代 · ' + weather[S.w] + '之年');
     if (S.sel < 0) {
         label(weatherStory[S.w][S.i % 3], 180, 334, 13, dim, 'center', 330);
-        label('挑一位子孙，今夜托梦给他', 180, 356, 13, accent);
+        label(S.mentor?'★ 与'+S.mentor.name+((S.books||[]).includes(Math.floor(S.mentor.skill/2))?'重印《':'合著《')+bonds[Math.floor(S.mentor.skill/2)]+'》 · 已集 '+(S.books||[]).length+'/3':'挑选本领 · 下一代能与他合著家书', 180, 356, 13, accent);
         S.kids.forEach((k, i) => cardRow(380 + i * 55, () => {
             S.sel = i;
             setFx('sel');
