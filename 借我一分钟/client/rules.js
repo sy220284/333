@@ -58,6 +58,13 @@ function eventAt(r){
  const pair=echoes[r.step]
  return pair&&p[pair[0]]!=null?pair[1+p[pair[0]]]:events[r.step]
 }
+// 上一棒的第三次决定会带来一项遗愿。下一棒可以完成它，也可选择自己的方向。
+const wishes=[
+ ['留一笔开店的钱','给老朋友写封信','给自己放一次假'],
+ ['存下第一桶金','留个周末陪家人','把画寄去参展'],
+ ['替家里还清欠款','回去吃一顿饭','出发去一座陌生城市'],
+ ['给晚年留个小窝','办一次旧友重聚','把路上的故事写出来']]
+function promise(r){const h=r.wish;return h?[wishes[h.from][h.axis],h.axis,h.base]:null}
 function create(uid) {
     return {
         ids: [uid],
@@ -114,8 +121,21 @@ function act(r, uid, a, now) {
         r.a[2] -= 2;
         consequence = '，为还债放弃梦想'
     }
+    if(q[3+a.v][0]>=3){r.business=(r.business||0)+1;r.a[0]+=2;consequence+='，攒下本金 +2'}
     r.history.unshift((i + 1) + '号 · ' + q[0] + '，' + q[1 + a.v] + consequence)
     if (r.step % 3 === 0) {
+        if(r.wish){
+          const {axis,base,from}=r.wish
+          if(r.a[axis]>=base+3){r.a[axis]+=3;r.fulfilled=(r.fulfilled||0)+1;r.history.unshift('兑现约定「'+wishes[from][axis]+'」 · '+['积蓄','亲情','梦想'][axis]+' +3')}
+          else r.history.unshift('错过了「'+wishes[from][axis]+'」')
+          r.wish=null
+        }
+        if(r.step<15){
+           const from=r.step/3-1,delta=q[3+a.v],axis=delta.indexOf(Math.max(...delta))
+           r.wish={axis,from,base:r.a[axis]}
+           r.history.unshift('留给下一棒的约定：'+wishes[from][axis])
+        }
+
         r.turn++;
         r.last = i;
         r.owner = -1
@@ -134,7 +154,7 @@ function view(r, uid) {
         last: r.last,
         step: r.step,
         deadline: r.deadline,
-        q: eventAt(r)?.slice(0, 3) || [],
+        wish:promise(r),fulfilled:r.fulfilled||0,business:r.business||0,q: eventAt(r)?.slice(0, 3) || [],
         phase: r.step === 15 ? 'end' : 'relay'
     }
 }

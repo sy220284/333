@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机三人传递，单人模式有两位 AI 队友，好友房至少两人轮换。\n抢到接力棒后，在一分钟内作出最多三次选择；不能连续接棒，超时未完成的选择留给下一人。\n人生胶片共 15 站，从六岁走到八十岁。早年的选择会在多年后回响，积蓄不足时需要牺牲梦想来还债。\n结局后可翻看所有玩家共同写成的人生小传。联网时自动同步，也可手动刷新。'
+    help = '同机三人传递，单人模式有两位 AI 队友，好友房至少两人轮换。\n抢到接力棒后，在一分钟内作出最多三次选择；不能连续接棒，超时未完成的选择留给下一人。\n每棒末次选择留下约定，下一棒对应属性净增 3 可获额外 3 点。单次收入至少 3 时再奖 2 点本金。人生胶片共 15 站，从六岁走到八十岁。早年的选择会在多年后回响，积蓄不足时需要牺牲梦想来还债。\n结局后可翻看所有玩家共同写成的人生小传。联网时自动同步，也可手动刷新。'
 
 function fresh() {
     return {}
@@ -203,7 +203,7 @@ function lifeScene(r) {
     }
     // 历史字幕条
     box(14, 228, 332, 24, 'rgba(9,13,25,.78)', 11)
-    label(r.history.length ? r.history[0] : '胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
+    label(r.wish?'约定 · '+r.wish[0]+'  '+['积蓄','亲情','梦想'][r.wish[1]]+' '+r.a[r.wish[1]]+'/'+(r.wish[2]+3):r.history.length ? r.history[0] : '胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
 }
 function playerCount(r) {
     return S.local ? seats : r.count||Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
@@ -292,14 +292,14 @@ function passed(op) {
     let r = S.state
     if (r.phase === 'end') {
         let best = r.a.indexOf(Math.max(...r.a))
-        let title2 = ['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
+        let title2 = r.fulfilled===4?'四封回信 · 一生守约':r.business>=4&&best===0?'从学徒到掌柜':['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
         let bio = [
             '他攒下的不只是钱，还有在每个路口停下来算一算的底气。',
             '他这一生最值钱的，是饭桌上永远多摆的那副碗筷。',
             '他把日子过成了远行，行囊里装满没兑现完的梦。'
         ][best]
         sfx('win'); burst(180, 150, accent, 26)
-        return finish(title2, '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
+        return finish(title2, '兑现约定 '+(r.fulfilled||0)+'/4 · ' + '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
     }
     if(S.solo){S.cover=false;S.user=0}
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
