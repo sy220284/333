@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人，再花 2 点香火托梦让他经商、求学或务农，也可以顺其自然。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。记录里是沈氏族谱。'
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人，再花 2 点香火托梦让他经商、求学或务农，也可以顺其自然。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -499,6 +499,12 @@ function dream(j) {
     let same = job === S.trade;
     S.chain = same ? (S.chain || 1) + 1 : 1;
     S.trade = job
+    if(S.chain>3){S.g-=14;log('同行压价，旧业收入减少 14')}
+    if(S.work && S.work.job!==job){
+        const gain=S.work.job
+        S.g+=[11,5,7][gain];S.r+=[1,9,4][gain];S.p+=[0,0,2][gain]
+        log('两业相助 · '+S.work.name+'兑现');delete S.work
+    }
     if (S.chain === 3) {
         S.relics = (S.relics || 0) + 1;
         S.r += 5;
@@ -537,6 +543,7 @@ function dream(j) {
     toast(result + '「' + line + '」')
     if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', endingNotes[S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p + ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') + '\n翻开本局记录，读一读沈氏族谱。')
     if (S.i % 3 === 0) S.decree = true;
+    if(S.i%3===2&&!S.work)S.offer=true
     S.sel = -1;
     S.kids = heirs(S.i, job);
     S.w = rnd(4)
@@ -550,6 +557,16 @@ function play() {
     }
     drawScene();
     drawRes();
+    if(S.offer){
+        const k=S.trade, name=['河港商号','族学书楼','山间水库'][k]
+        heading(name+' · 第 '+S.i+' 代家议',345)
+        paragraph(['船队想给乡里捎货。','先生想收外姓弟子。','邻村求借水渠。'][k]+'花 4 家产合办，下一次转行收获'+['家产 11、声望 1','家产 5、声望 9','家产 7、声望 4、人丁 2'][k]+'。',382)
+        choices([['出资合办 · 等待转行',()=>{
+            if(S.g<=4)return toast('至少留一份家产')
+            S.g-=4;S.work={job:k,name};S.offer=false;log('合办'+name)
+        }],['出租一年 · 立得 3 家产',()=>{S.g+=3;S.offer=false;log(name+'收租')}]],462)
+        return
+    }
     if (S.betrothal) return kinship();
     if (S.decree) {
         box(12, 292, 336, 304, 'rgba(24,16,18,.88)', 16);
@@ -591,7 +608,7 @@ function play() {
         // 底部族谱信息条
         box(14, 548, 332, 62, 'rgba(24,16,18,.72)', 14);
         label(S.legacy ? '祖训 · ' + decreeRows[S.legacy - 1][0] : '祖训未立 · 每三代修订一次', 96, 568, 12.5, ink, 'center', 160, true);
-        label(S.trade != null ? jobs[S.trade] + '已传 ' + (S.chain || 1) + ' 代' + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') : '行当未定 · 连传三代得传家宝', 96, 590, 12, dim, 'center', 170);
+        label(S.trade != null ? jobs[S.trade] + '已传 ' + (S.chain || 1) + ' 代'+(S.chain>=3?' · 再传−14':S.work?' · 转行兑现':'') + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') : '行当未定 · 连传三代得传家宝', 96, 590, 12, dim, 'center', 170);
         incense(292, 598, 7);
         label('香火 ' + S.f, 292, 562, 12, '#ff9a5e', 'center', 80, true)
     } else {

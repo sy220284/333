@@ -1,7 +1,7 @@
 const title = "万物有价"
 const accent = '#eec888',
     intro = '槌声一落，余生易主。\n今晚十件拍品，件件拿命来换——你敢为哪一件，多付几年？',
-    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，两位对手各有偏爱，先看气泡再调整出价。高于所有对手才成交，同价流拍；每场拍卖另耗一年。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n每局可探价两次：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。拍品每局洗牌抽取，下方清单可看剩余拍品。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
+    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看气泡再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。拍品每局洗牌抽取，下方清单可看剩余拍品。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
 const lots = [
     ['一次久别重逢', 9, 0, 1],
     ['过目不忘', 0, 2, 8],
@@ -71,7 +71,13 @@ function art() {
 }
 
 function extras(){btn('午夜拍场 · 68年 / 探价3次',538,()=>{S.night=true;S.active=true;S.life=68;S.deck=drawDeck(midnight);S.looks=-1;log('午夜拍场开槌：68年、探价3次。连续两次放弃，返还3年。')})}
-function priceFor(q){return Math.max(...S.rivals.map(v=>3+rnd(7)+Math.floor(q[v+1]*.65)))}
+function purse(){return S.cash||(S.cash=[49,55])}
+function priceFor(q){
+    const offers=S.rivals.map((v,i)=>Math.min(purse()[i],3+rnd(8)+Math.floor(q[v+1]*.85)))
+    S.buyer=offers[0]>=offers[1]?0:1
+    return Math.max(...offers)
+}
+function seal(){return deck()[S.i]%4}
 function bid(b) {
     let q = cur(),
         price=S.price??priceFor(q)
@@ -81,6 +87,9 @@ function bid(b) {
     let res = b > price ? 'win' : b ? 'lose' : 'skip'
     if (res === 'win') {
         S.life -= b;
+        if(seal()===0)S.life+=3
+        if(seal()===1)S.looks=(S.looks||0)-1
+        if(seal()===2)S.a[S.a.indexOf(Math.min(...S.a))]+=2
         S.wins.push(S.i);
         q.slice(1).forEach((v, i) => S.a[i] += v);
         S.last = gavelLines.win[S.i % 3] + '「' + q[0] + '」−' + b + ' 年';sfx('good');buzz();floatText('-'+b+' 年','#e98c77')
@@ -88,7 +97,11 @@ function bid(b) {
             S.a = S.a.map(v => v + 2);
             S.last += ' 回响共鸣，全项 +2！'
         }
-    } else {S.last = gavelLines[res][S.i % 3];if(b)sfx('bad')}
+    } else {
+        const buyer=S.buyer??0
+        purse()[buyer]=Math.max(0,purse()[buyer]-price)
+        S.rivals[buyer]=(S.rivals[buyer]+1)%3
+        S.last = gavelLines[res][S.i % 3];if(b)sfx('bad')}
     S.last += '（对手最高 ' + price + ' 年）';
     if (S.i === 4) S.last += ' 槌爷：「下半场，拍品更烫手。」'
     log(q[0] + ' · ' + S.last);
@@ -97,7 +110,7 @@ function bid(b) {
     if (res === 'win') burst(146, 212, '#ffd166', 26)
     else if (res === 'lose') burst(146, 212, '#9aa7bd', 10)
     S.life--;
-    S.rivals = [rnd(3), rnd(3)]
+    delete S.buyer
     if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人',
         (Math.min(...S.a) >= 12 && S.life >= 10 ? '槌声落定，你抱着满怀的故事走出拍卖行——爱、创造与见识一样不少，余生还长。' : S.wins.length ? '没能集齐圆满，却带走了几件真正想要的东西。拍卖行关灯时，你还在笑。' : '十件拍品擦肩而过，你的寿命几乎原封不动。只是夜里偶尔会想：那件东西，现在归谁了？')
         + '\n成交 ' + S.wins.length + ' 件，还剩 ' + S.life + ' 年。爱情、创造、见识分别为 ' + S.a.join(' / ') + '。\n' + S.last)
@@ -144,7 +157,7 @@ function stage(q) {
         label(r.name, x, 172, 11.5, ink, 'center', 52, true)
         let lineTxt = gp < 1 ? r[fx.result === 'win' ? 'lost' : fx.result === 'lose' ? 'won' : 'skip']
             : peekP < 1 ? '他探了底价？！' : S.bid >= 11 ? r.high : S.bid <= 3 ? r.low : r.mid
-        label(lineTxt, x, 115, 10.5, '#7a5a3a', 'center', 88)
+        label(gp<1?lineTxt:"余 "+purse()[i]+" 年", x, 115, 10.5, '#7a5a3a', 'center', 88)
     })
     // 拍卖师槌爷（台后）+ 木槌：落槌时敲下
     box(150, 206, 60, 34, '#3a2e3f', 14)
@@ -214,8 +227,8 @@ function play() {
     fx.aShown = fx.aShown || [0, 0, 0]
     S.a.forEach((v, i) => fx.aShown[i] += (v - fx.aShown[i]) * .14)
     stage(q)
-    btn(S.price?'底价 '+(S.price+1)+' 年':'探价 × '+(2-(S.looks||0)),184,()=>{
-     if(S.price||S.looks>=2)return
+    btn(S.price!=null?'底价 '+(S.price+1)+' 年':'探价 × '+(2-(S.looks||0)),184,()=>{
+     if(S.price!=null||S.looks>=2)return
      S.price=priceFor(q);S.looks=(S.looks||0)+1;setFx('peek');sfx('good')
     },222,112,false,42)
     if(!S.looks&&S.i===0){c.globalAlpha=.55+.45*Math.sin(T*5);c.strokeStyle=accent;c.lineWidth=2.4;c.strokeRect(219,181,118,48);c.globalAlpha=1;label('👆 点探价，亮出底价',278,238,11.5,accent,'center',120,true)}
@@ -237,8 +250,7 @@ function play() {
         label('+' + v, x + 52, 339, 15, attrs[i].c, 'center', 50, true)
         c.globalAlpha = 1
     })
-    if (S.life <= 15) { c.globalAlpha = .55 + .45 * Math.sin(T * 6); label('⚠ 余寿告急，槌爷都放轻了声音', 180, 366, 12.5, '#ff8a7a', 'center', 332, true); c.globalAlpha = 1 }
-    else label('「' + (lore[q[0]] || '槌爷说，这件有故事') + '」', 180, 366, 12.5, dim, 'center', 332)
+    label(['回春 · 成交返还 3 年','明镜 · 成交多一次探价','补缺 · 成交前最低项 +2',lore[q[0]]||'无印 · 普通拍品'][seal()],180,366,13,accent)
     heading('出价 ' + S.bid + ' 年', 394)
     // 寿命条：扣减时白色残影滑落，低寿变红脉冲
     iconHeart(46, 419, 10, S.life <= 15 ? '#ff8a7a' : '#ef8e86')

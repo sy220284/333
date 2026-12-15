@@ -40,7 +40,7 @@ function run(name, i, mode="经典") {
             Date: class extends Date {static now(){return now}},
             require: () => require('../' + name + '/client/rules')
         }
-        vm.runInNewContext(fs.readFileSync(name + '/client/game.js', 'utf8') + '\nthis.inspect=()=>({S,ox,oy,scale,popup,locations:typeof places==="undefined"?[]:places})', obj)
+        vm.runInNewContext(fs.readFileSync(name + '/client/game.js', 'utf8') + '\nthis.inspect=()=>({S,ox,oy,scale,popup,nextGate:typeof hurdle==="function" ? hurdle(S.passed):0,locations:typeof places==="undefined"?[]:places})', obj)
         return obj.inspect
     }
     let read = boot()
@@ -96,7 +96,7 @@ function run(name, i, mode="经典") {
                 tap(s.cover ? 405 : r.phase === 'lobby' ? 446 : r.phase === 'reveal' ? 450 : 363);
                 break
             case 4:
-                tap(s.sel < 0 ? 399 : 567);
+                tap(s.offer ? 535 : s.sel < 0 ? 399 : 567);
                 break
             case 5:
                 if(mode==='单人'){
@@ -130,7 +130,7 @@ function run(name, i, mode="经典") {
                     tap(520, 85);
                     assert(s.race)
                 } else {
-                    if (160 + s.passed * 176 - s.x < 38 && !s.h) tap(530);
+                    if (read().nextGate - s.x < 38 && !s.h) tap(530);
                     now += 75;
                     f()
                 }

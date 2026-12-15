@@ -193,6 +193,13 @@ function start() {
     setFx('go'); fx.prevH = 0
 }
 
+const courses=[
+    [160,336,512,688,864],
+    [145,302,530,675,907],
+    [189,338,500,735,878]
+]
+function hurdle(i){return courses[S.stage]?.[i]??Infinity}
+function fence(i){return 23+S.stage*4+((i+S.stage)%3)*3}
 function ground(x) {
     return 330 + Math.sin(x / 65) * (6 + S.stage * 9)
 }
@@ -205,8 +212,8 @@ function tick(dt) {
     if (!S.h) S.vy = 0
     S.slow = Math.max(0, S.slow - dt);
     S.x += dt * (S.m.speed+(S.rush?30:0) - (S.slow ? 49 : 0) - Math.max(0, -Math.cos(S.x / 65)) * S.stage * 4)
-    if (S.x >= 160 + S.passed * 176) {
-        if (S.h < 23 + S.stage * 4) { S.slow = 1.15; setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz() }
+    if (S.x >= hurdle(S.passed)) {
+        if (S.h < fence(S.passed)) { S.slow = 1.15; S.x-=34; S.rush=0; setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz() }
         if(S.h>=35+S.stage*3){S.stars=(S.stars||0)+1;burst(82,ground(S.x)-55,accent,8);if(S.stars%3===0)S.rush=1.6}
         S.passed++
     }
@@ -373,7 +380,7 @@ function play() {
     }
     // 路障：红白条纹栏架 + 警示旗，临近时脉冲提醒
     for (let i = 0; i < 5; i++) {
-        let p = 160 + i * 176, h = 23 + 4 * S.stage, sx = p - cam
+        let p = hurdle(i), h = fence(i), sx = p - cam
         if (sx < -30 || sx > 390) continue
         let gy = ground(p), near = p - S.x > 0 && p - S.x < 72 && !S.h
         c.globalAlpha = .25; box(sx - 13, gy - 3, 26, 6, '#000', 3); c.globalAlpha = 1
@@ -446,8 +453,8 @@ function play() {
     hit(0, 58, 360, 555, jump);
     btn('跳 跃', 506, jump, 18, 324, true, 64)
     // 路障临近时按钮上方弹跳箭头提示起跳时机
-    let nextP = 160 + S.passed * 176
-    if (!S.h && nextP - S.x > 0 && nextP - S.x < 78) label('⬆ 现在跳！', 180, 496 + Math.sin(T * 12) * 3, 14, '#fb7365', 'center', 140, true)
+    let nextP = hurdle(S.passed)
+    if (!S.h && nextP - S.x > 0 && nextP - S.x < 51) label('⬆ 现在跳！', 180, 496 + Math.sin(T * 12) * 3, 14, '#fb7365', 'center', 140, true)
 }
 
 

@@ -1,7 +1,7 @@
 const title = "今天轮到你当神"
 const accent = '#9fe9af',
     intro = '山海初开，两支小小的部族隔海相望。\n西岸拜青芦，东岸敬燧石——而你，是他们头顶唯一的神。',
-    help = '点星球左右两侧选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。森林枯竭时人口锐减；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，知识合计达到 15，神话才算写完。'
+    help = '点星球左右两侧选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。森林枯竭时人口锐减；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，每四世纪有一份祈愿，按顺序在指定岸施展两次神迹，守约奖励两岸森林，失约损失森林。五份至少完成三份，知识合计达到 15，神话才算写完。'
 
 function fresh() {
     return {
@@ -256,10 +256,18 @@ function council(){
  choices(projects[stage].map((s,k)=>[s,()=>{S.tech=(S.tech||[]).concat(stage*2+k);S.council=false;log('两岸合建'+s);floatText('工程落成 · '+s.split('（')[0]);gBurst(180,470,accent,22)}]),440)
  label('工程将写进两族共同的神话',180,566,13,dim)
 }
+function prayer(){
+    let x=Math.imul((S.seed||1)+Math.floor(S.i/4)*7919,0x45d9f3b)
+    x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0
+    const a=x%3, b=(a+1+((x>>>4)%2))%3
+    return [[(x>>>8)%2,a],[(x>>>10)%2,b]]
+}
 function age(j) {
     let a = S.tribes[S.k],
         b = S.tribes[1 - S.k];
     if (!a[0]) return toast('此地只剩遗迹，请选择另一族')
+    const next=prayer()[S.promised||0]
+    if(next&&next[0]===S.k&&next[1]===j)S.promised=(S.promised||0)+1
     a[1] += [6, -2, 1][j];
     a[2] += [0, 3, 0][j];
     a[3] += [0, 0, 3][j]
@@ -288,6 +296,13 @@ function age(j) {
         b[2]++;
         msg += '，商旅带走新知识'
     }
+    if(S.i%4===0){
+        const ok=S.promised===2
+        S.kept=(S.kept||0)+Number(ok)
+        S.promised=0
+        for(const tribe of S.tribes)if(tribe[0])tribe[1]=clamp(tribe[1]+(ok?2:-2),0,15)
+        msg=(ok?'守约 · 两岸森林 +2':'失约 · 两岸森林 −2')+'，'+msg
+    }
     if(S.i%3===0&&S.i<20){let ev=events[Math.floor(seedRnd(S.i)*events.length)];S.tribes.forEach(t=>{if(t[0])ev[2](t)});msg+='；'+ev[0]+'：'+ev[1]}
     if(S.i%5===0&&S.i<20)S.council=true;S.event = TRIBES[S.k].short + ' · ' + msg;
     log('第' + S.i + '世纪（' + S.i * 100 + '年）' + S.event)
@@ -295,7 +310,7 @@ function age(j) {
     sfx(j === 1 ? 'good' : 'click'); if (j === 1) buzz()
     floatText(['甘霖降临', '火种点亮', '白鸭临世'][j] + ' · ' + TRIBES[S.k].short, ['#a8dcff', '#ffb37a', ink][j])
     gBurst(S.k ? 264 : 96, 186, ['#a8dcff', '#ffb37a', ink][j], 20)
-    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 ? (a[3]+b[3]>=24?'白羽神国':a[2]+b[2]>=55?'群星航路':'双星文明') : '海上遗迹', (a[0] && b[0] ? '两千年后，两岸灯火在海峡上连成一串星。\n芦汀的芦苇与燧原的火，写进了同一部神话。' : '潮水漫过祭坛，鸭羽沉入海底。\n神话没有写完，只剩遗迹替他们开口。') + '\n人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '，信仰 ' + (a[3] + b[3]) + '。\n' + S.event)
+    if (S.i === 20 || !a[0] && !b[0]) finish(a[0] && b[0] && a[2] + b[2] >= 15 && S.kept>=3 ? (a[3]+b[3]>=24?'白羽神国':a[2]+b[2]>=55?'群星航路':'双星文明') : '海上遗迹', '守约 '+(S.kept||0)+'/5（需 3） · 知识 '+(a[2]+b[2])+'/15。'+(a[0] && b[0] ? S.kept<3||a[2]+b[2]<15?'两岸各自守望，跨海的桥终未建成。':'两千年后，两岸灯火在海峡上连成一串星。\n芦汀的芦苇与燧原的火，写进了同一部神话。' : '潮水漫过祭坛，鸭羽沉入海底。\n神话没有写完，只剩遗迹替他们开口。') + '\n人口 ' + (a[0] + b[0]) + '，知识 ' + (a[2] + b[2]) + '，信仰 ' + (a[3] + b[3]) + '。\n' + S.event)
 }
 
 function play() {
@@ -316,7 +331,9 @@ function play() {
         })
     })
     if(S.council)return council();heading('第 ' + S.i + ' 世纪 · 纪元 ' + S.i * 100 + ' / 2000 年', 336);
-    paragraph(S.event, 371, 300, 14)
+    label(S.event.slice(0,25),180,361,12,dim)
+    const request=prayer().map(([k,j],i)=>(i<S.promised?'✓':'')+['西岸','东岸'][k]+['雨','火','鸭'][j]).join(' → ')
+    label('剩 '+(4-S.i%4)+' 步  '+request+'  · 守约 '+(S.kept||0)+'/3',180,387,15,accent,'center',326,true)
     let know=S.tribes[0][2]+S.tribes[1][2],faith=S.tribes[0][3]+S.tribes[1][3]
     label('神谕目标：双族存活 · 知识 '+know+'/15（群星55）· 信仰 '+faith+'/24',180,414,13,dim)
     choices(['降下甘霖', '赐予火种', '放飞白鸭'].map((s, i) => [s, () => age(i)]), 436)
