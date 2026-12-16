@@ -463,6 +463,10 @@ function drawBars() {
         prevB = S.b.slice()
     }
     let p = easeOut(anim('stats', 820));
+    if (S.stage === 0 && !S.__taught) { // 首局一次性：报出三项数值名，之后靠图标记忆
+        S.__taught = true;
+        toast('三项数值：积蓄 · 亲密 · 自由')
+    }
     [
         [S.a, prevA, 14, '你', '#ffe9b8'],
         [S.b, prevB, 188, '另一个你', '#cfd8ec']
@@ -477,7 +481,7 @@ function drawBars() {
             let d = v - prev[i];
             if (d && anim('stats', 1500) < 1) {
                 c.globalAlpha = 1 - anim('stats', 1500);
-                label((d > 0 ? '+' : '') + d, x + 140, y - 5, 10.5, d > 0 ? '#9fe08a' : '#ff9d8a', 'center', 34, true);
+                label((d > 0 ? '+' : '') + d + (S.stage < 6 ? ' ' + statNames[i] : ''), x + 140, y - 5, 10.5, d > 0 ? '#9fe08a' : '#ff9d8a', 'center', 62, true);
                 c.globalAlpha = 1
             }
         })
