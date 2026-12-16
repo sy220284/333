@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机三人轮流拿手机；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
+    help = '同机三人轮流拿手机；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
 
 function fresh() {
     return {}
@@ -306,6 +306,23 @@ function passed(op) {
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
 }
 
+function optionEffects(r, choice, fallback) {
+    const delta = r.effects?.[choice]
+    if (!delta) return fallback // 兼容仍未升级的云端房间及历史存档
+    const changes = delta.flatMap((d, k) => d ? [statMeta[k][0] + (d > 0 ? '+' : '−') + Math.abs(d)] : [])
+    if (delta[0] >= 3) changes.push('另赚2本金')
+    return changes.join(' · ') || '属性不变'
+}
+
+function busyAI(r) {
+    const bot = r.owner < 0 ? (S.nextBot === 2 ? 2 : 1) : r.owner
+    paragraph(playerName(r, bot) + ' 正在接棒，完成这一棒后轮到你。', 420)
+    btn('快进到我接棒', 487, () => {
+        // 一次认领 + 至多三次行动；仍走真实游戏规则，记录也会保留。
+        for (let i = 0; i < 4 && aiTurn(true); i++) {}
+    }, 70, 220, false, 44)
+}
+
 function panel(r) {
     if (S.cover) return curtain()
     lifeScene(r)
@@ -326,7 +343,8 @@ function panel(r) {
     heading(cp[0], 316)
     label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
     relayRow(r)
-    if (r.owner < 0) {
+    if (S.solo && (r.owner > 0 || r.owner < 0 && r.last === r.i)) busyAI(r)
+    else if (r.owner < 0) {
         if (r.last === r.i&&r.active!==1) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
         else {
             btn('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
@@ -338,10 +356,8 @@ function panel(r) {
         btn('时间到，交棒', 414, () => send('read'))
         glyph('moon', 52, 437, 12, accent)
     } else if (r.owner === r.i) {
-        ;[0, 1].forEach(j => bigCard(cp[j + 1], r.waiting?'选完揭晓上一位的预测':r.upcoming?'下一步可以猜接棒人的选择':['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
-        label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · 猜中 '+(r.matches||0)+'/'+(r.opened||0), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
-    } else if (S.solo) {
-        paragraph(playerName(r, r.owner) + ' 正在接棒，选完会自动继续。', 420)
+        ;[0, 1].forEach(j => bigCard(cp[j + 1], optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
+        label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · ' + (r.waiting ? '选完揭晓预测' : r.upcoming ? '本题选完可预测下一棒' : '本棒还剩 ' + (3-r.step%3) + ' 次选择'), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
     if(!S.room)btn('返回首页 · 保留进度',560,()=>{S.active=false;S.paused=true},70,220,false,40)
     
@@ -377,12 +393,12 @@ function invite(id) {
 
 const aiNames = ['稳健派AI', '亲情派AI', '追梦派AI']
 function solo() { S.solo = true; local(3); S.user = 0; S.state = rules.view(S.local, 0); toast('单人模式：亲情派与追梦派 AI 陪你接力') }
-function aiTurn() {
-    if(!S.solo||!S.local||S.end)return
+function aiTurn(fast = false) {
+    if(!S.solo||!S.local||S.end)return false
     const r=S.local,now=Date.now()
     S.user=0;S.cover=false
-    if(r.owner===0||r.step>=15||r.owner<0&&r.last!==0)return
-    if(now<(fx.aiAt||0))return
+    if(r.owner===0||r.step>=15||r.owner<0&&r.last!==0)return false
+    if(!fast && now<(fx.aiAt||0))return false
     fx.aiAt=now+900
     if(r.owner<0){
         const seat=S.nextBot===2?2:1
@@ -394,6 +410,7 @@ function aiTurn() {
         rules.act(r,seat,{op:'move',round:r.turn,step:r.step,guess:r.step%3===2&&r.step<14?rnd(2):undefined,v:rules.prefer(r,seat)},now)
     }
     S.state=rules.view(r,0);S.history=S.state.history;passed('move');save()
+    return true
 }
 function local(n) {
     S.local = rules.create(0);
