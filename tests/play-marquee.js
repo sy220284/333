@@ -103,6 +103,7 @@ const tick=(dt)=>{time+=dt;labels.length=0;frame()}
   let run = boot(code)
   tap(run,85,554)
   tap(run,80,550)
+  tick(1000)
   const pick=i=>{let [x,y]=JSON.parse(run('JSON.stringify(places['+i+'])'));tap(run,x,y)}
   let first=run('S.bad'),second=run('S.second');
   pick(first);pick(run('Array.from({length:8},(_,i)=>i).find(i=>i!==S.bad&&i!==S.second)'))
@@ -122,15 +123,18 @@ const tick=(dt)=>{time+=dt;labels.length=0;frame()}
   assert(!run('S.review.baseline'))
   tap(run,264,590)
   assert(!run('S.review'))
+  tick(1000)
   pick(run('S.bad'));pick(run('S.second'))
   assert(run('S.review.ok'), '双异常答对也可主动复盘')
   tap(run,264,590)
   assert(!run('S.review'))
+  tick(1000)
   run('S.deadline=Date.now()+500;render()')
   tick(650)
   assert(run('S.review.timedOut&&!S.deadline'))
   tap(run,264,590)
   assert(!run('S.review'))
+  tick(1000)
   // 灯油耗尽也先提供双证据，不抢走结局控制权。
   run('S.hp=1;render()')
   pick(run('Array.from({length:8},(_,i)=>i).find(i=>i!==S.bad&&i!==S.second)'))
