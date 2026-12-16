@@ -72,8 +72,14 @@ function art() {
 
 function extras(){btn('午夜拍场 · 68年 / 探价3次',538,()=>{S.night=true;S.active=true;S.life=68;S.deck=drawDeck(midnight);S.looks=-1;log('午夜拍场开槌：68年、探价3次。连续两次放弃，返还3年。')})}
 function purse(){return S.cash||(S.cash=[49,55])}
+function offer(q, i, extra) {
+    return Math.min(purse()[i], 3 + extra + Math.floor(q[S.rivals[i] + 1] * .85));
+}
+function bidRange(q) {
+    return [0, 7].map(extra => Math.max(offer(q, 0, extra), offer(q, 1, extra)));
+}
 function priceFor(q){
-    const offers=S.rivals.map((v,i)=>Math.min(purse()[i],3+rnd(8)+Math.floor(q[v+1]*.85)))
+    const offers = S.rivals.map((_, i) => offer(q, i, rnd(8)));
     S.buyer=offers[0]>=offers[1]?0:1
     return Math.max(...offers)
 }
@@ -220,7 +226,23 @@ function stage(q) {
     }
 }
 
+function lotCatalog() {
+    const lots = S.night ? midnight : pool;
+    box(14, 62, 332, 493, shade, 18);
+    heading('今晚的待拍册', 107);
+    label('收益按 爱情 / 创造 / 见识 排列', 180, 134, 13, dim);
+    deck().slice(S.i).forEach((id, i) => {
+        const [name, ...values] = lots[id], n = S.i + i, y = 161 + i * 37;
+        box(23, y, 314, 31, i ? 'rgba(0,0,0,.24)' : dark, 7);
+        label((n + 1) + '  ' + name, 34, y + 15, 13, ink, 'left', 172, !i);
+        label(values.join(' / '), 239, y + 15, 12, accent, 'right', 63);
+        label(S.wins.includes(n - 3) ? '回响预备' : ['回春','明镜','补缺','普通'][id % 4], 322, y + 15, 11, dim, 'right', 74);
+    });
+    label('回响预备：与已拍下的一件隔三轮，成交后全项 +2。', 180, 546, 11.5, dim, 'center', 304);
+    btn('回到当前拍品', 573, () => { S.catalog = false; }, 18, 324, true);
+}
 function play() {
+    if (S.catalog) return lotCatalog();
     let q = cur(), key = (S.night ? 'n' : 'd') + S.i + '/' + deck()[S.i]
     if (fx.lotKey !== key) { fx.lotKey = key; setFx('flip') }
     // 纯视觉的平滑显示值（不进存档）
@@ -283,11 +305,14 @@ function play() {
     avatar(40, 572, 13, 7, anim('gavel', 1000) < 1 && fx.result === 'win' ? 1 : 0)
     label('槌爷', 40, 591, 10, dim, 'center', 40, true)
     wrap(S.last, 266, 13).slice(0, 2).forEach((l, i, a) => label(l, 64, 576 + (i - (a.length - 1) / 2) * 17, 13, accent, 'left', 272))
-    let rest=deck().slice(S.i+1).map(k=>(S.night?midnight:pool)[k][0]).join('、')
-    if (S.auctionTip) label(S.auctionTip, 180, 611, 12, accent, 'center', 336, true);
-    else if (rest) label('待拍：' + rest, 180, 612, 11, dim, 'center', 330);
+    const [lo, hi] = bidRange(q);
+    const estimate = S.price != null ? '已探价 · 同价对手得手' : '对手估价 ' + lo + (lo === hi ? '' : '–' + hi) + ' 年';
+    if (S.auctionTip) label(S.auctionTip, 180, 599, 12, accent, 'center', 336, true);
+    label(estimate, 22, 615, 11.5, dim, 'left', 166, true);
+    btn('待拍册 · ' + (deck().length - S.i) + ' 件', 602, () => { S.catalog = true; }, 199, 143, false, 24);
     // 圆满线提示渐进披露：首两件教学完整规则，之后只报缺口减负
-    label((S.night?'午夜契约：连弃两次返3年（'+(S.skips||0)+'/2）· ':'')+(S.i<2?'圆满线 三项≥12 · 余寿≥10（缺口 ':'圆满缺口 ')+ '爱'+Math.max(0,12-S.a[0])+' 创'+Math.max(0,12-S.a[1])+' 知'+Math.max(0,12-S.a[2])+(S.i<2?'）':''),180,628,11,dim,'center',336)
+    label((S.night ? '返寿 ' + (S.skips || 0) + '/2 · ' : '圆满缺口 · ') + '爱' + Math.max(0, 12 - S.a[0]) +
+        ' 创' + Math.max(0, 12 - S.a[1]) + ' 知' + Math.max(0, 12 - S.a[2]), 22, 627, 9.5, dim, 'left', 172);
 }
 
 
