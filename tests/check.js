@@ -124,6 +124,7 @@ function run(name, i, mode="经典") {
                 break
             case 6:
                 if (s.review) { tap(590, 264); break }
+                if (s.doorUntil > now) { now = s.doorUntil + 1; f(); break }
                 if (s.bad === -2) {
                     now += 1200;
                     f();

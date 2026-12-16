@@ -162,8 +162,10 @@ function act(r, uid, a, now) {
 function view(r, uid) {
     let i = r.ids.indexOf(uid);
     if (i < 0) throw Error('未加入')
+    const q = eventAt(r)
     return {
         i,
+        effects: r.owner === i && q ? q.slice(3, 5).map(delta => delta.slice()) : null,
         active:r.ids.filter((_,j)=>!r.left?.[j]).length,count:r.ids.length,round: r.turn,
         history: r.history,
         a: r.a,
@@ -173,7 +175,7 @@ function view(r, uid) {
         deadline: r.deadline,
         upcoming:r.owner===i?nextPage(r):null,waiting:!!r.sealed,
         matches:r.matches||0,opened:r.opened||0,reply:r.reply||'',
-        wish:promise(r),fulfilled:r.fulfilled||0,business:r.business||0,q: eventAt(r)?.slice(0, 3) || [],
+        wish:promise(r),fulfilled:r.fulfilled||0,business:r.business||0,q: q?.slice(0, 3) || [],
         phase: r.step === 15 ? 'end' : 'relay'
     }
 }

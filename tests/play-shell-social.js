@@ -1,5 +1,5 @@
 
-function check(name, load, assert) {
+async function check(name, load, assert) {
     const relay = '借我一分钟', party = '全群只有一个正常人'
     const now = 1800000000000, room = 'a'.repeat(32)
     const fixedRandom = value => Object.assign(Object.create(Math), {random:()=>value})
@@ -8,7 +8,7 @@ function check(name, load, assert) {
         Function('module', 'Math', load(game + '/client/rules.js'))(module, fixedRandom(0))
         return module.exports
     }
-    function boot(game, state, collection, random=Math.random) {
+    function boot(game, state, collection, random=Math.random, roomReply) {
         let clock = now, frame, reads = 0, texts = []
         const ops = [], shares = [], handlers = {}, data = {}, location = {hash:'#5'}
         if (state) data[game+'@1'] = JSON.stringify({history:[],clears:0,active:true,...state})
@@ -27,7 +27,7 @@ function check(name, load, assert) {
             setStorageSync:(k,v)=>{data[k]=v},
             shareAppMessage:payload=>{shares.push(payload)},
             onShareAppMessage:cb=>{handlers.share=cb},
-            cloud:{init(){},callFunction:({data})=>{ops.push(data.op);return Promise.resolve({result:{error:'stub ignores state changes'}})}}
+            cloud:{init(){},callFunction:({data})=>{ops.push(data.op);return Promise.resolve({result:roomReply?.(data) || {error:'stub ignores state changes'}})}}
         }
         for (const event of ['TouchStart','TouchMove','TouchEnd','Show','Hide']) wx['on'+event]=cb=>{handlers[event]=cb}
         const app=Function('wx','Date','Math','requestAnimationFrame','location','require',
@@ -70,13 +70,19 @@ function check(name, load, assert) {
         rules.act(state,0,{op:'claim',round:0},now)
         for(let step=0;step<2;step++) rules.act(state,0,{op:'move',round:0,step,v:0},now)
         const r=rules.view(state,0)
-        for(const x of [180,260]) {
-            const app=boot(relay,{room,state:r,letter:{round:r.round,step:r.step,seat:r.i,v:0}})
-            assert(app.texts().some(({s})=>s==='返回修改选择'))
-            app.tap(x,593)
-            assert.deepStrictEqual(app.ops,[], '预测返回不应刷新或退房')
-            assert(!app.saved().letter,'预测返回应回到选择')
-        }
+        const prediction={room,state:r,letter:{round:r.round,step:r.step,seat:r.i,v:0}}
+        const edit=boot(relay,prediction)
+        assert(edit.texts().some(({s})=>s==='返回修改选择'))
+        edit.tap(180,593)
+        assert.deepStrictEqual(edit.ops,[], '预测返回不应刷新或退房')
+        assert(!edit.saved().letter,'预测返回应回到选择')
+
+        const reload=boot(relay,prediction,undefined,undefined,()=>({room,now,state:r}))
+        assert(reload.texts().some(({s})=>s==='刷新进度'))
+        reload.tap(260,593)
+        await new Promise(setImmediate)
+        assert.deepStrictEqual(reload.ops,['read'],'刷新只能读取，不能离房或写入')
+        assert.deepStrictEqual(reload.saved().letter,prediction.letter,'刷新后同一棒的草稿应该保留')
         const app=boot(relay,{room,state:r})
         app.tap(288,580)
         assert(!app.ops.includes('leave'), '首次点离房须先确认')
@@ -110,7 +116,10 @@ function check(name, load, assert) {
     }
 }
 const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path')
-for (const name of ['recommendation','challenge','relay','party']) {
-    check(name, p => fs.readFileSync(path.join(__dirname,'..',p),'utf8'), assert)
-    console.log('通过：'+name)
+async function main() {
+    for (const name of ['recommendation','challenge','relay','party']) {
+        await check(name, p => fs.readFileSync(path.join(__dirname,'..',p),'utf8'), assert)
+        console.log('通过：'+name)
+    }
 }
+main().catch(e=>{console.error(e);process.exitCode=1})

@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机三人轮流拿手机；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
+    help = '同机三人轮流拿手机；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
 
 function fresh() {
     return {}
@@ -306,6 +306,23 @@ function passed(op) {
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
 }
 
+function optionEffects(r, choice, fallback) {
+    const delta = r.effects?.[choice]
+    if (!delta) return fallback // 兼容仍未升级的云端房间及历史存档
+    const changes = delta.flatMap((d, k) => d ? [statMeta[k][0] + (d > 0 ? '+' : '−') + Math.abs(d)] : [])
+    if (delta[0] >= 3) changes.push('另赚2本金')
+    return changes.join(' · ') || '属性不变'
+}
+
+function busyAI(r) {
+    const bot = r.owner < 0 ? (S.nextBot === 2 ? 2 : 1) : r.owner
+    paragraph(playerName(r, bot) + ' 正在接棒，完成这一棒后轮到你。', 420)
+    btn('快进到我接棒', 487, () => {
+        // 一次认领 + 至多三次行动；仍走真实游戏规则，记录也会保留。
+        for (let i = 0; i < 4 && aiTurn(true); i++) {}
+    }, 70, 220, false, 44)
+}
+
 function panel(r) {
     if (S.cover) return curtain()
     lifeScene(r)
@@ -319,14 +336,16 @@ function panel(r) {
         label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,380,13)
         choices([0,1].map(j=>['封存预测 · '+next[j+1],()=>send('move',letter.v,j)]),405)
         btn('不猜，直接交棒',520,()=>send('move',letter.v))
-        btn('返回修改选择', 573, () => { delete S.letter }, 70, 220, false, 40)
+        btn('返回修改选择', 573, () => { delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
+        if (S.room) btn('刷新进度', 573, () => send('read'), 222, 120, false, 40)
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
     heading(cp[0], 316)
     label(cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, cp[4] ? '#ffd166' : dim, 'center', 330)
     relayRow(r)
-    if (r.owner < 0) {
+    if (S.solo && (r.owner > 0 || r.owner < 0 && r.last === r.i)) busyAI(r)
+    else if (r.owner < 0) {
         if (r.last === r.i&&r.active!==1) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
         else {
             btn('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
@@ -338,10 +357,8 @@ function panel(r) {
         btn('时间到，交棒', 414, () => send('read'))
         glyph('moon', 52, 437, 12, accent)
     } else if (r.owner === r.i) {
-        ;[0, 1].forEach(j => bigCard(cp[j + 1], r.waiting?'选完揭晓上一位的预测':r.upcoming?'下一步可以猜接棒人的选择':['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
-        label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · 猜中 '+(r.matches||0)+'/'+(r.opened||0), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
-    } else if (S.solo) {
-        paragraph(playerName(r, r.owner) + ' 正在接棒，选完会自动继续。', 420)
+        ;[0, 1].forEach(j => bigCard(cp[j + 1], optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
+        label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · ' + (r.waiting ? '选完揭晓预测' : r.upcoming ? '本题选完可预测下一棒' : '本棒还剩 ' + (3-r.step%3) + ' 次选择'), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
     if(!S.room)btn('返回首页 · 保留进度',560,()=>{S.active=false;S.paused=true},70,220,false,40)
     
@@ -377,12 +394,12 @@ function invite(id) {
 
 const aiNames = ['稳健派AI', '亲情派AI', '追梦派AI']
 function solo() { S.solo = true; local(3); S.user = 0; S.state = rules.view(S.local, 0); toast('单人模式：亲情派与追梦派 AI 陪你接力') }
-function aiTurn() {
-    if(!S.solo||!S.local||S.end)return
+function aiTurn(fast = false) {
+    if(!S.solo||!S.local||S.end)return false
     const r=S.local,now=Date.now()
     S.user=0;S.cover=false
-    if(r.owner===0||r.step>=15||r.owner<0&&r.last!==0)return
-    if(now<(fx.aiAt||0))return
+    if(r.owner===0||r.step>=15||r.owner<0&&r.last!==0)return false
+    if(!fast && now<(fx.aiAt||0))return false
     fx.aiAt=now+900
     if(r.owner<0){
         const seat=S.nextBot===2?2:1
@@ -394,6 +411,7 @@ function aiTurn() {
         rules.act(r,seat,{op:'move',round:r.turn,step:r.step,guess:r.step%3===2&&r.step<14?rnd(2):undefined,v:rules.prefer(r,seat)},now)
     }
     S.state=rules.view(r,0);S.history=S.state.history;passed('move');save()
+    return true
 }
 function local(n) {
     S.local = rules.create(0);
@@ -432,7 +450,8 @@ function send(op, v,guess) {
         return
     }
     if (!wx.cloud) return toast('请在微信正式 AppID 下接入云开发')
-    let target = S;
+    let target = S, reconcile = false;
+    const canRefresh = (op === 'claim' || op === 'move') && !!S.room
     busy = true;
     pollAt = Date.now() + 8000
     try {
@@ -451,6 +470,7 @@ function send(op, v,guess) {
             if (S !== target) return
             if (!r || r.error) {
                 failures++;
+                reconcile = canRefresh
                 return toast(r?.error || '无法进入房间')
             }
             failures = 0
@@ -464,11 +484,15 @@ function send(op, v,guess) {
             passed(op);
             save()
         }).catch(() => {
+            if (S !== target) return
             failures++;
+            reconcile = canRefresh
             toast('联网失败，请检查云函数部署')
         }).finally(() => {
             busy = false;
             pollAt = Date.now() + Math.min(60000, 6000 * 2 ** Math.min(4, failures))
+            // 不重放可能已写入的动作，只读取房间真值。该 read 不触发第二次补偿。
+            if (reconcile && S === target) send('read')
         })
     } catch (e) {
         busy = false;
@@ -558,20 +582,28 @@ function curtain() {
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
-    c = cv.getContext('2d'),
-    info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
-const W = info.windowWidth,
-    H = info.windowHeight,
-    d = Math.min(info.pixelRatio || 1, 3)
-cv.width = W * d;
-cv.height = H * d
-const safeTop = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
-const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - safeTop) / 628)
-const ox = (W - 360 * scale) / 2,
-    oy = safeTop + (H - safeTop - 628 * scale) / 3
-c.scale(d, d);
-c.translate(ox, oy);
-c.scale(scale, scale)
+    c = cv.getContext('2d')
+let W, H, scale, ox, oy
+function resizeCanvas() {
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    W = info.windowWidth;
+    H = info.windowHeight;
+    const d = Math.min(info.pixelRatio || 1, 3);
+    // 先容纳完整的 360×640，包括贴近底边的说明与操作；坐标按同一安全区回算。
+    const safeTop = Math.min(H - 1, Math.max(info.safeArea?.top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4)
+    const safeBottom = Math.max(safeTop + 1, Math.min(H, info.safeArea?.bottom ?? H))
+    const available = safeBottom - safeTop
+    scale = Math.min(W / 360, available / 640)
+    ox = (W - 360 * scale) / 2
+    oy = safeTop + (available - 640 * scale) / 3
+    cv.width = Math.round(W * d);
+    cv.height = Math.round(H * d)
+    c.setTransform?.(1, 0, 0, 1, 0, 0)
+    c.scale(d, d)
+    c.translate(ox, oy)
+    c.scale(scale, scale)
+}
+resizeCanvas()
 const themes = {
     '如果那天': ['#201c30', '#3c314b'],
     '谁偷了我的时间': ['#0d242d', '#1c414a'],
@@ -840,6 +872,7 @@ function reset() {
 }
 
 function openPage(p) {
+    if (typeof gamePauseClock === 'function') gamePauseClock()
     popup = p;
     page = 0;
     drag = null
@@ -853,6 +886,68 @@ function shelf() {
 
 // ---- 批次0 外壳统一服务：音效/震动/飘字/埋点/广告/分享图（十款共用）----
 let audioCtx=null
+const nativeVoices = {
+    click: [.065, 575, 470],
+    good: [.115, 490, 725],
+    bad: [.105, 340, 220],
+    win: [.165, 590, 880]
+}
+const nativeClips = Object.create(null)
+
+function voiceWav([seconds, from, to]) {
+    // 原创数学合成：单声道 22.05 kHz 16 位 PCM，短促淡入淡出，不依赖下载或第三方素材。
+    const rate = 22050, samples = Math.floor(seconds * rate)
+    const view = new DataView(new ArrayBuffer(44 + samples * 2))
+    const tag = (offset, name) => {
+        for (let i = 0; i < name.length; i++) view.setUint8(offset + i, name.charCodeAt(i))
+    }
+    tag(0, 'RIFF'); view.setUint32(4, view.byteLength - 8, true); tag(8, 'WAVE')
+    tag(12, 'fmt '); view.setUint32(16, 16, true)
+    view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true)
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+    tag(36, 'data'); view.setUint32(40, samples * 2, true)
+    let phase = 0
+    for (let i = 0; i < samples; i++) {
+        const p = i / (samples - 1)
+        const envelope = Math.min(1, i / (rate * .008)) * (1 - p) ** 2
+        phase += 2 * Math.PI * (from + (to - from) * p) / rate
+        view.setInt16(44 + i * 2, Math.round(3600 * envelope * Math.sin(phase)), true)
+    }
+    return view.buffer
+}
+function playNativeVoice(name) {
+    if (!Object.prototype.hasOwnProperty.call(nativeVoices, name) || !wx.createInnerAudioContext) return
+    const reused = name in nativeClips
+    if (!reused) {
+        let clip
+        try {
+            let src = wx.sfxSrc?.[name]
+            if (!src) {
+                const dir = wx.env?.USER_DATA_PATH
+                const fs = wx.getFileSystemManager?.()
+                if (!dir || !fs) { nativeClips[name] = null; return }
+                src = dir + '/tenth-world-sfx-v1-' + name + '.wav'
+                fs.writeFileSync(src, voiceWav(nativeVoices[name]))
+            }
+            clip = wx.createInnerAudioContext()
+            clip.volume = .55
+            nativeClips[name] = clip
+            clip.onError?.(() => {
+                nativeClips[name] = null
+                try { clip.destroy?.() } catch (e) {}
+            })
+            clip.src = src
+        } catch (e) {
+            nativeClips[name] = null
+            try { clip?.destroy?.() } catch (ignored) {}
+            return
+        }
+    }
+    const clip = nativeClips[name]
+    if (clip) { if (reused) clip.stop?.(); clip.play() }
+}
+
 function sfx(name){
  try{
   const AC=typeof AudioContext!=='undefined'?AudioContext:(typeof webkitAudioContext!=='undefined'?webkitAudioContext:null)
@@ -861,7 +956,7 @@ function sfx(name){
    o.frequency.value=f;o.type=name==='bad'?'sawtooth':'sine'
    g.gain.setValueAtTime(.08,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18)
    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.2);return}
-  if(wx.createInnerAudioContext&&wx.sfxSrc&&wx.sfxSrc[name]){const a=wx.createInnerAudioContext();a.src=wx.sfxSrc[name];a.play()}
+  playNativeVoice(name)
  }catch(e){}
 }
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
@@ -1031,11 +1126,12 @@ function render() {
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
         const nw = resultWorld();
-        hit(14, 598, 332, 26, () => {
-            if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
-            else toast('微信版各小游戏正式发布后开放直达');
+        // 网页合集可以直达；独立小程序在配置正式 AppID 前只展示推荐。
+        const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
+        if (inWebCollection) hit(14, 598, 332, 26, () => {
+            location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
         });
-        label('› 另一个小世界：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
+        label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
@@ -1083,6 +1179,17 @@ try {
 if (!S || !Array.isArray(S.history)) {
     S = null;
     reset()
+} else {
+    // 延用 @1 存档，只归整外壳字段，不覆盖单款玩法自己的存档和兼容逻辑。
+    const strings = (items, limit) => Array.isArray(items) ? items.filter(v => typeof v === 'string').slice(0, limit) : []
+    S.history = strings(S.history, RECORD_LIMIT)
+    S.record = strings(S.record, RECORD_LIMIT)
+    S.album = strings(S.album, 18)
+    if (!Number.isSafeInteger(S.clears) || S.clears < 0) S.clears = 0
+    if (S.end != null && (!Array.isArray(S.end) || typeof S.end[0] !== 'string' || typeof S.end[1] !== 'string')) {
+        delete S.end
+        delete S.card
+    }
 }
 
 function xy(p) {
@@ -1107,12 +1214,19 @@ wx.onTouchStart(e => {
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
-wx.onTouchEnd(() => {
+function settlePointer() {
     if (drag) save();
     drag = null
+}
+wx.onTouchEnd(settlePointer)
+wx.onTouchCancel?.(settlePointer)
+wx.onWindowResize?.(() => {
+    settlePointer()
+    resizeCanvas()
+    render()
 })
-wx.onTouchCancel?.(() => drag = null)
 wx.onHide(() => {
+    if (typeof gamePauseClock === 'function') gamePauseClock()
     paused = true;
     drag = null;
     save()

@@ -23,6 +23,7 @@ async function suite(game, vote) {
         })
     }
     const db = {
+        command: {set: value => value}, // 此处按整字段替换；局部更新差异由 cloud-races 覆盖
         collection: () => col,
         runTransaction: async action => action(db)
     }

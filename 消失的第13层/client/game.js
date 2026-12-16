@@ -72,7 +72,7 @@ const legend = [
     '传说碎片 6/6：灯油烧完的人，会成为下一站的一件陈设。'
 ]
 let keepDaily = null, // 每日成绩跨 reset 保留（外壳 reset 只保留 clears/album/record）
-    lastTick = 0
+    clockLive = false
 const objects = ['挂钟', '盆栽', '门牌', '灯罩', '画框', '行李箱', '地毯', '窗户'],
     places = [
         [61, 140, 38, 38],
@@ -459,6 +459,37 @@ function extras() {
     ], 538)
 }
 
+function limitMs() {
+    const seconds = S.i < 4 ? 0 : S.i < 8 ? 20 : 12;
+    return (seconds ? seconds + (S.twin ? 6 : 0) : 0) * 1000;
+}
+function openDoor(key, ms) {
+    S.doorUntil = Date.now() + ms;
+    vFx(key);
+}
+function doorLeft(now = Date.now()) {
+    return Math.max(0, (S.doorUntil || 0) - now);
+}
+function sampleClock(now = Date.now()) {
+    if (S.deadline && clockLive) S.clockLeft = Math.max(0, S.deadline - now - doorLeft(now));
+}
+function resumeClock(now = Date.now()) {
+    if (!S.deadline || clockLive || popup || paused) return;
+    // 旧存档没有活跃剩余时间；没看到的时间不判作超时。
+    const cap = limitMs(), old = S.deadline - now;
+    S.clockLeft = Number.isFinite(S.clockLeft) ? clamp(S.clockLeft, 0, cap) : old > 0 ? Math.min(old, cap) : cap;
+    S.doorUntil = 0; // 重进时房间直接可见，不重复播放一半的开门。
+    S.deadline = now + S.clockLeft;
+    clockLive = true;
+}
+// 外壳在打开弹层、隐藏页面前调用。由下次进入可见游戏时恢复。
+function gamePauseClock() {
+    sampleClock();
+    clockLive = false;
+    S.doorUntil = 0;
+    delete fx.lift;
+    delete fx.door;
+}
 function next() {
     if (S.daily && S.seq) S.bad = S.seq[Math.min(S.i, 11)]
     else if (S.twin) { S.bad = rnd(8); S.second = (S.bad + 1 + rnd(7)) % 8 }
@@ -474,10 +505,11 @@ function next() {
     if (S.twin) S.first = -1
     S.view = false
     S.started = true
-    vFx('lift') // 电梯下行 + 开门转场
-    let limit = S.i < 4 ? 0 : S.i < 8 ? 20 : 12 // 后期站倒计时
-    if (S.twin && limit) limit += 6
-    S.deadline = limit ? Date.now() + limit * 1000 : 0
+    openDoor('lift', 980);
+    S.clockLeft = limitMs();
+    const limit = S.clockLeft / 1000;
+    clockLive = true;
+    S.deadline = limit ? S.doorUntil + S.clockLeft : 0;
     if (S.i === 4) toast('电梯加速下坠：每站限时 ' + limit + ' 秒，回看预算减少')
     if (S.i === 8) toast('更深了：每站限时 ' + limit + ' 秒，记忆只能靠自己')
 }
@@ -535,6 +567,8 @@ function resolve(ok, timedOut, picked = -2) {
         (ids.length ? ids.map(id => exhibits[gallery][id]).join('和') + '变了' : '房间如常') + '——' + clues.join(' / ');
     log('第' + (++S.i) + '站 ' + S.last);
     S.deadline = 0;
+    S.clockLeft = 0;
+    S.doorUntil = 0;
     S.view = false;
     if (!ok || S.twin) {
         S.review = {ids, gallery, clues, picked, ok, timedOut, baseline:false};
@@ -582,6 +616,7 @@ function reviewRound() {
 }
 
 function guess(i) {
+    if (doorLeft() || S.review || S.view) return;
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
     if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
@@ -589,15 +624,15 @@ function guess(i) {
 }
 
 function tick() {
-    let now = Date.now()
-    if (lastTick && now - lastTick > 1500 && S.deadline) S.deadline += now - lastTick // 菜单/切后台期间不偷走倒计时
-    lastTick = now
+    const now = Date.now();
     if (S.review) return;
+    resumeClock(now);
+    sampleClock(now);
     if (S.bad === -2 && now >= S.wait) {
         S.bad = S.reveal;
         nextAfterReveal();
         save()
-    } else if (S.deadline && S.bad !== -2 && now >= S.deadline) {
+    } else if (S.deadline && !doorLeft(now) && S.bad !== -2 && now >= S.deadline) {
         resolve(false, true)
         save()
     }
@@ -605,6 +640,8 @@ function tick() {
 
 function play() {
     if (S.review) return reviewRound();
+    resumeClock();
+    const opening = doorLeft() > 0;
     // 顶部楼层牌（标题与菜单之间）
     box(146, 43, 68, 17, 'rgba(12,11,22,.85)', 8)
     label((S.view ? '原图' : Math.sin(T * 29) > .96 ? '▲ 13F' : '▲ 12F'), 180, 52, 11,
@@ -668,15 +705,18 @@ function play() {
     }
     liftOverlay()
     hud()
-    let remain = S.deadline ? Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000)) : 0
-    if (S.deadline) { // 限时燃烧条
-        const limit = (S.i < 8 ? 20 : 12) + (S.twin ? 6 : 0),
-            frac = Math.max(0, (S.deadline - Date.now()) / (limit * 1000))
+    const left = S.deadline ? (clockLive ? Math.max(0, S.deadline - Date.now() - doorLeft()) : S.clockLeft || 0) : 0;
+    const remain = Math.ceil(left / 1000);
+    if (S.deadline) { // 开门期间保留完整的燃烧条
+        const frac = left / Math.max(1, limitMs());
         vBar(18, 527, 324, 4, frac, remain <= 5 ? (Math.sin(T * 10) > 0 ? '#ff5a4e' : '#ff9a3c') : '#ffca7a')
     }
-    if (S.view) btn(S.arriving?'记住了，开始计时':S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
+    if (opening) {
+        box(18, 533, 324, 46, shade, 12);
+        label('电梯门开启中 · 不扣观察时间', 180, 556, 14, accent);
+    } else if (S.view) btn(S.arriving?'记住了，开始计时':S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
         if (S.arriving||(!S.started && !S.i)){S.arriving=false;next()}
-        else { S.view = false; vFx('door') }
+        else { S.view = false; openDoor('door', 560); if (S.deadline) S.deadline += 560; }
     }, 18, 324, true)
     else {
         places.forEach(([x, y, w, h], i) => hit(x - w, y - h, w * 2, h * 2, () => guess(i)))
@@ -687,32 +727,41 @@ function play() {
                 S.view = true;
                 S.peekUsed++;
                 S.peek = peekLeft()
-                fxSfx('click'); vFx('door')
+                fxSfx('click'); openDoor('door', 560); if (S.deadline) S.deadline += 560;
             }]
         ], 533)
     }
     label(S.view
         ? '记住八件陈设的位置与颜色' + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
-        : mood[Math.min(11, S.i)] + (remain ? '（' + remain + ' 秒）' : ''),
+        : (!S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
+            mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
         180, 604, 13.5, remain && remain <= 5 ? '#ff8a7a' : dim)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
-    c = cv.getContext('2d'),
-    info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
-const W = info.windowWidth,
-    H = info.windowHeight,
-    d = Math.min(info.pixelRatio || 1, 3)
-cv.width = W * d;
-cv.height = H * d
-const safeTop = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
-const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - safeTop) / 628)
-const ox = (W - 360 * scale) / 2,
-    oy = safeTop + (H - safeTop - 628 * scale) / 3
-c.scale(d, d);
-c.translate(ox, oy);
-c.scale(scale, scale)
+    c = cv.getContext('2d')
+let W, H, scale, ox, oy
+function resizeCanvas() {
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    W = info.windowWidth;
+    H = info.windowHeight;
+    const d = Math.min(info.pixelRatio || 1, 3);
+    // 先容纳完整的 360×640，包括贴近底边的说明与操作；坐标按同一安全区回算。
+    const safeTop = Math.min(H - 1, Math.max(info.safeArea?.top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4)
+    const safeBottom = Math.max(safeTop + 1, Math.min(H, info.safeArea?.bottom ?? H))
+    const available = safeBottom - safeTop
+    scale = Math.min(W / 360, available / 640)
+    ox = (W - 360 * scale) / 2
+    oy = safeTop + (available - 640 * scale) / 3
+    cv.width = Math.round(W * d);
+    cv.height = Math.round(H * d)
+    c.setTransform?.(1, 0, 0, 1, 0, 0)
+    c.scale(d, d)
+    c.translate(ox, oy)
+    c.scale(scale, scale)
+}
+resizeCanvas()
 const themes = {
     '如果那天': ['#201c30', '#3c314b'],
     '谁偷了我的时间': ['#0d242d', '#1c414a'],
@@ -981,6 +1030,7 @@ function reset() {
 }
 
 function openPage(p) {
+    if (typeof gamePauseClock === 'function') gamePauseClock()
     popup = p;
     page = 0;
     drag = null
@@ -994,6 +1044,68 @@ function shelf() {
 
 // ---- 批次0 外壳统一服务：音效/震动/飘字/埋点/广告/分享图（十款共用）----
 let audioCtx=null
+const nativeVoices = {
+    click: [.065, 575, 470],
+    good: [.115, 490, 725],
+    bad: [.105, 340, 220],
+    win: [.165, 590, 880]
+}
+const nativeClips = Object.create(null)
+
+function voiceWav([seconds, from, to]) {
+    // 原创数学合成：单声道 22.05 kHz 16 位 PCM，短促淡入淡出，不依赖下载或第三方素材。
+    const rate = 22050, samples = Math.floor(seconds * rate)
+    const view = new DataView(new ArrayBuffer(44 + samples * 2))
+    const tag = (offset, name) => {
+        for (let i = 0; i < name.length; i++) view.setUint8(offset + i, name.charCodeAt(i))
+    }
+    tag(0, 'RIFF'); view.setUint32(4, view.byteLength - 8, true); tag(8, 'WAVE')
+    tag(12, 'fmt '); view.setUint32(16, 16, true)
+    view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true)
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+    tag(36, 'data'); view.setUint32(40, samples * 2, true)
+    let phase = 0
+    for (let i = 0; i < samples; i++) {
+        const p = i / (samples - 1)
+        const envelope = Math.min(1, i / (rate * .008)) * (1 - p) ** 2
+        phase += 2 * Math.PI * (from + (to - from) * p) / rate
+        view.setInt16(44 + i * 2, Math.round(3600 * envelope * Math.sin(phase)), true)
+    }
+    return view.buffer
+}
+function playNativeVoice(name) {
+    if (!Object.prototype.hasOwnProperty.call(nativeVoices, name) || !wx.createInnerAudioContext) return
+    const reused = name in nativeClips
+    if (!reused) {
+        let clip
+        try {
+            let src = wx.sfxSrc?.[name]
+            if (!src) {
+                const dir = wx.env?.USER_DATA_PATH
+                const fs = wx.getFileSystemManager?.()
+                if (!dir || !fs) { nativeClips[name] = null; return }
+                src = dir + '/tenth-world-sfx-v1-' + name + '.wav'
+                fs.writeFileSync(src, voiceWav(nativeVoices[name]))
+            }
+            clip = wx.createInnerAudioContext()
+            clip.volume = .55
+            nativeClips[name] = clip
+            clip.onError?.(() => {
+                nativeClips[name] = null
+                try { clip.destroy?.() } catch (e) {}
+            })
+            clip.src = src
+        } catch (e) {
+            nativeClips[name] = null
+            try { clip?.destroy?.() } catch (ignored) {}
+            return
+        }
+    }
+    const clip = nativeClips[name]
+    if (clip) { if (reused) clip.stop?.(); clip.play() }
+}
+
 function sfx(name){
  try{
   const AC=typeof AudioContext!=='undefined'?AudioContext:(typeof webkitAudioContext!=='undefined'?webkitAudioContext:null)
@@ -1002,7 +1114,7 @@ function sfx(name){
    o.frequency.value=f;o.type=name==='bad'?'sawtooth':'sine'
    g.gain.setValueAtTime(.08,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18)
    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.2);return}
-  if(wx.createInnerAudioContext&&wx.sfxSrc&&wx.sfxSrc[name]){const a=wx.createInnerAudioContext();a.src=wx.sfxSrc[name];a.play()}
+  playNativeVoice(name)
  }catch(e){}
 }
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
@@ -1172,11 +1284,12 @@ function render() {
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
         const nw = resultWorld();
-        hit(14, 598, 332, 26, () => {
-            if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
-            else toast('微信版各小游戏正式发布后开放直达');
+        // 网页合集可以直达；独立小程序在配置正式 AppID 前只展示推荐。
+        const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
+        if (inWebCollection) hit(14, 598, 332, 26, () => {
+            location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
         });
-        label('› 另一个小世界：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
+        label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
@@ -1224,6 +1337,17 @@ try {
 if (!S || !Array.isArray(S.history)) {
     S = null;
     reset()
+} else {
+    // 延用 @1 存档，只归整外壳字段，不覆盖单款玩法自己的存档和兼容逻辑。
+    const strings = (items, limit) => Array.isArray(items) ? items.filter(v => typeof v === 'string').slice(0, limit) : []
+    S.history = strings(S.history, RECORD_LIMIT)
+    S.record = strings(S.record, RECORD_LIMIT)
+    S.album = strings(S.album, 18)
+    if (!Number.isSafeInteger(S.clears) || S.clears < 0) S.clears = 0
+    if (S.end != null && (!Array.isArray(S.end) || typeof S.end[0] !== 'string' || typeof S.end[1] !== 'string')) {
+        delete S.end
+        delete S.card
+    }
 }
 
 function xy(p) {
@@ -1248,12 +1372,19 @@ wx.onTouchStart(e => {
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
-wx.onTouchEnd(() => {
+function settlePointer() {
     if (drag) save();
     drag = null
+}
+wx.onTouchEnd(settlePointer)
+wx.onTouchCancel?.(settlePointer)
+wx.onWindowResize?.(() => {
+    settlePointer()
+    resizeCanvas()
+    render()
 })
-wx.onTouchCancel?.(() => drag = null)
 wx.onHide(() => {
+    if (typeof gamePauseClock === 'function') gamePauseClock()
     paused = true;
     drag = null;
     save()

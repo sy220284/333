@@ -32,6 +32,11 @@ try{
  run('tests/play-shell-social.js')
  run('tests/play-marquee.js')
  run('tests/secondary.js')
+ run('tests/play-marquee-round2.js')
+ run('tests/secondary-round2.js')
+ run('tests/play-browser-resize.js')
+ run('tests/play-native-audio.js')
+ run('tests/cloud-races.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})
