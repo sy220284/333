@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机三人传递，单人模式有两位 AI 队友，好友房至少两人轮换。\n每棒第三步可以先猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。每棒最后的选择会给下一棒留下约定。三次选择结束时指定属性净增至少 3，再奖励 3。单次积蓄增加至少 3，另得 2 本金。抢到接力棒后，在一分钟内作出最多三次选择；不能连续接棒，超时未完成的选择留给下一人。\n每棒末次选择留下约定，下一棒对应属性净增 3 可获额外 3 点。单次收入至少 3 时再奖 2 点本金。人生胶片共 15 站，从六岁走到八十岁。早年的选择会在多年后回响，积蓄不足时需要牺牲梦想来还债。\n结局后可翻看所有玩家共同写成的人生小传。联网时自动同步，也可手动刷新。'
+    help = '同机三人轮流拿手机；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
 
 function fresh() {
     return {}
@@ -319,8 +319,8 @@ function panel(r) {
         label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,380,13)
         choices([0,1].map(j=>['封存预测 · '+next[j+1],()=>send('move',letter.v,j)]),405)
         btn('不猜，直接交棒',520,()=>send('move',letter.v))
-        btn('返回修改选择',573,()=>{delete S.letter},70,220,false,40)
-        return
+        btn('返回修改选择', 573, () => { delete S.letter }, 70, 220, false, 40)
+        return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
     heading(cp[0], 316)
@@ -340,6 +340,8 @@ function panel(r) {
     } else if (r.owner === r.i) {
         ;[0, 1].forEach(j => bigCard(cp[j + 1], r.waiting?'选完揭晓上一位的预测':r.upcoming?'下一步可以猜接棒人的选择':['选了就不能回头', '另一条路，也自有风景'][j], 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
         label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · 猜中 '+(r.matches||0)+'/'+(r.opened||0), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
+    } else if (S.solo) {
+        paragraph(playerName(r, r.owner) + ' 正在接棒，选完会自动继续。', 420)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
     if(!S.room)btn('返回首页 · 保留进度',560,()=>{S.active=false;S.paused=true},70,220,false,40)
     
@@ -349,10 +351,12 @@ const rules = require('./rules')
 let busy = false,
     cloudReady = false,
     pollAt = 0,
-    failures = 0
+    failures = 0,
+    leaveRoomConfirm = null
 
 function tick() {
     aiTurn();
+    if (S.room === leaveRoomConfirm) return
     if (S.room && S.state && !busy && !S.invitation && Date.now() > pollAt) {
         let r = S.state
         if (r.owner === r.i && remaining() > 0 || r.phase === 'vote' && !r.voted && remaining() > 0) return
@@ -484,9 +488,9 @@ function enter() {
         bigCard('取消', '先让胶片停一停', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', '#8ecae6', 1)
         return
     }
-    bigCard('单人模式 · AI队友', '亲情派与追梦派陪你接力', 380, solo, 'star', accent, 0)
-    bigCard('同机传递 · ' + seats + ' 人', '一台手机，三个人过一生', 435, () => local(seats), 'phone', '#ffd166', 1)
-    bigCard('微信好友 · 创建房间', '拉好友一起续写人生', 490, () => send('create'), 'heart', '#8ecae6', 2)
+    bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
+    bigCard('同机传递 · ' + seats + ' 人', '一台手机，轮到谁就交给谁', 435, () => local(seats), 'phone', '#ffd166', 1)
+    bigCard('微信好友 · 创建房间', '发出邀请，好友可在线接棒', 490, () => send('create'), 'heart', '#8ecae6', 2)
     label('好友房间保留 24 小时，需要已部署云开发', 180, 580, 13, dim)
 }
 
@@ -496,10 +500,24 @@ function play() {
         return
     }
     if (!S.state || S.invitation) return enter()
-    panel(S.state)
-    if (S.room && !S.end) row([
+    if (S.room && leaveRoomConfirm === S.room) {
+        heading('确认离开房间', 278)
+        paragraph('如果你正持有接力棒，离开后会释放给其他人。房间内的人生进度会保留。', 334)
+        row([
+            ['留在房间', () => { leaveRoomConfirm = null }],
+            ['确认离开', () => {
+                if (busy) return toast('房间正在同步，请稍等再离开')
+                leaveRoomConfirm = null;
+                send('leave')
+            }]
+        ], 400)
+        return
+    }
+    const ownsBottom = panel(S.state)
+    if (S.room && !S.end && !ownsBottom) row([
         ['邀请好友', share],
-        ['刷新进度', () => send('read')],['离开房间',()=>send('leave')]
+        ['刷新进度', () => send('read')],
+        ['离开房间', () => { leaveRoomConfirm = S.room }]
     ], 558)
 }
 
@@ -764,17 +782,24 @@ function toast(s) {
 
 // 合集导流数据：十个小世界 + 一句话钩子（结局页推荐用）
 const WORLDS = [['如果那天', '双线人生，日记交换'], ['谁偷了我的时间', '四季钟楼，查贼指认'], ['全群只有一个正常人', '五轮暗投，谁是显眼包'], ['我死后成了祖宗', '托梦十二代，香火传家'], ['借我一分钟', '六十秒接棒过一生'], ['消失的第13层', '别相信你的记忆'], ['万物有价', '用寿命拍下十件人生'], ['今天轮到你当神', '两岸祈愿，一念百年'], ['未来的我正在求救', '三条时间线，一句假话'], ['你画的它活了', '随手一笔，它活过来赛跑']]
-function nextWorld() {
+function resultWorld() {
+    const previous = WORLDS.find(([name]) => name === S.resultWorld && name !== title)
+    if (previous) return previous
     let col = {}
-    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') } catch (e) {}
+    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') || {} } catch (e) {}
     let pool = WORLDS.filter(([n]) => n !== title && !(col[n] || []).length)
     if (!pool.length) pool = WORLDS.filter(([n]) => n !== title)
-    return pool[rnd(pool.length)]
+    const world = pool[rnd(pool.length)];
+    S.resultWorld = world[0];
+    save()
+    return world
 }
 
+// 20 席 × 6 轮 + 加赛标记和结语共 128 行。
+const RECORD_LIMIT = 160
 function log(s) {
     S.history.unshift(s);
-    S.history.length = Math.min(S.history.length, 120)
+    S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
 function save() {
@@ -795,7 +820,7 @@ function finish(s, desc) {
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
-    S.record = S.history.slice(0, 120);
+    S.record = S.history.slice(0, RECORD_LIMIT);
     save()
 }
 
@@ -970,13 +995,13 @@ function home(){
  else btn('上局回顾',538,()=>openPage('结局收藏'))
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
-function share() {
-    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+function shareQuery() {
+    return S.end ? S.card?.query || '' : S.room ? 'room=' + S.room : ''
+}
 
-    wx.shareAppMessage({
-        title: shareText(),
-        query: S.room && !S.end ? 'room=' + S.room : ''
-    })
+function share() {
+    if (S.end) return shareCard(S.card?.title || S.end[0], S.card?.lines || wrap(S.end[1], 270, 15).slice(0, 5), shareQuery())
+    wx.shareAppMessage({title: shareText(), query: shareQuery()})
 }
 
 function shareText() {
@@ -1000,12 +1025,12 @@ function render() {
         if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
-            ['分享结局', share],
+            [S.card?.action || '分享结局', share],
             ['再来一局', reset]
         ], 524);
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
-        let nw = nextWorld();
+        const nw = resultWorld();
         hit(14, 598, 332, 26, () => {
             if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
             else toast('微信版各小游戏正式发布后开放直达');
@@ -1102,7 +1127,7 @@ wx.showShareMenu?.({
 });
 wx.onShareAppMessage?.(() => ({
     title: shareText(),
-    query: S.room && !S.end ? 'room=' + S.room : ''
+    query: shareQuery()
 }))
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
