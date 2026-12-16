@@ -251,7 +251,7 @@ function play() {
         c.globalAlpha = 1
     })
     label(['回春 · 成交返还 3 年','明镜 · 成交多一次探价','补缺 · 成交前最低项 +2',lore[q[0]]||'无印 · 普通拍品'][seal()],180,366,13,accent)
-    heading('出价 ' + S.bid + ' 年', 394)
+    label('出价 ' + S.bid + ' 年', 180, 396, 21, accent, 'center', 322, true)
     // 寿命条：扣减时白色残影滑落，低寿变红脉冲
     iconHeart(46, 419, 10, S.life <= 15 ? '#ff8a7a' : '#ef8e86')
     label('余寿', 76, 419, 12.5, dim, 'center', 40, true)
@@ -260,11 +260,10 @@ function play() {
     line(96 + 196 * 10 / 80, 410, 96 + 196 * 10 / 80, 427, '#ff8a7a', 2)
     label(S.life + ' 年', 318, 419, 13, S.life <= 15 ? '#ff8a7a' : ink, 'center', 52, true)
     row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => { S.bid = clamp(S.bid + v, 1, S.life - 1); setFx('bidChg') }]), 433)
-    row([
-        ['落槌！', () => bid(S.bid)],
-        ['放弃这件', () => bid(0)]
-    ], 501);
-    drawHammer(48, 526 + Math.sin(T * 3) * 2, -.7, .85)
+    // 主行动线：落槌高亮放大（本局核心决策），放弃次级——视觉权重对齐行动权重
+    btn('落槌！', 495, () => bid(S.bid), 18, 164, true, 54)
+    btn('放弃这件', 495, () => bid(0), 190, 152, false, 54)
+    drawHammer(48, 521 + Math.sin(T * 3) * 2, -.7, .85)
     // 槌爷台词气泡
     box(14, 554, 332, 44, shade, 14)
     avatar(40, 572, 13, 7, anim('gavel', 1000) < 1 && fx.result === 'win' ? 1 : 0)
@@ -272,7 +271,8 @@ function play() {
     wrap(S.last, 266, 13).slice(0, 2).forEach((l, i, a) => label(l, 64, 576 + (i - (a.length - 1) / 2) * 17, 13, accent, 'left', 272))
     let rest=deck().slice(S.i+1).map(k=>(S.night?midnight:pool)[k][0]).join('、')
     if(rest)label('待拍：'+rest,180,612,11,dim,'center',330)
-    label((S.night?'午夜契约：连弃两次返3年（'+(S.skips||0)+'/2）· ':'')+'圆满线 三项≥12 · 余寿≥10（缺口 爱'+Math.max(0,12-S.a[0])+' 创'+Math.max(0,12-S.a[1])+' 知'+Math.max(0,12-S.a[2])+'）',180,628,11,dim,'center',336)
+    // 圆满线提示渐进披露：首两件教学完整规则，之后只报缺口减负
+    label((S.night?'午夜契约：连弃两次返3年（'+(S.skips||0)+'/2）· ':'')+(S.i<2?'圆满线 三项≥12 · 余寿≥10（缺口 ':'圆满缺口 ')+ '爱'+Math.max(0,12-S.a[0])+' 创'+Math.max(0,12-S.a[1])+' 知'+Math.max(0,12-S.a[2])+(S.i<2?'）':''),180,628,11,dim,'center',336)
 }
 
 
