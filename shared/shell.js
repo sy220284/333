@@ -222,6 +222,16 @@ function toast(s) {
     until = Date.now() + 2000
 }
 
+// 合集导流数据：十个小世界 + 一句话钩子（结局页推荐用）
+const WORLDS = [['如果那天', '双线人生，日记交换'], ['谁偷了我的时间', '四季钟楼，查贼指认'], ['全群只有一个正常人', '五轮暗投，谁是显眼包'], ['我死后成了祖宗', '托梦十二代，香火传家'], ['借我一分钟', '六十秒接棒过一生'], ['消失的第13层', '别相信你的记忆'], ['万物有价', '用寿命拍下十件人生'], ['今天轮到你当神', '两岸祈愿，一念百年'], ['未来的我正在求救', '三条时间线，一句假话'], ['你画的它活了', '随手一笔，它活过来赛跑']]
+function nextWorld() {
+    let col = {}
+    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') } catch (e) {}
+    let pool = WORLDS.filter(([n]) => n !== title && !(col[n] || []).length)
+    if (!pool.length) pool = WORLDS.filter(([n]) => n !== title)
+    return pool[rnd(pool.length)]
+}
+
 function log(s) {
     S.history.unshift(s);
     S.history.length = Math.min(S.history.length, 120)
@@ -422,7 +432,14 @@ function render() {
             ['分享结局', share],
             ['再来一局', reset]
         ], 524);
-        label('已收集 ' + (S.album || []).length + ' 种结局', 180, 604, 14, accent)
+        label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
+        // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
+        let nw = nextWorld();
+        hit(14, 598, 332, 26, () => {
+            if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
+            else toast('微信版各小游戏正式发布后开放直达');
+        });
+        label('› 另一个小世界：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
