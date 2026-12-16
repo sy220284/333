@@ -1,7 +1,7 @@
 const title = "如果那天"
 const accent = '#ffb986',
     intro = '一张车票，两种人生。\n今夜，把日记递给另一个你。',
-    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。\n三项数值是积蓄、亲密和自由，左右对照着涨落。积蓄不足会消耗自由，太孤单会影响下一次选择。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n过去的选择会在多年后回响成一件记忆物。结局由各自最深的牵挂决定，记录里保留两个人的日记。'
+    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。\n三项数值是积蓄、亲密和自由，左右对照着涨落。积蓄不足会消耗自由，太孤单会影响下一次选择。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n过去的选择会在多年后回响成一件记忆物。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
 // —— 双线日记文案：每站题面（日记体）+ 选项 + 选项后果短文 ——
 const years = [
     [17, '十七岁。校报只剩最后一版，编辑在等我。', '把我的小说登上去', '替同桌登寻人启事', [0, 0, 3],
@@ -132,6 +132,8 @@ let prevA = null,
 
 function fresh() {
     return {
+        // 只保留上次通关的分岔点，不把收藏、旧结局或后续选择卷回去。
+        replay: S?.end ? S.stops : S?.replay,
         i: 0,
         a: [5, 5, 5],
         b: [5, 5, 5],
@@ -162,15 +164,45 @@ function ending(a) {
     return ['守住一方屋檐', '灯火可亲', '浪迹天涯'][a.indexOf(Math.max(...a))]
 }
 
-function extras() {
-    btn('另一段人生  ·  守塔人的日记', 538, () => {
-        S.island = true;
-        S.active = true;
-        lastCons = '';
-        lastChoice = -1;
-        prevA = prevB = null;
-        setFx('choice')
+function markStop() {
+    if (S.i !== 5 && S.i !== 9) return
+    S.stops = S.stops || {}
+    S.stops[S.i] = {
+        i: S.i, island: !!S.island, swap: S.swap,
+        a: S.a.slice(), b: S.b.slice(), path: S.path.slice(), history: S.history.slice()
+    }
+}
+
+function rewrite(i) {
+    const saved = S.replay[i]
+    // 回到交换前。第六站重写后，不再保留原路线的第十站。
+    S.stops = i === 9 ? {...S.replay} : {5: saved}
+    Object.assign(S, saved, {
+        active: true, a: saved.a.slice(), b: saved.b.slice(),
+        path: saved.path.slice(), history: saved.history.slice()
     })
+    clearPage()
+    toast('回到第' + (i + 1) + '站 · 这次要交换吗？')
+}
+
+function clearPage() {
+    lastCons = ''
+    lastChoice = -1
+    prevA = prevB = swapFrom = null
+    setFx('choice')
+}
+
+function extras() {
+    const startIsland = () => {
+        S.island = true
+        S.active = true
+        clearPage()
+    }
+    const stops = [5, 9].filter(i => S.replay?.[i])
+    if (!stops.length) return btn('另一段人生  ·  守塔人的日记', 538, startIsland)
+    row([['守塔人日记', startIsland], ...stops.map(i => [
+        i === 5 ? '改写第六站' : '改写第十站', () => rewrite(i)
+    ])], 538)
 }
 // 每个回响读取自己那条人生的经历，两页可以面对不同的事件。
 const echoes=[
@@ -463,11 +495,11 @@ function drawBars() {
         prevB = S.b.slice()
     }
     let p = easeOut(anim('stats', 820));
-    if (S.stage === 0 && !S.__taught) { // 首局一次性：报出三项数值名，之后靠图标记忆
+    if (S.i === 0 && !S.__taught) { // 首局一次性：报出三项数值名，之后靠图标记忆
         S.__taught = true;
         toast('三项数值：积蓄 · 亲密 · 自由')
     }
-    [
+    ;[
         [S.a, prevA, 14, '你', '#ffe9b8'],
         [S.b, prevB, 188, '另一个你', '#cfd8ec']
     ].forEach(([a, prev, x, who, col]) => {
@@ -481,7 +513,8 @@ function drawBars() {
             let d = v - prev[i];
             if (d && anim('stats', 1500) < 1) {
                 c.globalAlpha = 1 - anim('stats', 1500);
-                label((d > 0 ? '+' : '') + d + (S.stage < 6 ? ' ' + statNames[i] : ''), x + 140, y - 5, 10.5, d > 0 ? '#9fe08a' : '#ff9d8a', 'center', 62, true);
+                box(x + 59, y - 2, 66, 12, '#151429', 4);
+                label((d > 0 ? '+' : '') + d + (S.i < 6 ? ' ' + statNames[i] : ''), x + 92, y + 4, 10.5, d > 0 ? '#9fe08a' : '#ff9d8a', 'center', 62, true);
                 c.globalAlpha = 1
             }
         })
@@ -514,6 +547,7 @@ function go(k) {
     burst(k === 0 ? 94 : 266, 150, k === 0 ? accent : '#cfd8ec', 16);
     toast(statNames.map((n, i) => n + (S.a[i] >= before[i] ? '+' : '') + (S.a[i] - before[i])).join('    '));
     log(q[0] + '岁 · 我' + q[k + 2] + '。' + lastCons + '另一个我' + other[3 - k] + '。');
+    markStop()
     floatText(k ? '另一页也在继续写' : '日记翻过一页', accent)
     if (S.i === years.length) {
         until = 0;
@@ -524,6 +558,7 @@ function go(k) {
 }
 
 function play() {
+    if (!S.i && lastChoice >= 0) clearPage()
     if (!booted) {
         booted = true;
         setFx('choice')

@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线的证词——其中一条在说谎——选择能让因果闭合的行动。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线的证词——其中一条在说谎——选择能让因果闭合的行动。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -71,29 +71,100 @@ function makeOrder() {
     })
 }
 
-// 每轮有一对相反的证词，其中恰好一句为真，第三句必须为真。
-function lostCity(){
-    return [
-        ['哪条街会在午夜消失？',['白塔街','槐树街','井南街']],
-        ['沿街走，在哪间店接头？',['旧书铺','钟表行','照相馆']],
-        ['谁知道避难所的位置？',['快递员','店主','钢琴师']],
-        ['带走哪件信物？',['蓝雨衣','红围巾','白手套']],
-        ['在哪个入口等我？',['北门','西门','南门']],
-        ['救援船几点离岸？',['23:40','23:50','23:55']]
-    ].map(([question,options])=>{
-        const answer=rnd(3), other=(answer+1+rnd(2))%3, third=3-answer-other
-        const claim=(id)=>[options[id]+'，我敢肯定。','档案指向'+options[id]+'。','录音提到的是'+options[id]+'。'][rnd(3)]
-        const pair=rnd(2)?[claim(other),'已排除'+options[other]+'。']:
-            ['只能在'+options[answer]+'和'+options[other]+'里选。','只有'+options[third]+'符合。']
-        pair.splice(rnd(3),0,claim(answer))
-        return [question,...pair,options,answer,'相反两句抵消，剩下的是'+options[answer]]
-    })
+// 午夜失城：第 0~6 格沿用旧存档的题面、证词、选项、答案和解析；第 7/8 格是提示和已知事实。
+// 各轮只对当前三份证词计算真假，上一轮确认过的事实可信。
+function lostCity(seed = rnd(0x100000000)) {
+    // 不受画面特效消耗的随机数影响；同一个种子生成完全相同的六份卷宗。
+    function draw(n) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        return Math.floor(seed / 0x100000000 * n)
+    }
+    function shuffle(items) {
+        const a = items.slice()
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = draw(i + 1)
+            ;[a[i], a[j]] = [a[j], a[i]]
+        }
+        return a
+    }
+
+    const rounds = []
+    const ranks = [0, 1, 2]
+    const orders = [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]
+    function add(question, fact, options, worlds, clues, select, hint, why) {
+        // 枚举三选一或三项全排列，验证唯一解；答案由证词求出，不单独抽签。
+        const valid = worlds.filter(w => clues.filter(([, test]) => test(w)).length === 2)
+        if (valid.length !== 1) throw Error('失城卷宗无唯一解：' + question)
+        const answer = select(valid[0])
+        rounds.push([question, ...shuffle(clues.map(([line]) => line)), options, answer,
+            why + '：' + options[answer], hint, fact])
+        return options[answer]
+    }
+
+    const streets = shuffle(['白塔街', '槐树街', '井南街'])
+    const street = add('哪条街会在午夜消失？', '市政警报 · 只有一条街会消失', streets, ranks, [
+        [streets[1] + '会消失。', i => i === 1],
+        [streets[1] + '不会消失。', i => i !== 1],
+        ['要消失的是' + streets[0] + '。', i => i === 0]
+    ], i => i, '相反两句必有一假，核对剩下那句', '排除矛盾对后剩下')
+
+    const shops = shuffle(['旧书铺', '钟表行', '照相馆'])
+    const map = shuffle(streets)
+    const shop = add(street + '上是哪间店？', '三店各占一街 · ' + map.join('、'), shops, orders, [
+        [shops[0] + '在' + map[1] + '。', p => p[0] === 1],
+        [shops[1] + '不在' + map[1] + '。', p => p[1] !== 1],
+        [shops[2] + '在' + map[2] + '。', p => p[2] === 2]
+    ], p => p.indexOf(map.indexOf(street)), '把三店分给三街，同一条街不能有两店', shops[2] + '在' + map[0])
+
+    const people = shuffle(['快递员', '店主', '钢琴师'])
+    const rank = draw(3), arrival = '第' + '一二三'[rank] + '个到店'
+    const guide = add('谁' + arrival + '？', shop + '目击记录 · 三人先后到达', people, orders, [
+        [people[0] + '比' + people[1] + '早。', p => p[0] < p[1]],
+        [people[0] + '比' + people[2] + '早。', p => p[0] < p[2]],
+        [people[2] + '不是最早的。', p => p[2] !== 0]
+    ], p => p.indexOf(rank), '若两句「早」都为真，会有几句真话？',
+        [people[1], people[0], people[2]].join('→'))
+
+    const items = shuffle(['蓝雨衣', '红围巾', '白手套'])
+    const fakeGuide = people.filter(n => n !== guide)[draw(2)]
+    const item = add(guide + '带走哪件信物？', '已核实 · ' + guide + arrival, items, ranks, [
+        [fakeGuide + arrival + '。', () => fakeGuide === guide],
+        ['没带走' + items[0] + '。', i => i !== 0],
+        ['没带走' + items[2] + '。', i => i !== 2]
+    ], i => i, '先用上一份卷宗核对到店顺序', '到店证词是假，两项排除后剩')
+
+    const tokens = shuffle(items)
+    const gates = shuffle(['北门', '西门', '南门'])
+    const gate = add(item + '送到了哪一门？', '一门一物 · ' + [...gates, gates[0]].join('→'), gates, orders, [
+        [tokens[0] + '的下一门是' + tokens[1] + '。', p => (p[0] + 1) % 3 === p[1]],
+        [tokens[0] + '不在' + gates[0] + '。', p => p[0] !== 0],
+        [tokens[1] + '不在' + gates[1] + '。', p => p[1] !== 1]
+    ], p => p[tokens.indexOf(item)], '沿箭头试排两件信物，第三件补空门', '前两门依次是' + tokens[1] + '、' + tokens[0])
+
+    const docks = shuffle(gates)
+    const minute = [40, 50, 55], late = draw(2)
+    add(gate + '的救援船几点离岸？', '每门一船 · 三班各开一次', minute.map(m => '23:' + m), orders, [
+        [docks[0] + '比' + docks[1] + '早5分。', p => minute[p[1]] - minute[p[0]] === 5],
+        [docks[0] + '比' + docks[2] + '早10分。', p => minute[p[2]] - minute[p[0]] === 10],
+        late ? [docks[0] + '晚于23:40。', p => p[0] > 0]
+             : [docks[0] + '早于23:50。', p => p[0] < 1]
+    ], p => p[docks.indexOf(gate)], '同一班船能既早 5 分又早 10 分吗？',
+        docks[0] + (late ? '开 23:50' : '开 23:40'))
+    return rounds
+}
+
+function weakHint(q) {
+    if (!S.city) return weak[S.train ? 1 : 0][S.i]
+    return q[7] || '相反两句必有一假，核对剩下那句'
 }
 function extras(){
     function startBook(city){
         S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],train:!city,hp:3,active:true}
-        if(city)S.city=lostCity()
-        log(city?'失城：每轮恰好一人说谎，找出两句矛盾证词。':'第二卷：二十年前的站台录音里，出现了明天的你。蓝线这次只发声音。')
+        if (city) {
+            S.citySeed = rnd(0x100000000)
+            S.city = lostCity(S.citySeed)
+        }
+        log(city?'失城：每轮恰有一句假话。街巷、到店顺序、信物、船期，找出能让另两句成立的答案。':'第二卷：二十年前的站台录音里，出现了明天的你。蓝线这次只发声音。')
         fxTrack('start',{mode:city?'city':'vol2'});vFx('flip');save()
     }
     row([['第二卷 · 末班车',()=>startBook(false)],['随机案 · 午夜失城',()=>startBook(true)]],538)
@@ -243,7 +314,7 @@ function giveHint(q) {
     if (S.hintLv === 0) {
         S.hintLv = 1;
         S.hintsUsed = (S.hintsUsed || 0) + 1;
-        S.hint = S.city?'相反的两句话必有一假，剩下那句为真':weak[S.train ? 1 : 0][S.i];
+        S.hint = weakHint(q);
         fxSfx('click'); vFx('hintfx')
     } else if (S.hintLv === 1) {
         if (S.hp <= 1) return toast('信号太弱，再抽走一点就会断线');
@@ -263,7 +334,7 @@ function reply(d) {
     log('档案 ' + (S.i + 1) + ' · ' + q[0] + ' ' + q[4][j] + ' / ' + q[1] + ' ' + q[2] + ' ' + q[3])
     if (j !== q[5]) {
         // 答错逐级放提示：第一次弱提示，第二次起强提示
-        if (S.hintLv < 1) { S.hintLv = 1; S.hint = S.city?'相反的两句话必有一假，剩下那句为真':weak[S.train ? 1 : 0][S.i] }
+        if (S.hintLv < 1) { S.hintLv = 1; S.hint = weakHint(q) }
         else { S.hintLv = 2; S.hint = '强信号：' + q[6] }
         fxSfx('bad'); fxBuzz(); fxFloat('信号 -1', '#ff8a7a'); vFx('badfx') // 干扰雪花 + 震屏
         if (!--S.hp) endGame('信号中断', '最后一条消息停在半句：“别去——”\n你留下的线索：' + q[6] + '\n三条时间线，一条接一条暗了下去。');
@@ -345,6 +416,7 @@ function play() {
         if (S.k === i) ring(bx, 124, 6 + Math.sin(T * 5) * 1.6, m[2], 2)
         dot(bx, 124, 3.6, m[2])
     })
+    if (S.city && q[8]) label(q[8], 180, 173, 12.5, accent, 'center', 322, true)
     // 证词卡：翻牌切换 + 发信人头像 + 线路色边
     const fp = vAnim('flip', 460),
         m = lineMeta[S.k]
@@ -365,7 +437,7 @@ function play() {
     heading(q[0], 350)
     const hintP = vAnim('hintfx', 700)
     if (S.hint && hintP < 1) box(28, 366, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    label(S.hint || (S.city?'每轮恰有一句假话 · 先接通三线':sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词'), 180, 384, 13.5,
+    label(S.hint || (S.city?(S.seen === 7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线'):sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词'), 180, 384, 13.5,
         S.hint ? '#ffe9b0' : S.hp <= 1 ? '#ff8a7a' : dim)
     choices(S.order[S.i].map((orig, d) => [q[4][orig], () => reply(d)]), 415)
     btn(S.hintLv === 0 ? '弱信号 · 免费' : S.hintLv === 1 ? '强信号 · 消耗 1 信号' : '强信号已传到', 578, () => giveHint(q), 18, 324, false, 40)

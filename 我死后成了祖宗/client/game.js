@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人，再花 2 点香火托梦让他经商、求学或务农，也可以顺其自然。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。'
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -464,6 +464,10 @@ function drawHeirCard(k, i, y) {
     bubble(297, y + 23, 78, wishLines[k.t], false);
     c.restore()
 }
+function obedience() {
+    return Math.min(9, S.f + 3)
+}
+
 function drawDreamRow(j, y) {
     let last = j === 3,
         afford = last || S.f >= 2;
@@ -473,10 +477,10 @@ function drawDreamRow(j, y) {
         ell(50, y + 23, 13, 7, '#8ac97a');
         line(40, y + 30, 60, y + 16, '#4a6e3a', 2)
     } else jobIcon(50, y + 23, 14, j);
-    label(last ? '顺其自然' : '托梦 · ' + jobs[j], 76, y + 15, 16, ink, 'left', 150, true);
-    label(last ? '不花香火，看他自己的造化' : dreamLines[j][S.i % 3], 76, y + 33, 12, dim, 'left', 180);
+    label(last ? '顺其自然 · ' + jobs[S.kids[S.sel].t] : '托梦 · ' + jobs[j], 76, y + 15, 16, ink, 'left', 178, true);
+    label(last ? '按本人志向择业，不花香火' : dreamLines[j][S.i % 3], 76, y + 33, 12, dim, 'left', 180);
     box(262, y + 11, 68, 24, afford ? 'rgba(248,206,120,.22)' : 'rgba(201,74,58,.3)', 12);
-    label(last ? '免费' : afford ? '听劝' + Math.min(90, (S.f + 3) * 10) + '% · -2香火' : '香火不足', 296, y + 24, 11, afford ? accent : '#ffb0a0', 'center', 64, true)
+    label(last ? '免费' : afford ? '听劝 ' + obedience() * 10 + '%' : '香火不足', 296, y + 24, 11, afford ? accent : '#ffb0a0', 'center', 64, true)
 }
 function drawInfoRow(row, i, y, icon) {
     let p = clamp((anim('cards', 700) - i * .16) / .68, 0, 1);
@@ -531,10 +535,10 @@ function kinship() {
 }
 function dream(j) {
     let k = S.kids[S.sel],
-        cost = j === 3 ? 0 : 2;
+        cost = j === 3 || j === k.t ? 0 : 2;
     if (S.f < cost) return toast('香火不足，试试顺其自然')
     resFrom = [S.g, S.p, S.r, S.f];
-    let job = cost && rnd(10) < Math.min(9, S.f + 3) ? j : k.t,
+    let job = cost && rnd(10) < obedience() ? j : k.t,
         obeyed = !cost || job === j;
     talent(k,job)
     if (S.ally === 0 && job === 0) S.g += 5
@@ -658,8 +662,11 @@ function play() {
     } else {
         let k = S.kids[S.sel];
         label(k.name + ' 正在梦中 · ' + traits[k.t] + '，' + wishLines[k.t], 180, 334, 13.5, dim, 'center', 330);
-        label('托梦要花 2 点香火，香火越足越听劝', 180, 356, 13, accent);
-        [...jobs, '顺其自然'].forEach((j, i) => cardRow(380 + i * 55, () => dream(i), y => drawDreamRow(i, y)));
+        label('托梦改行花 2 香火 · 不听劝仍会' + jobs[k.t], 180, 356, 13, accent);
+        const alternatives = [0, 1, 2].filter(j => j !== k.t)
+        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y)))
+        btn('重选继承人', 490, () => { S.sel = -1; setFx('cards') })
+        cardRow(545, () => dream(3), y => drawDreamRow(3, y))
         if (S.ally != null) label(houses[S.ally] + '照拂中 · ' + jobs[S.trade] + '已传 ' + S.chain + ' 代', 180, 606, 12, dim)
     }
 }

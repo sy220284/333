@@ -31,6 +31,7 @@ try{
  run('tests/balance.js')
  run('tests/play-shell-social.js')
  run('tests/play-marquee.js')
+ run('tests/secondary.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})

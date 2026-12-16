@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存，失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次，集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次，集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -396,20 +396,32 @@ function season() {
     if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':['地下麦田','远方的灯火','钟表匠归来'][S.culprit??2]) : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? confessions[S.culprit??2] : '旧齿轮里还有没解开的秘密，黄铜脚印在子夜里渐渐淡去。'))
 }
 
+// 由季数和证词推导暂停，读档和回拨都可还原；手动推进代表稍后追查。
+function firstTheftPending() {
+    return S.q === 4 && S.thefts === 1 && S.clue === 0
+}
+
 function tick() {
     if(S.caseOpen)return
     regenPins()
+    if (firstTheftPending()) return
     if (Date.now() < S.time) S.time = Date.now();
     if (Date.now() - S.time >= 60000) {
         let q = S.q;
         quiet = true
-        while (!S.end && Date.now() - S.time >= 60000) {
+        while (!S.end && !firstTheftPending() && Date.now() - S.time >= 60000) {
             S.time += 60000;
             season()
         }
         quiet = false
-        toast('离线过去了 ' + (S.q - q) + ' 季');
+        if (firstTheftPending()) {
+            // 消化掉离线积压；追查完成后重新计满一分钟，避免瞬间结算。
+            S.time = Date.now()
+            S.market = S.winding = false
+            toast('粮仓失窃 · 钟已暂停，可追查')
+        } else toast('离线过去了 ' + (S.q - q) + ' 季')
         save()
+        return firstTheftPending()
     }
 }
 
@@ -466,8 +478,7 @@ function play() {
     sky(SEASON_ART[S.q % 4].sky);
     art();
     hit(104, 65, 152, 152, () => {
-        tick();
-        if (S.end||S.market) return;
+        if (tick() || S.end || S.market) return
         if (S.pins < 1) {
             S.winding=true;S.mark=rnd(6);S.hits=0;
             fxBuzz();
@@ -505,7 +516,10 @@ function play() {
     }
     if(S.winter){box(12,140,168,24,'rgba(10,16,26,.72)',10);label('漫长冬季 · 下一季 '+['春汛 +3粮','晒谷','商会 工坊加产','严冬 −6粮'][S.q%4],96,152,12,accent,'center',162,true)}
     function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
-    label((S.pins?'点钟面推进 · 拨针 ':'点钟面上发条 · ') + '●'.repeat(S.pins) + '○'.repeat(3 - S.pins) + (S.pins < 3 ? ' · ' + pinWait() + ' 秒恢复' : '') + ' · 自动 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
+    if (firstTheftPending()) {
+        label(S.g >= 2 ? '钟已停 · 花 2 齿轮追查，或点钟稍后查' : '钟已停 · 点钟攒齿轮，或到集市换取',
+            180, 343, 14, '#ffd166', 'center', 322, true)
+    } else label((S.pins?'点钟面推进 · 拨针 ':'点钟面上发条 · ') + '●'.repeat(S.pins) + '○'.repeat(3 - S.pins) + (S.pins < 3 ? ' · ' + pinWait() + ' 秒恢复' : '') + ' · 自动 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
     choices(['麦田', '工坊', '书院'].map((n, i) => [n + ' × ' + S.b[i] + '     扩建需 ' + (3 + S.b[i]) + ' 齿轮', () => {
         let cost = 3 + S.b[i];
         if (S.g < cost) return toast('齿轮不足，工坊师傅摊手');
@@ -536,7 +550,10 @@ function play() {
             let s = evidence()[S.clue];
             log(s);
             S.clue++;
-            if (S.clue === 1) S.food += 2
+            if (S.clue === 1) {
+                S.food += 2
+                if (S.q === 4) S.time = Date.now()
+            }
             if (S.clue === 2) S.g += 2
             if (S.clue === 3) {S.caseOpen=true;S.excluded=[];S.culprit=S.culprit??2}
             V.clueAt = Date.now(); V.clueIdx = S.clue - 1
