@@ -222,7 +222,7 @@ function start() {
         race: true,
         retry: false,
         slow: 0,
-        passed: 0,stars:0,double:2,rush:0
+        passed: 0, stars: 0, double: 2, rush: 0, collisions: 0, lastRace: null
     })
     setFx('go'); fx.prevH = 0
 }
@@ -238,21 +238,44 @@ function ground(x) {
     return 330 + Math.sin(x / 65) * (6 + S.stage * 9)
 }
 
+function gravity() { return 530 - S.stage * 40; }
+function stride() {
+    return racePace(S.m, S.stage) + (S.rush ? 30 : 0) - (S.slow ? 49 : 0)
+        - Math.max(0, -Math.cos(S.x / 65)) * S.stage * (4 - Math.min(5, S.m.feet) * .45);
+}
+function jumpCue() {
+    const gap = hurdle(S.passed) - S.x;
+    if (S.h || gap <= 0 || gap > 82) return {kind: 'none'};
+    const duration = gap / Math.max(8, stride()), g = gravity(), leap = S.m.leap, goal = fence(S.passed);
+    const apex = leap / g, height = leap * duration - .5 * g * duration * (duration + .022);
+    const maxHeight = leap * apex - .5 * g * apex * (apex + .022);
+    if (height >= Math.min(goal + 4, maxHeight - 1)) return {kind: 'jump'};
+    return {kind: duration > apex ? 'wait' : 'late'};
+}
 function tick(dt) {
     if (!S.race) return;
     if (S.m.ratio == null) S.m = shape() || S.m; // 兼容升级前的竞速存档
-    const before = S.x;
+    const before = S.x, heightBefore = S.h;
     S.time += dt;S.rush=Math.max(0,(S.rush||0)-dt);
-    S.vy -= (530 - S.stage * 40) * dt;
+    S.vy -= gravity() * dt;
     S.h = Math.max(0, S.h + dt * S.vy);
     if (!S.h) S.vy = 0
     S.slow = Math.max(0, S.slow - dt);
-    S.x += dt * (racePace(S.m,S.stage) + (S.rush ? 30 : 0) - (S.slow ? 49 : 0)
-        - Math.max(0, -Math.cos(S.x / 65)) * S.stage * (4 - Math.min(5, S.m.feet) * .45));
-    if (S.x >= hurdle(S.passed)) {
-        if (S.h < fence(S.passed)) { S.slow = 1.15; S.x-=34; S.rush=0; setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz() }
-        if(S.h>=35+S.stage*3){S.stars=(S.stars||0)+1;burst(82,ground(S.x)-55,accent,8);if(S.stars%3===0)S.rush=1.6}
-        S.passed++
+    S.x += dt * stride();
+    const gate = hurdle(S.passed);
+    if (S.x >= gate) {
+        const at = clamp((gate - before) / Math.max(.001, S.x - before), 0, 1);
+        const clearance = heightBefore + (S.h - heightBefore) * at;
+        if (clearance < fence(S.passed)) {
+            S.collisions = (S.collisions || 0) + 1;
+            S.slow = 1.15; S.x -= 34; S.rush = 0;
+            setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz();
+        }
+        if (clearance >= 35 + S.stage * 3) {
+            S.stars = (S.stars || 0) + 1; burst(82, ground(S.x) - 55, accent, 8);
+            if (S.stars % 3 === 0) S.rush = 1.6;
+        }
+        S.passed++;
     }
     const opponent = 1020 / rivalSpeed();
     if (S.x >= 1020 || S.time >= opponent) {
@@ -262,7 +285,10 @@ function tick(dt) {
         S.race = false;
         S.retry = true;
         fx.won = won; setFx('settle')
-        fx.resultText = won ? '解说员：冲线啦！「' + petName(S.m) + '」赢下' + lanes[S.stage] + '！' : '解说员：就差一口气！提前半秒起跳，躲开红路障！'
+        S.lastRace = {won, collisions: S.collisions || 0, left: Math.max(0, Math.ceil(1020 - S.x))};
+        fx.resultText = won ? '解说员：冲线啦！「' + petName(S.m) + '」赢下' + lanes[S.stage] + '！' :
+            S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 看起跳提示再试' :
+            '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速', '试试多足点', '可用集星冲刺'][S.stage];
         if (won) { burst(180, 210, '#ffd166', 30); burst(110, 250, '#79ccca', 18); burst(250, 250, '#ef8e86', 18); sfx('good') }
         log(lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
         if (won) {
@@ -376,7 +402,11 @@ function play() {
             [S.retry ? '再战一次' : '起跑！', start],
             ['擦掉重画', askRedraw]
         ], 500)
-        label(anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : drawComment(m), 180, 565, 13.5, accent, 'center', 334)
+        const raceNote = S.retry && S.lastRace && !S.lastRace.won
+            ? (S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 跟着起跳提示再试' :
+                '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速','试试多足点','可用集星冲刺'][S.stage])
+            : '';
+        label(raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
         return
@@ -514,8 +544,10 @@ function play() {
     hit(0, 58, 360, 555, jump);
     btn('跳 跃', 506, jump, 18, 324, true, 64)
     // 路障临近时按钮上方弹跳箭头提示起跳时机
-    let nextP = hurdle(S.passed)
-    if (!S.h && nextP - S.x > 0 && nextP - S.x < 51) label('⬆ 现在跳！', 180, 496 + Math.sin(T * 12) * 3, 14, '#fb7365', 'center', 140, true)
+    const cue = jumpCue().kind;
+    if (cue === 'jump') label('⬆ 现在跳！', 180, 493, 14, '#ffbf79', 'center', 170, true);
+    if (cue === 'wait') label('准备，等栏杆再近一点', 180, 493, 12, ink, 'center', 200, true);
+    if (cue === 'late') label('距离太近 · 留意下一栏', 180, 493, 12, dim, 'center', 200);
 }
 
 
