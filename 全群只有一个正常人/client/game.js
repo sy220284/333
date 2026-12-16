@@ -265,11 +265,11 @@ function panel(r) {
             const j = start + k, y = 264 + k * 29
             const name = r.names?.[j] || (j + 1) + '号'
             box(18, y, 324, 27, shade, 9)
-            avatar(35, y + 13.5, 9, j + 1, row.scored ? 1 : 0)
-            label(name, 50, y + 13.5, 13, ink, 'left', 105, true)
-            label(row.task, 158, y + 13.5, 12, accent, 'left', 46, true)
-            label(row.choice, 209, y + 13.5, 12, ink, 'left', 78)
-            label(row.scored ? '+1 · ' + r.scores[j] + '分' : r.scores[j] + '分', 330, y + 13.5, 12, row.scored ? '#57d977' : dim, 'right', 54, true)
+            label(row.scored ? '+1' : '·', 34, y + 13.5, 12, row.scored ? '#57d977' : dim, 'center', 24, true)
+            label(name, 50, y + 13.5, 12, ink, 'left', 98, true)
+            label(row.task, 153, y + 13.5, 12, accent, 'left', 41, true)
+            label(row.choice, 198, y + 13.5, 12, ink, 'left', 94)
+            label(r.scores[j] + '分', 330, y + 13.5, 12, dim, 'right', 36, true)
         })
         if (pages > 1) {
             if (fx.revealPage > 0) btn('上一组', 379, () => fx.revealPage--, 18, 90)
