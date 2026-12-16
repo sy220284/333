@@ -304,6 +304,68 @@ function shelf() {
 
 // ---- 批次0 外壳统一服务：音效/震动/飘字/埋点/广告/分享图（十款共用）----
 let audioCtx=null
+const nativeVoices = {
+    click: [.065, 575, 470],
+    good: [.115, 490, 725],
+    bad: [.105, 340, 220],
+    win: [.165, 590, 880]
+}
+const nativeClips = Object.create(null)
+
+function voiceWav([seconds, from, to]) {
+    // 原创数学合成：单声道 22.05 kHz 16 位 PCM，短促淡入淡出，不依赖下载或第三方素材。
+    const rate = 22050, samples = Math.floor(seconds * rate)
+    const view = new DataView(new ArrayBuffer(44 + samples * 2))
+    const tag = (offset, name) => {
+        for (let i = 0; i < name.length; i++) view.setUint8(offset + i, name.charCodeAt(i))
+    }
+    tag(0, 'RIFF'); view.setUint32(4, view.byteLength - 8, true); tag(8, 'WAVE')
+    tag(12, 'fmt '); view.setUint32(16, 16, true)
+    view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true)
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+    tag(36, 'data'); view.setUint32(40, samples * 2, true)
+    let phase = 0
+    for (let i = 0; i < samples; i++) {
+        const p = i / (samples - 1)
+        const envelope = Math.min(1, i / (rate * .008)) * (1 - p) ** 2
+        phase += 2 * Math.PI * (from + (to - from) * p) / rate
+        view.setInt16(44 + i * 2, Math.round(3600 * envelope * Math.sin(phase)), true)
+    }
+    return view.buffer
+}
+function playNativeVoice(name) {
+    if (!Object.prototype.hasOwnProperty.call(nativeVoices, name) || !wx.createInnerAudioContext) return
+    const reused = name in nativeClips
+    if (!reused) {
+        let clip
+        try {
+            let src = wx.sfxSrc?.[name]
+            if (!src) {
+                const dir = wx.env?.USER_DATA_PATH
+                const fs = wx.getFileSystemManager?.()
+                if (!dir || !fs) { nativeClips[name] = null; return }
+                src = dir + '/tenth-world-sfx-v1-' + name + '.wav'
+                fs.writeFileSync(src, voiceWav(nativeVoices[name]))
+            }
+            clip = wx.createInnerAudioContext()
+            clip.volume = .55
+            nativeClips[name] = clip
+            clip.onError?.(() => {
+                nativeClips[name] = null
+                try { clip.destroy?.() } catch (e) {}
+            })
+            clip.src = src
+        } catch (e) {
+            nativeClips[name] = null
+            try { clip?.destroy?.() } catch (ignored) {}
+            return
+        }
+    }
+    const clip = nativeClips[name]
+    if (clip) { if (reused) clip.stop?.(); clip.play() }
+}
+
 function sfx(name){
  try{
   const AC=typeof AudioContext!=='undefined'?AudioContext:(typeof webkitAudioContext!=='undefined'?webkitAudioContext:null)
@@ -312,7 +374,7 @@ function sfx(name){
    o.frequency.value=f;o.type=name==='bad'?'sawtooth':'sine'
    g.gain.setValueAtTime(.08,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18)
    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.2);return}
-  if(wx.createInnerAudioContext&&wx.sfxSrc&&wx.sfxSrc[name]){const a=wx.createInnerAudioContext();a.src=wx.sfxSrc[name];a.play()}
+  playNativeVoice(name)
  }catch(e){}
 }
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
