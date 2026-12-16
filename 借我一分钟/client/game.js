@@ -336,7 +336,8 @@ function panel(r) {
         label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,380,13)
         choices([0,1].map(j=>['封存预测 · '+next[j+1],()=>send('move',letter.v,j)]),405)
         btn('不猜，直接交棒',520,()=>send('move',letter.v))
-        btn('返回修改选择', 573, () => { delete S.letter }, 70, 220, false, 40)
+        btn('返回修改选择', 573, () => { delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
+        if (S.room) btn('刷新进度', 573, () => send('read'), 222, 120, false, 40)
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
@@ -449,7 +450,8 @@ function send(op, v,guess) {
         return
     }
     if (!wx.cloud) return toast('请在微信正式 AppID 下接入云开发')
-    let target = S;
+    let target = S, reconcile = false;
+    const canRefresh = (op === 'claim' || op === 'move') && !!S.room
     busy = true;
     pollAt = Date.now() + 8000
     try {
@@ -468,6 +470,7 @@ function send(op, v,guess) {
             if (S !== target) return
             if (!r || r.error) {
                 failures++;
+                reconcile = canRefresh
                 return toast(r?.error || '无法进入房间')
             }
             failures = 0
@@ -481,11 +484,15 @@ function send(op, v,guess) {
             passed(op);
             save()
         }).catch(() => {
+            if (S !== target) return
             failures++;
+            reconcile = canRefresh
             toast('联网失败，请检查云函数部署')
         }).finally(() => {
             busy = false;
             pollAt = Date.now() + Math.min(60000, 6000 * 2 ** Math.min(4, failures))
+            // 不重放可能已写入的动作，只读取房间真值。该 read 不触发第二次补偿。
+            if (reconcile && S === target) send('read')
         })
     } catch (e) {
         busy = false;
