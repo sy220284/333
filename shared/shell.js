@@ -482,11 +482,12 @@ function render() {
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
         const nw = resultWorld();
-        hit(14, 598, 332, 26, () => {
-            if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
-            else toast('微信版各小游戏正式发布后开放直达');
+        // 网页合集可以直达；独立小程序在配置正式 AppID 前只展示推荐。
+        const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
+        if (inWebCollection) hit(14, 598, 332, 26, () => {
+            location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
         });
-        label('› 另一个小世界：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
+        label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
@@ -534,6 +535,17 @@ try {
 if (!S || !Array.isArray(S.history)) {
     S = null;
     reset()
+} else {
+    // 延用 @1 存档，只归整外壳字段，不覆盖单款玩法自己的存档和兼容逻辑。
+    const strings = (items, limit) => Array.isArray(items) ? items.filter(v => typeof v === 'string').slice(0, limit) : []
+    S.history = strings(S.history, RECORD_LIMIT)
+    S.record = strings(S.record, RECORD_LIMIT)
+    S.album = strings(S.album, 18)
+    if (!Number.isSafeInteger(S.clears) || S.clears < 0) S.clears = 0
+    if (S.end != null && (!Array.isArray(S.end) || typeof S.end[0] !== 'string' || typeof S.end[1] !== 'string')) {
+        delete S.end
+        delete S.card
+    }
 }
 
 function xy(p) {
