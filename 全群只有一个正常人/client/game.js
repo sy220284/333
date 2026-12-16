@@ -172,19 +172,23 @@ function art() {
 
 function passed(op) {
     let r = S.state
-    if (r.phase === 'end') {
-        let m = Math.max(...r.scores)
-        let winners = r.scores.map((s, i) => s === m ? ((r.names || [])[i] || (i + 1) + '号') : '').filter(Boolean).join('、')
-        sfx('win'); burst(180, 150, accent, 26)
-        return finish(winners + ' · 全群认证正常人', '主持人宣布：' + winners + ' 以 ' + m + ' 分封神，装得最像、算得最准。\n各席得分 ' + r.scores.join(' · ') + '，其余人等请自觉交出显眼包徽章。\n打开本局记录，复盘每一轮的任务与选择。')
-    }
     if (S.local) {
         if (r.phase === 'vote' && ['vote', 'next', 'start'].includes(op)) switchUser(r.total);
-        if (r.phase === 'reveal') {
+        if (r.phase === 'reveal' || r.phase === 'end') {
             switchUser(0);
             S.cover = false
         }
     }
+}
+
+function finishParty(r) {
+    if (S.end) return
+    const best = Math.max(...r.scores)
+    const winners = r.scores.flatMap((score, i) => score === best ? [r.names?.[i] || (i + 1) + '号'] : [])
+    const summary = winners.length === 1 ? winners[0] + ' · 全群认证正常人' : winners.length + ' 人并列 · 全群认证正常人'
+    S.history = r.history.slice()
+    burst(180, 150, accent, 26)
+    finish(summary, '主持人宣布：' + winners.join('、') + ' 以 ' + best + ' 分封神。\n各席得分 ' + r.scores.join(' · ') + '。\n打开本局记录，复盘每一轮的任务与选择。')
 }
 
 function revealData(r) {
@@ -197,7 +201,7 @@ function revealData(r) {
     let counts = [0, 0, 0], rows = []
     for (let j = 0; j < n; j++) {
         let s = lines[j] || ''
-        let v = r.q[1].findIndex(o => s.indexOf(o) >= 0)
+        let v = r.q[1].indexOf(s.split(' ').slice(2).join(' ').replace(/ \+1$/, ''))
         if (v >= 0) counts[v]++
         rows.push({ task: s.split(' ')[1] || '？？？', choice: v >= 0 ? r.q[1][v] : '缺席', scored: /\+1$/.test(s) })
     }
@@ -205,6 +209,7 @@ function revealData(r) {
 }
 function hostQuip(r, counts, rows) {
     let n = r.scores.length, top = Math.max(...counts), scored = rows.filter(x => x.scored).length
+    if (!top) return '主持人：本轮无人投票，这盘算全员缺席。'
     if (top === n) return '主持人：全员一致！你们是不是提前对过答案？'
     if (counts.every(x => x === counts[0])) return '主持人：票数打平，群聊当场裂成几派。'
     if (scored === 0) return '主持人：全员任务翻车，这轮没人是正常人。'
@@ -229,14 +234,15 @@ function panel(r) {
         label(r.scores.length >= 3 ? '人齐了，好戏开场' : '还差 ' + (3 - r.scores.length) + ' 人才能开局', 180, 528, 13, dim)
         return
     }
-    if (r.phase === 'reveal') {
+    if (r.phase === 'reveal' || r.phase === 'end') {
+        const finalRound = r.phase === 'end'
         let n = r.scores.length, data = revealData(r), counts = data.counts, rows = data.rows
-        sky('#2e2145', 54, 302)
+        sky('#2e2145', 54, 264)
         topBar(r)
-        heading('本轮揭晓', 104)
+        heading(finalRound ? '终轮揭晓' : '本轮揭晓', 104)
         label(hostQuip(r, counts, rows), 180, 128, 13, '#ffd166', 'center', 324)
-        let key = 'rev' + r.round + '-' + (r.deadline || 0)
-        if (!fx[key]) setFx(key)
+        const key = 'rev' + r.round + '-' + (r.deadline || 0)
+        if (fx.revealKey !== key) { fx.revealKey = key; fx.revealPage = 0; setFx(key) }
         let rp = anim(key, 1900)
         r.q[1].forEach((o, i) => {
             let y = 146 + i * 27, p = easeOut(clamp(rp * 1.7 - i * .14, 0, 1))
@@ -245,51 +251,39 @@ function panel(r) {
             bar(152, y + 2, 138, 14, n ? counts[i] / n * p : 0, optCols[i])
             if (p > .55) label(counts[i] + ' 票', 312, y + 9, 13 + 4 * easeBack(clamp((p - .55) / .45, 0, 1)), optCols[i], 'center', 52, true)
         })
-        let top = Math.max(...counts)
-        let normals = rows.map((x, j) => counts[r.q[1].indexOf(x.choice)] === top && top > 0 ? ((r.names || [])[j] || (j + 1) + '号') : '').filter(Boolean)
-        let np = easeOut(clamp(rp * 1.6 - .45, 0, 1))
-        if (np > 0) {
-            c.globalAlpha = np; box(18, 230, 324, 26, 'rgba(255,209,102,.16)', 13)
-            glyph('crown', 42, 243, 9, '#ffd166')
-            label(counts.every(x => x === counts[0]) ? '本轮最像正常人：全员（卧底狂喜）' : '本轮最像正常人：' + normals.join('、'), 188, 243, 13, '#ffd166', 'center', 282, true)
-            c.globalAlpha = 1
-        }
-        let leader = r.scores.indexOf(Math.max(...r.scores))
-        let cols = n <= 6 ? n : n <= 12 ? Math.ceil(n / 2) : 5, cardW = (324 - (cols - 1) * 8) / cols
-        let cardH = n <= 6 ? 92 : n <= 12 ? 42 : 20
-        rows.forEach((row, j) => {
-            let cx = 18 + (j % cols) * (cardW + 8), cy = 264 + Math.floor(j / cols) * (cardH + 6)
-            let p = clamp(rp * 1.55 - .05 - j * .45/Math.max(1,n-1), 0, 1)
-            let front = flipCard(cx, cy, cardW, cardH, easeOut(p), p > .5 ? shade : accent)
-            if (!front) { if (p > .04) label('?', cx + cardW / 2, cy + cardH / 2, 20, dark, 'center', cardW * .6, true); return }
-            let jump = row.scored ? Math.abs(Math.sin(T * 5 + j)) * 6 : 0
-            if (n <= 6) {
-                if (j === leader) glyph('crown', cx + cardW / 2, cy + 12 - jump * .4, 9, '#ffd166')
-                avatar(cx + cardW / 2, cy + 30 - jump, 15, j + 1, row.scored ? 1 : -1)
-                label(((r.names || [])[j] || (j + 1) + '号'), cx + cardW / 2, cy + 52, 11, ink, 'center', cardW - 6, true)
-                label(row.task, cx + cardW / 2, cy + 66, 11, accent, 'center', cardW - 4, true)
-                label(row.choice + (row.scored ? ' +1' : ''), cx + cardW / 2, cy + 80, 10, row.scored ? '#57d977' : dim, 'center', cardW - 4)
-                label('累计 ' + r.scores[j], cx + cardW - 4, cy + 11, 9, dim, 'right', 44)
-            } else if (n > 12) {
-                avatar(cx + 13, cy + cardH / 2, 8, j + 1, row.scored ? 1 : 0)
-                label((j + 1) + '号 ' + row.task.slice(0, 2) + (row.scored ? ' +1' : ''), cx + 25, cy + cardH / 2, 9, row.scored ? '#57d977' : ink, 'left', cardW - 27, true)
-            } else {
-                avatar(cx + 16, cy + cardH / 2 - jump * .5, 12, j + 1, row.scored ? 1 : 0)
-                label((j + 1) + '号 ' + row.task + (row.scored ? ' +1' : ''), cx + 32, cy + 15, 10, ink, 'left', cardW - 34, true)
-                label(row.choice + ' · 累计' + r.scores[j], cx + 32, cy + 30, 9, dim, 'left', cardW - 34)
-            }
-            if (row.scored) checkBadge(cx + cardW - 11, cy + 11, clamp(p * 2 - .8, 0, 1))
+        const top = Math.max(...counts)
+        const normals = rows.map((x, j) => counts[r.q[1].indexOf(x.choice)] === top && top > 0 ? (r.names?.[j] || (j + 1) + '号') : '').filter(Boolean)
+        const highlights = normals.length > 2 ? normals.slice(0, 2).join('、') + '等 ' + normals.length + ' 席' : normals.join('、')
+        box(18, 230, 324, 26, 'rgba(255,209,102,.16)', 13)
+        glyph('crown', 42, 243, 9, '#ffd166')
+        label(normals.length ? '本轮最像正常人：' + highlights : '本轮没有有效投票', 188, 243, 13, '#ffd166', 'center', 282, true)
+
+        // 3～20 席每页 4 人，保留完整任务、选择及累计分，不挤成缩略网格。
+        const seatsPerPage = 4, pages = Math.ceil(n / seatsPerPage)
+        const start = fx.revealPage * seatsPerPage
+        rows.slice(start, start + seatsPerPage).forEach((row, k) => {
+            const j = start + k, y = 264 + k * 29
+            const name = r.names?.[j] || (j + 1) + '号'
+            box(18, y, 324, 27, shade, 9)
+            avatar(35, y + 13.5, 9, j + 1, row.scored ? 1 : 0)
+            label(name, 50, y + 13.5, 13, ink, 'left', 105, true)
+            label(row.task, 158, y + 13.5, 12, accent, 'left', 46, true)
+            label(row.choice, 209, y + 13.5, 12, ink, 'left', 78)
+            label(row.scored ? '+1 · ' + r.scores[j] + '分' : r.scores[j] + '分', 330, y + 13.5, 12, row.scored ? '#57d977' : dim, 'right', 54, true)
         })
-        if (rp > .82 && !fx[key + 'burst']) { setFx(key + 'burst'); burst(18 + (leader % cols) * (cardW + 8) + cardW / 2, 282, '#ffd166', 22); sfx('good') }
-        btn('查看全员答案', 364, () => openPage('本局记录'));
-        if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) btn('下一轮', 431, () => send('next'), 18, 324, true);
+        if (pages > 1) {
+            if (fx.revealPage > 0) btn('上一组', 379, () => fx.revealPage--, 18, 90)
+            label('席位 ' + (start + 1) + '–' + Math.min(n, start + seatsPerPage) + ' / ' + n, 180, 402, 13, dim)
+            if (fx.revealPage < pages - 1) btn('下一组', 379, () => fx.revealPage++, 252, 90)
+        } else label('绿色 +1 表示本轮任务达成 · 末尾是累计分', 180, 402, 12, dim)
+        if (rp > .82 && !fx[key + 'burst']) { setFx(key + 'burst'); burst(180, 242, '#ffd166', 22); sfx('good') }
+        if (finalRound) btn('查看最终结果', 431, () => finishParty(r), 18, 324, true)
+        else if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) btn('下一轮', 431, () => send('next'), 18, 324, true)
         else {
-            let wait = Math.max(0, Math.ceil((r.handoff - Date.now() - (S.offset || 0)) / 1000))
+            const wait = Math.max(0, Math.ceil((r.handoff - Date.now() - (S.offset || 0)) / 1000))
             box(18, 431, 324, 46, shade, 14); label(wait + ' 秒后全员可推进下一轮', 180, 454, 14, dim)
         }
-        for (let k = 0; k < 18; k++) { c.globalAlpha = .55; box((k * 61) % 360, 492 + ((k * 37 + T * 30) % 52), 5, 8, seatCols[k % 6], 2) }
-        c.globalAlpha = 1
-        label('累计得分  ' + r.scores.join(' · '), 180, 529, 13, accent)
+        btn('查看全员记录', 488, () => openPage('本局记录'))
         return
     }
     // 投票阶段：圆桌 + 秘密任务翻牌 + 三张选项大卡
@@ -346,7 +340,7 @@ let busy = false,
 function tick() {
     if (S.room && S.state && !busy && !S.invitation && Date.now() > pollAt) {
         let r = S.state
-        if (r.phase === 'vote' && !r.voted && remaining() > 0) return
+        if (r.phase === 'end' || r.phase === 'vote' && !r.voted && remaining() > 0) return
         send('read')
     }
 }
@@ -464,10 +458,10 @@ function play() {
     }
     if (!S.state || S.invitation) return enter()
     panel(S.state)
-    if (S.room && !S.end) row([
-        [S.state.phase==='lobby'?'邀请好友':'本轮记录', S.state.phase==='lobby'?share:()=>openPage('本局记录')],
+    if (S.room && !S.end && S.state.phase !== 'end') row([
+        [S.state.phase === 'lobby' ? '邀请好友' : '本局记录', S.state.phase === 'lobby' ? share : () => openPage('本局记录')],
         ['刷新进度', () => send('read')]
-    ], 558)
+    ], 563)
 }
 
 function switchUser(i) {
@@ -728,17 +722,24 @@ function toast(s) {
 
 // 合集导流数据：十个小世界 + 一句话钩子（结局页推荐用）
 const WORLDS = [['如果那天', '双线人生，日记交换'], ['谁偷了我的时间', '四季钟楼，查贼指认'], ['全群只有一个正常人', '五轮暗投，谁是显眼包'], ['我死后成了祖宗', '托梦十二代，香火传家'], ['借我一分钟', '六十秒接棒过一生'], ['消失的第13层', '别相信你的记忆'], ['万物有价', '用寿命拍下十件人生'], ['今天轮到你当神', '两岸祈愿，一念百年'], ['未来的我正在求救', '三条时间线，一句假话'], ['你画的它活了', '随手一笔，它活过来赛跑']]
-function nextWorld() {
+function resultWorld() {
+    const previous = WORLDS.find(([name]) => name === S.resultWorld && name !== title)
+    if (previous) return previous
     let col = {}
-    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') } catch (e) {}
+    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') || {} } catch (e) {}
     let pool = WORLDS.filter(([n]) => n !== title && !(col[n] || []).length)
     if (!pool.length) pool = WORLDS.filter(([n]) => n !== title)
-    return pool[rnd(pool.length)]
+    const world = pool[rnd(pool.length)];
+    S.resultWorld = world[0];
+    save()
+    return world
 }
 
+// 20 席 × 6 轮 + 加赛标记和结语共 128 行。
+const RECORD_LIMIT = 160
 function log(s) {
     S.history.unshift(s);
-    S.history.length = Math.min(S.history.length, 120)
+    S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
 function save() {
@@ -759,7 +760,7 @@ function finish(s, desc) {
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
-    S.record = S.history.slice(0, 120);
+    S.record = S.history.slice(0, RECORD_LIMIT);
     save()
 }
 
@@ -934,13 +935,13 @@ function home(){
  else btn('上局回顾',538,()=>openPage('结局收藏'))
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
-function share() {
-    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+function shareQuery() {
+    return S.end ? S.card?.query || '' : S.room ? 'room=' + S.room : ''
+}
 
-    wx.shareAppMessage({
-        title: shareText(),
-        query: S.room && !S.end ? 'room=' + S.room : ''
-    })
+function share() {
+    if (S.end) return shareCard(S.card?.title || S.end[0], S.card?.lines || wrap(S.end[1], 270, 15).slice(0, 5), shareQuery())
+    wx.shareAppMessage({title: shareText(), query: shareQuery()})
 }
 
 function shareText() {
@@ -964,12 +965,12 @@ function render() {
         if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
-            ['分享结局', share],
+            [S.card?.action || '分享结局', share],
             ['再来一局', reset]
         ], 524);
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
-        let nw = nextWorld();
+        const nw = resultWorld();
         hit(14, 598, 332, 26, () => {
             if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
             else toast('微信版各小游戏正式发布后开放直达');
@@ -1066,7 +1067,7 @@ wx.showShareMenu?.({
 });
 wx.onShareAppMessage?.(() => ({
     title: shareText(),
-    query: S.room && !S.end ? 'room=' + S.room : ''
+    query: shareQuery()
 }))
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
