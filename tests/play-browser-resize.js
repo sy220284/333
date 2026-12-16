@@ -18,8 +18,11 @@ function verifyBrowser(entry, read, assert) {
             }
             if(tag==='canvas') {
                 let sc=1,offX=0,offY=0
+                const stack=[]
                 el.getContext=()=>new Proxy({
                     scale(x){sc*=x},
+                    save(){stack.push([sc,offX,offY])},
+                    restore(){[sc,offX,offY]=stack.pop()||[sc,offX,offY]},
                     translate(x,y){offX+=sc*x;offY+=sc*y},
                     setTransform(a,b,c,d,x,y){sc=a;offX=x;offY=y},
                     fillText(s,x,y){presents.push({s:String(s),x:sc*x+offX,y:sc*y+offY})},
@@ -31,6 +34,7 @@ function verifyBrowser(entry, read, assert) {
             return el
         }
         for(const key of ['main','#back','#daily','#wall','#msg'])nodes[key]=element(key==='#back'?'back':key)
+        nodes['#back'].href=read(entry).match(/id="back"\s+href="([^"]+)"/)[1]
         const body={append(e){
             if(e.tag==='canvas')nodes.canvas=e
             if(e.tag==='script') {context.eval(e.textContent||read(decodeURIComponent(e.src.slice(2))));e.onload?.()}
@@ -98,7 +102,6 @@ function verifyBrowser(entry, read, assert) {
     resumed.tap('确定重开')
     assert(resumed.shown('开始游戏'),'确认重开后回到新局入口')
 }
-
 const {readFileSync}=require('node:fs'), assert=require('node:assert/strict')
 for (const entry of ['index.html','试玩.html']) {
     verifyBrowser(entry,p=>readFileSync(p,'utf8'),assert)
