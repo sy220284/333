@@ -1,19 +1,27 @@
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
-    c = cv.getContext('2d'),
-    info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
-const W = info.windowWidth,
-    H = info.windowHeight,
-    d = Math.min(info.pixelRatio || 1, 3)
-cv.width = W * d;
-cv.height = H * d
-const safeTop = Math.max((info.safeArea || {}).top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4
-const scale = Math.min(W / 360, (Math.min(H, info.safeArea?.bottom || H) - safeTop) / 628)
-const ox = (W - 360 * scale) / 2,
-    oy = safeTop + (H - safeTop - 628 * scale) / 3
-c.scale(d, d);
-c.translate(ox, oy);
-c.scale(scale, scale)
+    c = cv.getContext('2d')
+let W, H, scale, ox, oy
+function resizeCanvas() {
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    W = info.windowWidth;
+    H = info.windowHeight;
+    const d = Math.min(info.pixelRatio || 1, 3);
+    // 先容纳完整的 360×640，包括贴近底边的说明与操作；坐标按同一安全区回算。
+    const safeTop = Math.min(H - 1, Math.max(info.safeArea?.top || 0, wx.getMenuButtonBoundingClientRect?.().bottom || 50) + 4)
+    const safeBottom = Math.max(safeTop + 1, Math.min(H, info.safeArea?.bottom ?? H))
+    const available = safeBottom - safeTop
+    scale = Math.min(W / 360, available / 640)
+    ox = (W - 360 * scale) / 2
+    oy = safeTop + (available - 640 * scale) / 3
+    cv.width = Math.round(W * d);
+    cv.height = Math.round(H * d)
+    c.setTransform?.(1, 0, 0, 1, 0, 0)
+    c.scale(d, d)
+    c.translate(ox, oy)
+    c.scale(scale, scale)
+}
+resizeCanvas()
 const themes = {
     '如果那天': ['#201c30', '#3c314b'],
     '谁偷了我的时间': ['#0d242d', '#1c414a'],
@@ -282,6 +290,7 @@ function reset() {
 }
 
 function openPage(p) {
+    if (typeof gamePauseClock === 'function') gamePauseClock()
     popup = p;
     page = 0;
     drag = null
@@ -549,12 +558,19 @@ wx.onTouchStart(e => {
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
-wx.onTouchEnd(() => {
+function settlePointer() {
     if (drag) save();
     drag = null
+}
+wx.onTouchEnd(settlePointer)
+wx.onTouchCancel?.(settlePointer)
+wx.onWindowResize?.(() => {
+    settlePointer()
+    resizeCanvas()
+    render()
 })
-wx.onTouchCancel?.(() => drag = null)
 wx.onHide(() => {
+    if (typeof gamePauseClock === 'function') gamePauseClock()
     paused = true;
     drag = null;
     save()
