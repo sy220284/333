@@ -10,7 +10,7 @@ function check(name, load, assert) {
     }
     function boot(game, state, collection, random=Math.random) {
         let clock = now, frame, reads = 0, texts = []
-        const ops = [], handlers = {}, data = {}, location = {hash:'#5'}
+        const ops = [], shares = [], handlers = {}, data = {}, location = {hash:'#5'}
         if (state) data[game+'@1'] = JSON.stringify({history:[],clears:0,active:true,...state})
         if (collection) data['collection@1'] = JSON.stringify(collection)
         const canvas = new Proxy({
@@ -25,6 +25,8 @@ function check(name, load, assert) {
             getMenuButtonBoundingClientRect:()=>({bottom:50}),
             getStorageSync:k=>{if(k==='collection@1')reads++;return data[k]},
             setStorageSync:(k,v)=>{data[k]=v},
+            shareAppMessage:payload=>{shares.push(payload)},
+            onShareAppMessage:cb=>{handlers.share=cb},
             cloud:{init(){},callFunction:({data})=>{ops.push(data.op);return Promise.resolve({result:{error:'stub ignores state changes'}})}}
         }
         for (const event of ['TouchStart','TouchMove','TouchEnd','Show','Hide']) wx['on'+event]=cb=>{handlers[event]=cb}
@@ -32,7 +34,7 @@ function check(name, load, assert) {
             load(game+'/client/game.js')+'\nreturn {ox,oy,scale}'
         )(wx,class extends Date {static now(){return clock}},Object.assign(Object.create(Math),{random}),cb=>{frame=cb},location,()=>rulesFor(game))
         return {
-            location, ops,
+            location, ops, shares, menuShare:()=>handlers.share(),
             reads:()=>reads,
             texts:()=>texts,
             saved:()=>JSON.parse(data[game+'@1']),
@@ -50,6 +52,17 @@ function check(name, load, assert) {
         assert.strictEqual(app.reads(),1,'结局绘制不应反复同步读取资料')
         app.tap(180,611)
         assert.strictEqual(app.location.hash,initial.includes('谁偷了我的时间')?'#2':'#10','点击目标应与展示的游戏对应')
+    }
+    if(name==='challenge') {
+        const query='pet=0i340y381g3m20472j4o2h5g&times=1150.1234.1311'
+        const app=boot('你画的它活了',{end:['三冠小怪兽','通关'],card:{query,action:'分享三段挑战'}})
+        assert(app.texts().some(({s})=>s==='分享三段挑战'),'结局卡应展示专有分享入口')
+        app.tap(96,544)
+        assert.strictEqual(app.shares[0]?.query,query,'结局分享应保留合法挑战参数')
+        assert.strictEqual(app.menuShare().query,query,'微信菜单分享也应保留挑战参数')
+        const plain=boot('如果那天',{end:['同归','结局']})
+        plain.tap(96,544)
+        assert.strictEqual(plain.shares[0]?.query,'','普通结局照常分享')
     }
     if(name==='relay') {
         const rules=rulesFor(relay), state=rules.create(0)
@@ -88,7 +101,7 @@ function check(name, load, assert) {
         assert(app.texts().some(({s})=>s==='终轮揭晓'),'冠军颁奖前应能查看终轮揭晓')
         for(let i=0;i<4;i++) app.tap(294,402)
         assert(app.texts().some(({s,font})=>s.includes('席位20')&&Number(font.match(/\d+px/)?.[0].slice(0,-2))>=12),'最后一名玩家详情仍可读')
-        assert(app.texts().includes(app.texts().find(({s})=>/^查看最终结果$/.test(s))),'保留前往冠军结局入口')
+        assert(app.texts().some(({s})=>s==='查看最终结果'),'保留前往冠军结局入口')
         app.tap(180,452)
         const save=app.saved()
         assert(save.end,'可进入结局')
@@ -96,9 +109,8 @@ function check(name, load, assert) {
         assert.strictEqual(save.record.at(-1),r.history.at(-1))
     }
 }
-
 const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path')
-for (const name of ['recommendation','relay','party']) {
+for (const name of ['recommendation','challenge','relay','party']) {
     check(name, p => fs.readFileSync(path.join(__dirname,'..',p),'utf8'), assert)
     console.log('通过：'+name)
 }
