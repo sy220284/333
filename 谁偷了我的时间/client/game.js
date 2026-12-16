@@ -416,6 +416,10 @@ function tick() {
 function suspectBoard() {
     // 嫌疑人头像 + 线索板（底部空白带，只画不设点击区）
     box(14, 594, 332, 32, 'rgba(0,0,0,.34)', 10)
+    if (!(S.thefts > 0)) { // 首局减负：失窃前嫌疑人不现形，先立预期
+        label('钟楼尚安 · 每四季会有一次失窃——留两枚齿轮，届时追查真凶', 180, 611, 12, dim, 'center', 316, true);
+        return
+    }
     SUSPECTS.forEach((su, i) => {
         const x = 42 + i * 52, culprit = S.clue === 3 && i === (S.culprit??2), cleared = S.clue===3&&!culprit
         if (culprit) { c.strokeStyle = '#ffd166'; c.lineWidth = 2.4; c.beginPath(); c.arc(x, 610, 14 + 1.6 * Math.sin(T * 5), 0, Math.PI * 2); c.stroke() }
