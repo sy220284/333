@@ -1,7 +1,7 @@
 const title = "你画的它活了"
 const accent = '#f9d262',
     intro = '你随手画的那团线条，睁开眼睛了。\n它说：「带我去赛跑吧，我跑得可快了！」',
-    help = '在画布里连续描一笔，你的涂鸦就会活过来。低处接触地面的位置形成足点，足点越多跑得越快；重心太偏容易打滑。圆滚滚适合平地，长腿适合陡坡和跳跃。\n三条赛道都要跑赢幽灵选手。比赛中轻触屏幕跳跃，落地后才能再跳，越过红色路障，否则会减速。跑输了别灰心，可以擦掉重画——换个造型，换种命运。\n画好后还能分享给好友，让两只小怪兽同场竞技。'
+    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。撞红栏会减速。\n画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
 
 function fresh() {
     return {
@@ -56,7 +56,8 @@ function shape(p=S.pts) {
         mass += len * (x + p[i - 1][0]) / 2;
         if (y > b - h * .16) feet.add(Math.floor(5 * (x - l) / w))
     }
-    let balance = 1 - Math.abs((mass / sum - l) / w - .5) * 2
+    let balance = 1 - Math.abs((mass / sum - l) / w - .5) * 2;
+    const ratio = h / w;
     return {
         l,
         u,
@@ -64,8 +65,9 @@ function shape(p=S.pts) {
         h,
         feet: feet.size,
         balance,
-        speed: 50 + balance * 22 + Math.min(5, feet.size) * 4 + Math.min(8, h / w * 6) - Math.min(3, sum / (w + h) / 4),
-        leap: clamp(175 + 60 * h / w, 190, 295)
+        ratio,
+        speed: 55 + balance * 21 + Math.min(5, feet.size) * 4 - Math.min(3, sum / (w + h) / 4),
+        leap: clamp(175 + 60 * ratio, 190, 295)
     }
 }
 
@@ -162,17 +164,49 @@ function challengePrompt(){
       S.rival=pending;S.active=true;S.paused=false;toast('画下你的选手，与好友同场竞速')
     }],['保留原局，不挑战',()=>{S.seenPet=pending.id;delete S.pendingPet}]],424)
 }
-function sharePet(){
-    const m=shape()
-    if(!m)return toast('先画一只完整的小怪兽')
-    const times=(S.best||[]).map(v=>Math.round(v*100)).join('.')
-    shareCard('我的小怪兽「'+petName(m)+'」',['赛道 '+lanes[Math.min(2,S.stage)],'点开挑战我的怪兽'],'pet='+encodePts()+'&times='+times)
+function petChallenge(m) {
+    const scores = (S.best || []).slice(0, 3), complete = scores.length === 3;
+    const lines = complete
+        ? scores.map((time, i) => lanes[i] + ' · ' + time.toFixed(2) + ' 秒').concat('三段实跑配速 · 点开挑战')
+        : ['已完成 ' + scores.length + '/3 段 · 点开挑战我的怪兽'];
+    return {
+        title: '我的小怪兽「' + petName(m) + '」',
+        lines,
+        query: 'pet=' + encodePts() + '&times=' + scores.map(v => Math.round(v * 100)).join('.'),
+        action: complete ? '分享三段挑战' : '分享怪兽挑战好友'
+    };
+}
+function sharePet() {
+    const m = shape();
+    if (!m) return toast('先画一只完整的小怪兽');
+    const card = petChallenge(m);
+    shareCard(card.title, card.lines, card.query);
+}
+function racePace(m, stage) {
+    const ratio = m.ratio ?? m.h / m.w;
+    return m.speed + (stage === 0 ? clamp((1.35 - ratio) * 8, 0, 6) :
+        stage === 1 ? Math.min(5, m.feet) * 1.2 : clamp((.95 - ratio) * 4, 0, 3));
+}
+const trackTips = ['平地 · 宽身更快', '海岸 · 足点多更稳', '高栏 · 高身跳得更高'];
+function redrawPet() {
+    S.pts = [];
+    S.stage = 0;
+    S.best = [];
+    S.totalStars = 0;
+    S.retry = false;
+    S.redrawPrompt = false;
+    fx.resultText = '';
+    delete fx.awake;
+}
+function askRedraw() {
+    if (S.stage) S.redrawPrompt = true;
+    else redrawPet();
 }
 function rivalSpeed(){
     const normal=70+S.stage*4
     if(!S.rival)return normal
     const record=S.rival.scores[S.stage]
-    return record?1020/record:clamp(shape(S.rival.pts).speed*.9,normal-4,normal+6)
+    return record ? 1020 / record : clamp(racePace(shape(S.rival.pts), S.stage) * .9, normal - 4, normal + 6)
 }
 function extras(){
  btn('星光拉力赛  ·  三场收集十颗星',538,()=>{S.active=true;S.rally=true;log('完美越障时获得星星，三颗星触发冲刺。')})
@@ -206,19 +240,25 @@ function ground(x) {
 
 function tick(dt) {
     if (!S.race) return;
+    if (S.m.ratio == null) S.m = shape() || S.m; // 兼容升级前的竞速存档
+    const before = S.x;
     S.time += dt;S.rush=Math.max(0,(S.rush||0)-dt);
     S.vy -= (530 - S.stage * 40) * dt;
     S.h = Math.max(0, S.h + dt * S.vy);
     if (!S.h) S.vy = 0
     S.slow = Math.max(0, S.slow - dt);
-    S.x += dt * (S.m.speed+(S.rush?30:0) - (S.slow ? 49 : 0) - Math.max(0, -Math.cos(S.x / 65)) * S.stage * 4)
+    S.x += dt * (racePace(S.m,S.stage) + (S.rush ? 30 : 0) - (S.slow ? 49 : 0)
+        - Math.max(0, -Math.cos(S.x / 65)) * S.stage * (4 - Math.min(5, S.m.feet) * .45));
     if (S.x >= hurdle(S.passed)) {
         if (S.h < fence(S.passed)) { S.slow = 1.15; S.x-=34; S.rush=0; setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz() }
         if(S.h>=35+S.stage*3){S.stars=(S.stars||0)+1;burst(82,ground(S.x)-55,accent,8);if(S.stars%3===0)S.rush=1.6}
         S.passed++
     }
-    if (S.x >= 1020 || S.time >= 1020 / rivalSpeed()) {
-        let won = S.x >= 1020 && S.time <= 1020 / rivalSpeed();
+    const opponent = 1020 / rivalSpeed();
+    if (S.x >= 1020 || S.time >= opponent) {
+        const crossing = S.x >= 1020 ? S.time - dt * ((S.x - 1020) / (S.x - before)) : Infinity;
+        const won = crossing <= opponent;
+        if (won) S.time = crossing;
         S.race = false;
         S.retry = true;
         fx.won = won; setFx('settle')
@@ -227,7 +267,13 @@ function tick(dt) {
         log(lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
         if (won) {
             S.best.push(S.time);S.totalStars=(S.totalStars||0)+(S.stars||0);
-            saveBest();if (++S.stage === 3) return finish(S.rally?(S.totalStars>=10?'星光车神':'遗落的星星'):S.rival?'好友挑战冠军':'三冠小怪兽','收集 '+S.totalStars+' / 15 颗星。\n'+ '三场总用时 ' + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n那团随手画的线条，跑成了三冠王——领奖时它回头，冲你眨了眨眼。');
+            saveBest();
+            if (++S.stage === 3) {
+                S.card = petChallenge(S.m);
+                return finish(S.rally ? (S.totalStars >= 10 ? '星光车神' : '遗落的星星') : S.rival ? '好友挑战冠军' : '三冠小怪兽',
+                    S.card.lines.slice(0, 3).join(' / ') + '\n收集 ' + S.totalStars + ' / 15 颗星。三场总用时 '
+                    + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n领奖时，那团线条回头眨了眨眼。');
+            }
             S.retry = false
         }
         save()
@@ -248,6 +294,13 @@ function gauge(x, y, frac, name, col) {
 function play() {
     stats([lanes[S.stage], (S.stage + 1) + ' / 3'], 78)
     label(laneStory[Math.min(2, S.stage)], 180, 96, 11.5, dim)
+    if (S.redrawPrompt) {
+        illustration();
+        heading('为新的怪兽重新起跑？');
+        paragraph('换选手会从第一段重跑，\n过往最佳纪录仍保留。', 345);
+        choices([['换选手，重开三段', redrawPet], ['保留当前选手', () => S.redrawPrompt = false]], 419);
+        return;
+    }
     if (!S.race) {
         let m = shape()
         // 素描本画布：奶油纸面 + 螺旋装订 + 蜡笔边框
@@ -266,13 +319,20 @@ function play() {
             box(-5, -34, 10, 44, '#ef8e86', 4); poly([-5, 10, 5, 10, 0, 24], '#f6cfa5'); dot(0, 19, 2.4, dark); c.restore()
         }
         hit(18, 110, 324, 319, (x, y) => {
-            fx.resultText = ''
+            if (S.stage) return askRedraw();
+            fx.resultText = '';
+            delete fx.awake;
             S.pts = [
                 [x, y]
             ];
             drag = (a, b) => {
                 let p = S.pts[S.pts.length - 1];
-                if (S.pts.length < 600 && Math.hypot(a - p[0], b - p[1]) > 3) S.pts.push([clamp(a, 21, 339), clamp(b, 114, 426)])
+                if (S.pts.length < 600 && Math.hypot(a - p[0], b - p[1]) > 3) {
+                    S.pts.push([clamp(a, 21, 339), clamp(b, 114, 426)]);
+                    if (!fx.awake && shape()) {
+                        setFx('awake'); sfx('good');
+                    }
+                }
             }
         })
         for (let i = 1; i < S.pts.length; i++) line(...S.pts[i - 1], ...S.pts[i], '#3a6ea5', 5.5)
@@ -307,17 +367,17 @@ function play() {
         }
         // 三仪表盘实时读数
         fx.gauge = fx.gauge || [0, 0, 0]
-        let target = m ? [m.speed / 100, (m.leap - 180) / 130, m.balance] : [0, 0, 0]
+        let target = m ? [racePace(m, S.stage) / 100, (m.leap - 180) / 130, m.balance] : [0, 0, 0]
         target.forEach((v, i) => fx.gauge[i] += (v - fx.gauge[i]) * .22)
-        gauge(72, 462, fx.gauge[0], '速度' + (m ? ' ' + Math.round(m.speed) : ''), '#ef8e86')
+        gauge(72, 462, fx.gauge[0], '本段配速' + (m ? ' ' + Math.round(racePace(m, S.stage)) : ''), '#ef8e86')
         gauge(180, 462, fx.gauge[1], '跳跃' + (m ? ' ' + Math.round(m.leap) : ''), accent)
         gauge(288, 462, fx.gauge[2], '平衡' + (m ? ' ' + Math.round(m.balance * 100) + '%' : ''), '#79ccca')
         row([
             [S.retry ? '再战一次' : '起跑！', start],
-            ['擦掉重画', () => S.pts = []]
+            ['擦掉重画', askRedraw]
         ], 500)
         label(anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : drawComment(m), 180, 565, 13.5, accent, 'center', 334)
-        label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':'轻触跳跃 · 空中再点可二段跳', 180, 586, 12, dim)
+        label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
         return
     }
