@@ -11,8 +11,8 @@ exports.main = async event => {
         error: '请先登录微信'
     }
     try {
-        const now = Date.now()
         if (event.op === 'create') {
+            const now = Date.now()
             let id = crypto.randomBytes(16).toString('hex'),
                 r = rules.create(uid)
             await db.collection('rooms').add({
@@ -37,6 +37,8 @@ exports.main = async event => {
                 {
                     data
                 } = await ref.get()
+            // 冲突会重跑事务，用本次读取时间判断房间和回合是否过期。
+            const now = Date.now()
             if (!data || now >= new Date(data.expires).getTime()) return {
                 error: '房间已过期'
             }
@@ -44,9 +46,8 @@ exports.main = async event => {
                 old = JSON.stringify(r)
             rules.act(r, uid, event, now)
             if (old !== JSON.stringify(r)) await ref.update({
-                data: {
-                    r
-                }
+                // r 是完整快照；局部更新会保留规则已删除的嵌套字段。
+                data: {r: db.command.set(r)}
             })
             return {
                 state: rules.view(r, uid),
