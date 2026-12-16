@@ -1,0 +1,106 @@
+
+function verifyBrowser(entry, read, assert) {
+    const store = new Map()
+    function open(hash, w=320, h=568, safeBottom=0) {
+        const events={}, nodes={}, presents=[]
+        let reloads=0, context
+        function element(tag) {
+            const listeners={}
+            const el={tag, style:{},children:[],hidden:false,
+                appendChild(node){this.children.push(node)}, remove(){this.removed=true},
+                addEventListener(type,cb){listeners[type]=cb},
+                fire(type,event){listeners[type]?.(event)},
+                setPointerCapture(){},
+                getBoundingClientRect(){
+                    if(tag==='back')return {bottom:36}
+                    return {left:(context.innerWidth-parseFloat(this.style.width))/2,top:(context.innerHeight-parseFloat(this.style.height))/2}
+                }
+            }
+            if(tag==='canvas') {
+                let sc=1,offX=0,offY=0
+                el.getContext=()=>new Proxy({
+                    scale(x){sc*=x},
+                    translate(x,y){offX+=sc*x;offY+=sc*y},
+                    setTransform(a,b,c,d,x,y){sc=a;offX=x;offY=y},
+                    fillText(s,x,y){presents.push({s:String(s),x:sc*x+offX,y:sc*y+offY})},
+                    measureText(s){return {width:[...String(s)].length*12}},
+                    createLinearGradient(){return {addColorStop(){}}},
+                    createRadialGradient(){return {addColorStop(){}}}
+                },{get:(o,k)=>o[k]??(()=>{})})
+            }
+            return el
+        }
+        for(const key of ['main','#back','#daily','#wall','#msg'])nodes[key]=element(key==='#back'?'back':key)
+        const body={append(e){
+            if(e.tag==='canvas')nodes.canvas=e
+            if(e.tag==='script') {context.eval(e.textContent||read(decodeURIComponent(e.src.slice(2))));e.onload?.()}
+        }}
+        const location={hash,search:'',reload(){reloads++}}
+        context={location,innerWidth:w,innerHeight:h,devicePixelRatio:1,URLSearchParams,requestAnimationFrame(){},
+            Image:class{}, navigator:{}, setTimeout(fn){fn()}, clearTimeout(){},
+            getComputedStyle:()=>({getPropertyValue:()=>safeBottom+'px'}),
+            localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>{store.set(k,v)}},
+            addEventListener:(k,cb)=>{events[k]=cb},
+            document:{querySelector:k=>nodes[k],createElement:element,documentElement:{},body,addEventListener:(k,cb)=>{events[k]=cb}}
+        }
+        context.window=context
+        context.eval=code=>require('node:vm').runInNewContext(code,context)
+        context.eval(read(entry).split('<script>')[1].split('</script>')[0])
+        return {
+            back:nodes['#back'], cards:nodes.main.children,
+            canvas:nodes.canvas,
+            state:()=>JSON.parse(store.get('如果那天@1')),
+            resize:(width,height)=>{presents.length=0;context.innerWidth=width;context.innerHeight=height;events.resize?.()},
+            fire:type=>events[type]?.(),
+            reloads:()=>reloads,
+            shown:s=>presents.some(p=>p.s===s),
+            tap(s){
+                const hit=presents.findLast(p=>p.s===s)
+                assert(hit,'找不到可点文本：'+s)
+                const {left,top}=nodes.canvas.getBoundingClientRect(), touch={isPrimary:true,pointerId:1,clientX:hit.x+left,clientY:hit.y+top}
+                presents.length=0
+                nodes.canvas.fire('pointerdown',touch)
+                nodes.canvas.fire('pointerup',touch)
+            }
+        }
+    }
+    const menu=open('')
+    assert.strictEqual(menu.cards.length,10,'合集应有 10 个入口')
+    const game=open(menu.cards[0].href)
+    assert.strictEqual(game.canvas.style.width,'320px')
+    game.tap('开始游戏')
+    assert(game.state().active,'窄屏点击应该进入对局')
+    game.tap('菜单')
+    assert(game.shown('继续游戏'),'打开的暂停菜单应可见')
+    game.resize(568,320)
+    assert.strictEqual(game.canvas.style.width,'480px','改宽后也应重新测量画布')
+    assert.strictEqual(game.canvas.style.height,'320px','横屏画布不能越界')
+    assert(game.shown('继续游戏'),'重排后菜单必须保留')
+    game.fire('orientationchange')
+    assert.strictEqual(game.reloads(),0,'横竖屏转动不应重新加载游戏')
+    game.tap('继续游戏')
+    game.resize(320,568)
+    game.tap('菜单')
+    game.tap('返回首页')
+    assert(game.shown('继续本局'),'从对局返回首页必须保留进度')
+    game.fire('pagehide')
+    // 点击页面的合集链接、再打开同一项，走同源存档引导。
+    const collection=open(game.back.href)
+    const resumed=open(collection.cards[0].href)
+    assert(resumed.shown('继续本局'),'回到合集再进入能够继续此前对局')
+    resumed.tap('继续本局')
+    resumed.tap('菜单')
+    resumed.tap('重新开始')
+    resumed.tap('保留进度')
+    assert(resumed.state().active,'取消重开不应丢存档')
+    resumed.tap('菜单')
+    resumed.tap('重新开始')
+    resumed.tap('确定重开')
+    assert(resumed.shown('开始游戏'),'确认重开后回到新局入口')
+}
+
+const {readFileSync}=require('node:fs'), assert=require('node:assert/strict')
+for (const entry of ['index.html','试玩.html']) {
+    verifyBrowser(entry,p=>readFileSync(p,'utf8'),assert)
+    console.log('通过：'+entry+' 横竖屏、触控、继续和重开')
+}
