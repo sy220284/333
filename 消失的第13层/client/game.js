@@ -72,7 +72,7 @@ const legend = [
     '传说碎片 6/6：灯油烧完的人，会成为下一站的一件陈设。'
 ]
 let keepDaily = null, // 每日成绩跨 reset 保留（外壳 reset 只保留 clears/album/record）
-    lastTick = 0
+    clockLive = false
 const objects = ['挂钟', '盆栽', '门牌', '灯罩', '画框', '行李箱', '地毯', '窗户'],
     places = [
         [61, 140, 38, 38],
@@ -459,6 +459,37 @@ function extras() {
     ], 538)
 }
 
+function limitMs() {
+    const seconds = S.i < 4 ? 0 : S.i < 8 ? 20 : 12;
+    return (seconds ? seconds + (S.twin ? 6 : 0) : 0) * 1000;
+}
+function openDoor(key, ms) {
+    S.doorUntil = Date.now() + ms;
+    vFx(key);
+}
+function doorLeft(now = Date.now()) {
+    return Math.max(0, (S.doorUntil || 0) - now);
+}
+function sampleClock(now = Date.now()) {
+    if (S.deadline && clockLive) S.clockLeft = Math.max(0, S.deadline - now - doorLeft(now));
+}
+function resumeClock(now = Date.now()) {
+    if (!S.deadline || clockLive || popup || paused) return;
+    // 旧存档没有活跃剩余时间；没看到的时间不判作超时。
+    const cap = limitMs(), old = S.deadline - now;
+    S.clockLeft = Number.isFinite(S.clockLeft) ? clamp(S.clockLeft, 0, cap) : old > 0 ? Math.min(old, cap) : cap;
+    S.doorUntil = 0; // 重进时房间直接可见，不重复播放一半的开门。
+    S.deadline = now + S.clockLeft;
+    clockLive = true;
+}
+// 外壳在打开弹层、隐藏页面前调用。由下次进入可见游戏时恢复。
+function gamePauseClock() {
+    sampleClock();
+    clockLive = false;
+    S.doorUntil = 0;
+    delete fx.lift;
+    delete fx.door;
+}
 function next() {
     if (S.daily && S.seq) S.bad = S.seq[Math.min(S.i, 11)]
     else if (S.twin) { S.bad = rnd(8); S.second = (S.bad + 1 + rnd(7)) % 8 }
@@ -474,10 +505,11 @@ function next() {
     if (S.twin) S.first = -1
     S.view = false
     S.started = true
-    vFx('lift') // 电梯下行 + 开门转场
-    let limit = S.i < 4 ? 0 : S.i < 8 ? 20 : 12 // 后期站倒计时
-    if (S.twin && limit) limit += 6
-    S.deadline = limit ? Date.now() + limit * 1000 : 0
+    openDoor('lift', 980);
+    S.clockLeft = limitMs();
+    const limit = S.clockLeft / 1000;
+    clockLive = true;
+    S.deadline = limit ? S.doorUntil + S.clockLeft : 0;
     if (S.i === 4) toast('电梯加速下坠：每站限时 ' + limit + ' 秒，回看预算减少')
     if (S.i === 8) toast('更深了：每站限时 ' + limit + ' 秒，记忆只能靠自己')
 }
@@ -535,6 +567,8 @@ function resolve(ok, timedOut, picked = -2) {
         (ids.length ? ids.map(id => exhibits[gallery][id]).join('和') + '变了' : '房间如常') + '——' + clues.join(' / ');
     log('第' + (++S.i) + '站 ' + S.last);
     S.deadline = 0;
+    S.clockLeft = 0;
+    S.doorUntil = 0;
     S.view = false;
     if (!ok || S.twin) {
         S.review = {ids, gallery, clues, picked, ok, timedOut, baseline:false};
@@ -582,6 +616,7 @@ function reviewRound() {
 }
 
 function guess(i) {
+    if (doorLeft() || S.review || S.view) return;
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
     if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
@@ -589,15 +624,15 @@ function guess(i) {
 }
 
 function tick() {
-    let now = Date.now()
-    if (lastTick && now - lastTick > 1500 && S.deadline) S.deadline += now - lastTick // 菜单/切后台期间不偷走倒计时
-    lastTick = now
+    const now = Date.now();
     if (S.review) return;
+    resumeClock(now);
+    sampleClock(now);
     if (S.bad === -2 && now >= S.wait) {
         S.bad = S.reveal;
         nextAfterReveal();
         save()
-    } else if (S.deadline && S.bad !== -2 && now >= S.deadline) {
+    } else if (S.deadline && !doorLeft(now) && S.bad !== -2 && now >= S.deadline) {
         resolve(false, true)
         save()
     }
@@ -605,6 +640,8 @@ function tick() {
 
 function play() {
     if (S.review) return reviewRound();
+    resumeClock();
+    const opening = doorLeft() > 0;
     // 顶部楼层牌（标题与菜单之间）
     box(146, 43, 68, 17, 'rgba(12,11,22,.85)', 8)
     label((S.view ? '原图' : Math.sin(T * 29) > .96 ? '▲ 13F' : '▲ 12F'), 180, 52, 11,
@@ -668,15 +705,18 @@ function play() {
     }
     liftOverlay()
     hud()
-    let remain = S.deadline ? Math.max(0, Math.ceil((S.deadline - Date.now()) / 1000)) : 0
-    if (S.deadline) { // 限时燃烧条
-        const limit = (S.i < 8 ? 20 : 12) + (S.twin ? 6 : 0),
-            frac = Math.max(0, (S.deadline - Date.now()) / (limit * 1000))
+    const left = S.deadline ? (clockLive ? Math.max(0, S.deadline - Date.now() - doorLeft()) : S.clockLeft || 0) : 0;
+    const remain = Math.ceil(left / 1000);
+    if (S.deadline) { // 开门期间保留完整的燃烧条
+        const frac = left / Math.max(1, limitMs());
         vBar(18, 527, 324, 4, frac, remain <= 5 ? (Math.sin(T * 10) > 0 ? '#ff5a4e' : '#ff9a3c') : '#ffca7a')
     }
-    if (S.view) btn(S.arriving?'记住了，开始计时':S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
+    if (opening) {
+        box(18, 533, 324, 46, shade, 12);
+        label('电梯门开启中 · 不扣观察时间', 180, 556, 14, accent);
+    } else if (S.view) btn(S.arriving?'记住了，开始计时':S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
         if (S.arriving||(!S.started && !S.i)){S.arriving=false;next()}
-        else { S.view = false; vFx('door') }
+        else { S.view = false; openDoor('door', 560); if (S.deadline) S.deadline += 560; }
     }, 18, 324, true)
     else {
         places.forEach(([x, y, w, h], i) => hit(x - w, y - h, w * 2, h * 2, () => guess(i)))
@@ -687,13 +727,14 @@ function play() {
                 S.view = true;
                 S.peekUsed++;
                 S.peek = peekLeft()
-                fxSfx('click'); vFx('door')
+                fxSfx('click'); openDoor('door', 560); if (S.deadline) S.deadline += 560;
             }]
         ], 533)
     }
     label(S.view
         ? '记住八件陈设的位置与颜色' + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
-        : mood[Math.min(11, S.i)] + (remain ? '（' + remain + ' 秒）' : ''),
+        : (!S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
+            mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
         180, 604, 13.5, remain && remain <= 5 ? '#ff8a7a' : dim)
 }
 
