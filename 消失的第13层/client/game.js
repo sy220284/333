@@ -234,8 +234,8 @@ function gallery(changed){
         line(251,140-slope,321,140+slope,gold,6)
     }
 }
-function room(b) {
-    const changed = id => b === id || (S.twin && !S.view && b >= 0 && id === S.second)
+function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
+    const changed = id => b === id || other === id
     if(S.gallery)return gallery(changed)
     // 灯光故障：偶发短促闪烁（只压暗整体，不改变任何陈设特征）
     const glitch = Math.sin(T * 41) + Math.sin(T * 27 + 1.3) > 1.86,
@@ -503,7 +503,7 @@ function endGame() {
     finish(name, story + '\n经过 ' + S.i + ' 站，判断正确 ' + correct + ' 次，评分 ' + S.score + '，传说碎片 ' + frags + '/6。\n' + S.last)
 }
 
-function resolve(ok, timedOut) {
+function resolve(ok, timedOut, picked = -2) {
     vFx('verdict') // 答对/答错反馈动画时钟
     if (ok) {
         const t = S.bad >= 0 ? places[S.bad] : [180, 270]
@@ -511,7 +511,7 @@ function resolve(ok, timedOut) {
     }
     if (!ok) {
         S.hp--;
-        S.miss.push(S.bad)
+        S.miss.push(...(S.twin ? [S.bad, S.second].filter(id => id !== S.first) : [S.bad]))
         S.streak = 0
         fxSfx('bad'); fxBuzz(); fxFloat(timedOut ? '超时' : '误判', '#ff8a7a')
         if (S.hp === 2 && !S.__oilTaught) { // 首次熄灯才讲清代价：规则在需要时到场
@@ -529,33 +529,73 @@ function resolve(ok, timedOut) {
             else { S.bonus = (S.bonus || 0) + 50; fxFloat(S.streak + ' 连对 · +50分') }
         }
     }
-    S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') + (S.bad < 0 ? '房间如常' : exhibits[S.gallery||0][S.bad] + (S.twin ? '和' + exhibits[S.gallery||0][S.second] : '') + '变了') + '——' + details[S.gallery||0][S.bad + 1]
-    log('第' + (++S.i) + '站 ' + S.last)
-    S.deadline = 0
-    S.view = false
-    if (!S.hp || S.i === 12) return endGame()
+    const gallery = S.gallery || 0, ids = S.bad < 0 ? [] : S.twin ? [S.bad, S.second] : [S.bad];
+    const clues = ids.length ? ids.map(id => details[gallery][id + 1]) : [details[gallery][0]];
+    S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') +
+        (ids.length ? ids.map(id => exhibits[gallery][id]).join('和') + '变了' : '房间如常') + '——' + clues.join(' / ');
+    log('第' + (++S.i) + '站 ' + S.last);
+    S.deadline = 0;
+    S.view = false;
+    if (!ok || S.twin) {
+        S.review = {ids, gallery, clues, picked, ok, timedOut, baseline:false};
+        return;
+    }
+    if (!S.hp || S.i === 12) return endGame();
     S.reveal = S.bad;
     S.wait = Date.now() + 1100;
-    S.bad = -2
+    S.bad = -2;
+}
+function nextAfterReveal() {
+    if (S.i === 4 || S.i === 8) {
+        S.gallery = S.i / 4; S.view = true; S.arriving = true;
+        S.miss = []; S.first = -1;
+        S.last = '新区域 · 请记住八件陈设';
+    } else next();
+}
+function reviewRound() {
+    const r = S.review, [first=-1, second=-1] = r.ids;
+    room(r.baseline ? -1 : first, r.baseline ? -1 : second);
+    box(19, 58, 322, 28, dark, 9);
+    label('第 ' + S.i + ' 站 · ' + (r.baseline ? '原图' : '现场') + ' · ' +
+        (r.timedOut ? '超时' : r.ok ? '找对了' : '误判 · 灯油−1'), 180, 72, 14, accent, 'center', 306, true);
+    r.ids.forEach((id, i) => {
+        const [x, y, w, h] = places[id], radius = Math.min(w,h) + 4;
+        ring(x, y, radius, accent, 2.2);
+        dot(x - radius * .65, y - radius * .65, 9, accent);
+        label(String(i+1), x - radius * .65, y - radius * .65, 11, dark, 'center', 17, true);
+    });
+    if (!r.baseline && r.picked >= 0 && !r.ids.includes(r.picked)) {
+        const [x, y] = places[r.picked];
+        ring(x, y, 11, '#f1a4a0', 2);
+        label('×', x, y, 15, '#f1a4a0', 'center', 22, true);
+    }
+    box(15, 488, 330, 72, shade, 12);
+    label(r.ids.length ? '证据 · ' + r.ids.length + ' 处异常' : '证据 · 房间如常', 31, 503, 12, accent, 'left', 296, true);
+    r.clues.forEach((clue, i) => label((r.ids.length ? (i+1) + '  ' : '') + clue, 31, 524+i*18, 13, ink, 'left', 296));
+    const done = !S.hp || S.i === 12;
+    btn(r.baseline ? '切到现场' : '对照原图', 568, () => {r.baseline = !r.baseline}, 18, 152);
+    btn(done ? '查看结局' : '进入下一站', 568, () => {
+        delete S.review;
+        if (done) endGame();
+        else nextAfterReveal();
+    }, 190, 152, true);
 }
 
 function guess(i) {
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
     if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
-    resolve(ok, false)
+    resolve(ok, false, i)
 }
 
 function tick() {
     let now = Date.now()
     if (lastTick && now - lastTick > 1500 && S.deadline) S.deadline += now - lastTick // 菜单/切后台期间不偷走倒计时
     lastTick = now
+    if (S.review) return;
     if (S.bad === -2 && now >= S.wait) {
         S.bad = S.reveal;
-        if(S.i===4||S.i===8){
-            S.gallery=S.i/4;S.view=true;S.arriving=true
-            S.miss=[];S.first=-1;S.last='新区域 · 请记住八件陈设'
-        }else next();
+        nextAfterReveal();
         save()
     } else if (S.deadline && S.bad !== -2 && now >= S.deadline) {
         resolve(false, true)
@@ -564,6 +604,7 @@ function tick() {
 }
 
 function play() {
+    if (S.review) return reviewRound();
     // 顶部楼层牌（标题与菜单之间）
     box(146, 43, 68, 17, 'rgba(12,11,22,.85)', 8)
     label((S.view ? '原图' : Math.sin(T * 29) > .96 ? '▲ 13F' : '▲ 12F'), 180, 52, 11,
@@ -882,17 +923,24 @@ function toast(s) {
 
 // 合集导流数据：十个小世界 + 一句话钩子（结局页推荐用）
 const WORLDS = [['如果那天', '双线人生，日记交换'], ['谁偷了我的时间', '四季钟楼，查贼指认'], ['全群只有一个正常人', '五轮暗投，谁是显眼包'], ['我死后成了祖宗', '托梦十二代，香火传家'], ['借我一分钟', '六十秒接棒过一生'], ['消失的第13层', '别相信你的记忆'], ['万物有价', '用寿命拍下十件人生'], ['今天轮到你当神', '两岸祈愿，一念百年'], ['未来的我正在求救', '三条时间线，一句假话'], ['你画的它活了', '随手一笔，它活过来赛跑']]
-function nextWorld() {
+function resultWorld() {
+    const previous = WORLDS.find(([name]) => name === S.resultWorld && name !== title)
+    if (previous) return previous
     let col = {}
-    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') } catch (e) {}
+    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') || {} } catch (e) {}
     let pool = WORLDS.filter(([n]) => n !== title && !(col[n] || []).length)
     if (!pool.length) pool = WORLDS.filter(([n]) => n !== title)
-    return pool[rnd(pool.length)]
+    const world = pool[rnd(pool.length)];
+    S.resultWorld = world[0];
+    save()
+    return world
 }
 
+// 20 席 × 6 轮 + 加赛标记和结语共 128 行。
+const RECORD_LIMIT = 160
 function log(s) {
     S.history.unshift(s);
-    S.history.length = Math.min(S.history.length, 120)
+    S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
 function save() {
@@ -913,7 +961,7 @@ function finish(s, desc) {
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
-    S.record = S.history.slice(0, 120);
+    S.record = S.history.slice(0, RECORD_LIMIT);
     save()
 }
 
@@ -1088,13 +1136,13 @@ function home(){
  else btn('上局回顾',538,()=>openPage('结局收藏'))
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
-function share() {
-    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+function shareQuery() {
+    return S.end ? S.card?.query || '' : S.room ? 'room=' + S.room : ''
+}
 
-    wx.shareAppMessage({
-        title: shareText(),
-        query: S.room && !S.end ? 'room=' + S.room : ''
-    })
+function share() {
+    if (S.end) return shareCard(S.card?.title || S.end[0], S.card?.lines || wrap(S.end[1], 270, 15).slice(0, 5), shareQuery())
+    wx.shareAppMessage({title: shareText(), query: shareQuery()})
 }
 
 function shareText() {
@@ -1118,12 +1166,12 @@ function render() {
         if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
-            ['分享结局', share],
+            [S.card?.action || '分享结局', share],
             ['再来一局', reset]
         ], 524);
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
-        let nw = nextWorld();
+        const nw = resultWorld();
         hit(14, 598, 332, 26, () => {
             if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
             else toast('微信版各小游戏正式发布后开放直达');
@@ -1220,7 +1268,7 @@ wx.showShareMenu?.({
 });
 wx.onShareAppMessage?.(() => ({
     title: shareText(),
-    query: S.room && !S.end ? 'room=' + S.room : ''
+    query: shareQuery()
 }))
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 

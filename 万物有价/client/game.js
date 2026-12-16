@@ -102,6 +102,10 @@ function bid(b) {
         purse()[buyer]=Math.max(0,purse()[buyer]-price)
         S.rivals[buyer]=(S.rivals[buyer]+1)%3
         S.last = gavelLines[res][S.i % 3];if(b)sfx('bad')}
+    const gap = price + 1 - b;
+    S.auctionTip = res === 'lose' && S.i < 2
+        ? '上件少 ' + gap + ' 年。先看偏好和预算，缺项拍品值得探价。'
+        : '';
     S.last += '（对手最高 ' + price + ' 年）';
     if (S.i === 4) S.last += ' 槌爷：「下半场，拍品更烫手。」'
     log(q[0] + ' · ' + S.last);
@@ -227,11 +231,20 @@ function play() {
     fx.aShown = fx.aShown || [0, 0, 0]
     S.a.forEach((v, i) => fx.aShown[i] += (v - fx.aShown[i]) * .14)
     stage(q)
-    btn(S.price!=null?'底价 '+(S.price+1)+' 年':'探价 × '+(2-(S.looks||0)),184,()=>{
-     if(S.price!=null||S.looks>=2)return
-     S.price=priceFor(q);S.looks=(S.looks||0)+1;setFx('peek');sfx('good')
-    },222,112,false,42)
-    if(!S.looks&&S.i===0){c.globalAlpha=.55+.45*Math.sin(T*5);c.strokeStyle=accent;c.lineWidth=2.4;c.strokeRect(219,181,118,48);c.globalAlpha=1;label('👆 点探价，亮出底价',278,238,11.5,accent,'center',120,true)}
+    const peeks = Math.max(0, 2 - (S.looks || 0));
+    if (S.price != null) {
+        box(222, 184, 112, 42, shade, 12);
+        label('本件底价 ' + (S.price + 1) + ' 年', 278, 205, 13, accent, 'center', 104, true);
+    } else if (peeks) {
+        btn('探价 × ' + peeks, 184, () => {
+            S.price = priceFor(q);
+            S.looks = (S.looks || 0) + 1;
+            setFx('peek'); sfx('good');
+        }, 222, 112, false, 42);
+        if (S.i === 0) label('亮出本件成交底价', 278, 238, 11.5, accent, 'center', 120, true);
+    } else {
+        label('探价用完 · 明镜可补', 278, 205, 11.5, dim, 'center', 116);
+    }
     // 三属性进度条 + 目标刻度（12）
     attrs.forEach((at, i) => {
         let x = 18 + i * 112
@@ -250,8 +263,9 @@ function play() {
         label('+' + v, x + 52, 339, 15, attrs[i].c, 'center', 50, true)
         c.globalAlpha = 1
     })
-    label(['回春 · 成交返还 3 年','明镜 · 成交多一次探价','补缺 · 成交前最低项 +2',lore[q[0]]||'无印 · 普通拍品'][seal()],180,366,13,accent)
-    label('出价 ' + S.bid + ' 年', 180, 396, 21, accent, 'center', 322, true)
+    label(lore[q[0]] || '', 180, 361, 13, ink, 'center', 330);
+    label(['回春 · 成交返还 3 年','明镜 · 成交多一次探价','补缺 · 成交前最低项 +2','无印 · 普通拍品'][seal()], 180, 378, 12, accent);
+    label('出价 ' + S.bid + ' 年', 180, 399, 19, accent, 'center', 322, true);
     // 寿命条：扣减时白色残影滑落，低寿变红脉冲
     iconHeart(46, 419, 10, S.life <= 15 ? '#ff8a7a' : '#ef8e86')
     label('余寿', 76, 419, 12.5, dim, 'center', 40, true)
@@ -270,7 +284,8 @@ function play() {
     label('槌爷', 40, 591, 10, dim, 'center', 40, true)
     wrap(S.last, 266, 13).slice(0, 2).forEach((l, i, a) => label(l, 64, 576 + (i - (a.length - 1) / 2) * 17, 13, accent, 'left', 272))
     let rest=deck().slice(S.i+1).map(k=>(S.night?midnight:pool)[k][0]).join('、')
-    if(rest)label('待拍：'+rest,180,612,11,dim,'center',330)
+    if (S.auctionTip) label(S.auctionTip, 180, 611, 12, accent, 'center', 336, true);
+    else if (rest) label('待拍：' + rest, 180, 612, 11, dim, 'center', 330);
     // 圆满线提示渐进披露：首两件教学完整规则，之后只报缺口减负
     label((S.night?'午夜契约：连弃两次返3年（'+(S.skips||0)+'/2）· ':'')+(S.i<2?'圆满线 三项≥12 · 余寿≥10（缺口 ':'圆满缺口 ')+ '爱'+Math.max(0,12-S.a[0])+' 创'+Math.max(0,12-S.a[1])+' 知'+Math.max(0,12-S.a[2])+(S.i<2?'）':''),180,628,11,dim,'center',336)
 }
@@ -502,17 +517,24 @@ function toast(s) {
 
 // 合集导流数据：十个小世界 + 一句话钩子（结局页推荐用）
 const WORLDS = [['如果那天', '双线人生，日记交换'], ['谁偷了我的时间', '四季钟楼，查贼指认'], ['全群只有一个正常人', '五轮暗投，谁是显眼包'], ['我死后成了祖宗', '托梦十二代，香火传家'], ['借我一分钟', '六十秒接棒过一生'], ['消失的第13层', '别相信你的记忆'], ['万物有价', '用寿命拍下十件人生'], ['今天轮到你当神', '两岸祈愿，一念百年'], ['未来的我正在求救', '三条时间线，一句假话'], ['你画的它活了', '随手一笔，它活过来赛跑']]
-function nextWorld() {
+function resultWorld() {
+    const previous = WORLDS.find(([name]) => name === S.resultWorld && name !== title)
+    if (previous) return previous
     let col = {}
-    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') } catch (e) {}
+    try { col = JSON.parse(wx.getStorageSync('collection@1') || '{}') || {} } catch (e) {}
     let pool = WORLDS.filter(([n]) => n !== title && !(col[n] || []).length)
     if (!pool.length) pool = WORLDS.filter(([n]) => n !== title)
-    return pool[rnd(pool.length)]
+    const world = pool[rnd(pool.length)];
+    S.resultWorld = world[0];
+    save()
+    return world
 }
 
+// 20 席 × 6 轮 + 加赛标记和结语共 128 行。
+const RECORD_LIMIT = 160
 function log(s) {
     S.history.unshift(s);
-    S.history.length = Math.min(S.history.length, 120)
+    S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
 function save() {
@@ -533,7 +555,7 @@ function finish(s, desc) {
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
-    S.record = S.history.slice(0, 120);
+    S.record = S.history.slice(0, RECORD_LIMIT);
     save()
 }
 
@@ -708,13 +730,13 @@ function home(){
  else btn('上局回顾',538,()=>openPage('结局收藏'))
  label('已完成 '+S.clears+' 局',180,607,13,dim)
 }
-function share() {
-    if(S.end)return shareCard(S.card?.title||S.end[0],S.card?.lines||wrap(S.end[1],270,15).slice(0,5))
+function shareQuery() {
+    return S.end ? S.card?.query || '' : S.room ? 'room=' + S.room : ''
+}
 
-    wx.shareAppMessage({
-        title: shareText(),
-        query: S.room && !S.end ? 'room=' + S.room : ''
-    })
+function share() {
+    if (S.end) return shareCard(S.card?.title || S.end[0], S.card?.lines || wrap(S.end[1], 270, 15).slice(0, 5), shareQuery())
+    wx.shareAppMessage({title: shareText(), query: shareQuery()})
 }
 
 function shareText() {
@@ -738,12 +760,12 @@ function render() {
         if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
-            ['分享结局', share],
+            [S.card?.action || '分享结局', share],
             ['再来一局', reset]
         ], 524);
         label('已收集 ' + (S.album || []).length + ' 种结局', 180, 590, 13, accent)
         // 合集导流：结局即广告位——推荐一款还没收集过结局的小世界
-        let nw = nextWorld();
+        const nw = resultWorld();
         hit(14, 598, 332, 26, () => {
             if (typeof location !== 'undefined' && location.hash) location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1);
             else toast('微信版各小游戏正式发布后开放直达');
@@ -840,7 +862,7 @@ wx.showShareMenu?.({
 });
 wx.onShareAppMessage?.(() => ({
     title: shareText(),
-    query: S.room && !S.end ? 'room=' + S.room : ''
+    query: shareQuery()
 }))
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 

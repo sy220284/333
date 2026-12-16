@@ -119,7 +119,7 @@ function view(r, uid) {
     if (i < 0) throw Error('尚未入座')
     return {
         i,
-        ...(r.phase==='reveal'&&r.recap?{recap:r.recap}:{}),phase: r.phase,handoff:r.handoff||0,
+        ...((r.phase === 'reveal' || r.phase === 'end') && r.recap ? {recap:r.recap} : {}),phase: r.phase,handoff:r.handoff||0,
         round: r.round,
         scores: r.scores,
         names: r.names || r.ids.map((_, k) => (k + 1) + '号'),
