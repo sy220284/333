@@ -101,6 +101,18 @@ function verifyBrowser(entry, read, assert) {
     resumed.tap('重新开始')
     resumed.tap('确定重开')
     assert(resumed.shown('开始游戏'),'确认重开后回到新局入口')
+
+    // 兼容旧键和部分损坏的公共字段，不重置仍然可玩的游戏数据。
+    const old={...resumed.state(),clears:null,album:['旧结局',null,2],record:5,end:'中断的结局',history:['保留的旧选择',{}]}
+    store.set('如果那天@1',JSON.stringify(old))
+    const recovered=open(collection.cards[0].href)
+    assert(recovered.shown('开始游戏'),'坏掉的结局字段不应阻止读档')
+    recovered.tap('开始游戏')
+    const repaired=recovered.state()
+    assert(JSON.stringify(repaired.album)===JSON.stringify(['旧结局']),'合法收藏仍然可用')
+    assert(JSON.stringify(repaired.history)===JSON.stringify(['保留的旧选择']),'合法操作记录仍然可用')
+    assert(Array.isArray(repaired.record)&&repaired.record.length===0,'损坏的公共记录局部修复')
+    assert.strictEqual(repaired.clears,0)
 }
 const {readFileSync}=require('node:fs'), assert=require('node:assert/strict')
 for (const entry of ['index.html','试玩.html']) {
