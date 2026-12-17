@@ -138,3 +138,104 @@ function localSeats() {
     console.log('通过：同机 3～8 人投票、2～6 人接力与改选下一棒')
 }
 localSeats()
+
+async function lostResponses() {
+    for (const name of [party,relay]) {
+        const rules=require('../'+name+'/client/rules')
+        const local=rules.create(0)
+        for (const i of [1,2])rules.act(local,i,{op:'join'},baseTime)
+        const vote=name===party
+        rules.act(local,0,{op:vote?'start':'claim',round:0},baseTime)
+        let readFail=true, hung=false
+        const sent=[]
+        const cloud={init(){}, async callFunction({data}) {
+            sent.push(data.op)
+            if(data.op==='read' && readFail){readFail=false;throw Error('off')}
+            if(hung && data.op!=='read')return new Promise(()=>{})
+            rules.act(local,0,data,baseTime)
+            if(data.op!=='read')throw Error('lost response')
+            return {result:{now:baseTime,room,state:copy(rules.view(local,0))}}
+        }}
+        const g=boot(name,{room,state:rules.view(local,0)},cloud)
+        const move=vote?'vote':'move'
+        g.tap(vote?365:425)
+        await g.settle()
+        assert.deepEqual(sent,[move,'read'],'提交丢包只读回一次')
+        assert(g.has('核对')&&g.s.syncDue)
+        g.restart();g.step(100);await g.settle()
+        assert.deepEqual(sent,[move,'read','read'],'重开保留核对要求')
+        assert(!g.s.syncDue)
+        assert(vote?g.s.state.voted:g.s.state.step===1)
+        const b=boot(name,{room,state:rules.view(local,1)},cloud)
+        const h=vote?b:g
+        hung=true
+        const count=sent.length
+        h.tap(vote?365:425)
+        h.step(20000);await h.settle()
+        assert.deepEqual(sent.slice(count),[move,'read'],'悬挂请求超时后同步，但不重放动作')
+        assert(!h.s.syncDue)
+        assert.equal(vote?local.votes.filter(v=>v>=0).length:local.step,1)
+    }
+    console.log('通过：投票与接力丢包、读回失败重启、请求悬挂不重复提交')
+}
+lostResponses().catch(e=>{console.error(e);process.exitCode=1})
+
+async function expiredRoom() {
+    for (const name of [party,relay]) {
+        const rules=require('../'+name+'/client/rules'), roomState=rules.create(0)
+        const state=rules.view(roomState,0)
+        let calls=0
+        const cloud={init(){},async callFunction() {
+            calls++;return {result:{error:'房间已过期'}}
+        }}
+        const g=boot(name,{room,state},cloud)
+        g.step(86400000);await g.settle()
+        assert(g.has('房间已过期'))
+        g.step(60000)
+        assert.equal(calls,1,'过期后停止轮询')
+        g.tap(440)
+        assert(!g.s.room&&!g.s.roomExpired)
+    }
+}
+expiredRoom().catch(e=>{console.error(e);process.exitCode=1})
+
+async function leaveRecovery() {
+    const rules=require('../'+relay+'/client/rules'), r=rules.create(0)
+    rules.act(r,1,{op:'join'},baseTime)
+    const sent=[]
+    const cloud={init(){},async callFunction({data}) {
+        sent.push(data.op)
+        rules.act(r,0,data,baseTime)
+        if (data.op==='leave')throw Error('reply lost')
+        return {result:{state:rules.view(r,0),room,now:baseTime}}
+    }}
+    const g=boot(relay,{room,state:rules.view(r,0)},cloud)
+    g.tap(580,286);g.tap(420,270)
+    await g.settle()
+    g.step(5000);await g.settle()
+    assert.deepEqual(sent,['leave','read'])
+    assert.equal(rules.view(r,1).active,1)
+    assert(!rules.view(r,1).departed&&!g.s.room)
+    console.log('通过：离房回执丢失按本人席位核对，其他人照常接力')
+}
+leaveRecovery().catch(e=>{console.error(e);process.exitCode=1})
+
+function rolledBackClock() {
+    for(const name of [party,relay]) {
+        const rules=require('../'+name+'/client/rules')
+        const local=rules.create(0)
+        for(const i of [1,2]) rules.act(local,i,{op:'join'},baseTime)
+        const vote=name===party, limit=vote?180000:60000
+        rules.act(local,0,{op:vote?'start':'claim',round:0},baseTime+90000000)
+        const oldDeadline=local.deadline
+        const g=boot(name,{local,user:0,state:rules.view(local,0)})
+        assert.equal(g.s.local.deadline,baseTime+limit)
+        assert.equal(g.s.state.deadline,g.s.local.deadline)
+        const cloud=boot(name,{room,state:rules.view(local,0)})
+        assert.equal(cloud.s.state.deadline,oldDeadline,'联网只能用服务器时间判定期限')
+        g.resume(12000)
+        assert.equal(g.s.local.deadline,baseTime+limit,'再次唤醒不补时间')
+    }
+    console.log('通过：本机回拨时钟、再次唤醒和联网截止时间')
+}
+rolledBackClock()

@@ -211,6 +211,7 @@ function view(r, uid) {
     return {
         i,
         effects: r.owner === i && q ? q.slice(3, 5).map(delta => delta.slice()) : null,
+        ...(r.left?.[i] ? {departed:true} : {}),
         active:r.ids.filter((_,j)=>!r.left?.[j]).length,count:r.ids.length,round: r.turn,
         history: r.history,
         a: r.a,

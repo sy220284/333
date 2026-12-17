@@ -407,12 +407,18 @@ let busy = false,
     leaveRoomConfirm = null
 
 function tick() {
+    // 非正常断线有时没有失败回调。旧请求即使迟到，也不能覆盖新快照。
+    if (busy && (busy.target!==S || Date.now()>=busy.until)) {
+        busy=false
+        pollAt=0
+    }
+    if (S.roomExpired) return
     if (S.local && !S.invitation && S.state?.owner >= 0 && !remaining()) return send('read')
     aiTurn();
     if (S.room === leaveRoomConfirm) return
     if (S.room && S.state && !busy && !S.invitation && Date.now() > pollAt) {
         let r = S.state
-        if (r.owner === r.i && remaining() > 0 || r.phase === 'vote' && !r.voted && remaining() > 0) return
+        if (!S.syncDue && !failures && pollAt && r.owner===r.i && remaining()>0) return
         send('read')
     }
 }
@@ -425,10 +431,24 @@ function lockSeat() {
     }
 }
 function gamePauseClock() {
+    if (S.local?.owner>=0) S.clockSample={at:Date.now(),deadline:S.local.deadline}
     if (lockSeat()) render()
 }
 function invite(id) {
+    // 迁移存档或回拨系统时钟：只修复本地局的异常余量，正向离线照常扣时。
+    if (S.local?.owner>=0) {
+        const now=Date.now(), saved=S.clockSample, due=S.local.deadline
+        const lastLeft=saved?.deadline===due ? Math.max(0,due-saved.at) : 60000
+        const capped=now+Math.min(60000,lastLeft)
+        if (due>capped) {
+            S.local.deadline=capped
+            S.state=rules.view(S.local,S.user)
+            delete S.clockSample
+            save()
+        }
+    }
     lockSeat()
+    if (S.room) pollAt=0
     if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
         if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
@@ -476,7 +496,7 @@ function local(n) {
 }
 
 function remaining() {
-    return Math.max(0, Math.ceil((S.state.deadline - Date.now() - (S.offset || 0)) / 1000))
+    return clamp(Math.ceil((S.state.deadline-Date.now()-(S.offset||0))/1000),0,60)
 }
 
 function send(op,v,guess,fund) {
@@ -504,53 +524,53 @@ function send(op,v,guess,fund) {
         return
     }
     if (!wx.cloud) return toast('请在微信正式 AppID 下接入云开发')
-    let target = S, reconcile = false;
-    const canRefresh = (op === 'claim' || op === 'move') && !!S.room
-    busy = true;
-    pollAt = Date.now() + 8000
+    const target=S, canRefresh=!!S.room && ['claim','move'].includes(op)
+    if (canRefresh && S.syncDue) return send('read')
+    // 只保存“有操作待核对”，不保存网络请求、所投票位或封存预测。
+    if (canRefresh || op==='leave') { S.syncDue=true; save() }
+    const pending=busy={target,until:Date.now()+15000}
+    let reconcile=false
+    const failed=message=>{
+        if (S!==target || busy!==pending) return
+        failures++
+        reconcile=canRefresh
+        if (!S.syncDue) toast(message)
+    }
+    const settle=()=>{
+        if (busy!==pending) return
+        busy=false
+        pollAt=Date.now()+(S.syncDue?4000:Math.min(60000,6000*2**Math.min(4,failures)))
+        if (reconcile && S===target && !S.invitation) send('read')
+    }
     try {
         if (!cloudReady) {
-            wx.cloud.init({
-                traceUser: false
-            });
-            cloudReady = true
+            wx.cloud.init({traceUser:false})
+            cloudReady=true
         }
-        wx.cloud.callFunction({
-            name: 'room',
-            data: a
-        }).then(({
-            result: r
-        }) => {
-            if (S !== target) return
-            if (!r || r.error) {
-                failures++;
-                reconcile = canRefresh
-                return toast(r?.error || '无法进入房间')
+        wx.cloud.callFunction({name:'room',data:a}).then(({result:r})=>{
+            if (S!==target || busy!==pending || op==='join' && S.invitation!==a.room) return
+            if (r?.error==='房间已过期' && S.room && op!=='join') {
+                S.roomExpired=true
+                delete S.syncDue
+                save()
+                return
             }
-            failures = 0
-            if(op==='leave'){reset();S.active=true;save();return}
-            if(op==='join'){reset();S.active=true}
-            S.offset = r.now - Date.now();
-            S.room = r.room;
-            S.state = r.state;
-            S.history = r.state.history;
-            delete S.invitation;
-            passed(op);
+            if (!r || r.error) return failed(r?.error || '无法进入房间')
+            failures=0
+            if (op==='leave' || r.state?.departed) {reset(); S.active=true; save(); return}
+            if (op==='join') {reset(); S.active=true}
+            S.offset=r.now-Date.now()
+            S.room=r.room
+            S.state=r.state
+            S.history=r.state.history
+            delete S.syncDue
+            if (op==='join') delete S.invitation
+            passed(op)
             save()
-        }).catch(() => {
-            if (S !== target) return
-            failures++;
-            reconcile = canRefresh
-            toast('联网失败，请检查云函数部署')
-        }).finally(() => {
-            busy = false;
-            pollAt = Date.now() + Math.min(60000, 6000 * 2 ** Math.min(4, failures))
-            // 不重放可能已写入的动作，只读取房间真值。该 read 不触发第二次补偿。
-            if (reconcile && S === target) send('read')
-        })
+        }).catch(()=>failed('连接中断，请刷新进度')).finally(settle)
     } catch (e) {
-        busy = false;
-        toast('云环境尚未就绪，请先同机试玩')
+        failed('云环境尚未就绪，请先同机试玩')
+        settle()
     }
 }
 
@@ -563,6 +583,7 @@ function enter() {
             S.invitation = id;
             send('join')
         }, 'heart', accent, 0)
+        if (busy) return
         bigCard('取消', '先让胶片停一停', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', '#8ecae6', 1)
         return
     }
@@ -582,6 +603,20 @@ function play() {
         return
     }
     if (!S.state || S.invitation) return enter()
+    if (S.roomExpired) {
+        heading('房间已过期',255)
+        paragraph('可以查看本机已同步的记录。',302)
+        btn('本局记录',358,()=>openPage('本局记录'))
+        btn('结束本局，返回首页',418,reset,18,324,true)
+        return
+    }
+    if (S.syncDue) {
+        heading('正在核对房间进度',248)
+        paragraph('以房间已收到的操作为准，\n不会重复提交。',303)
+        if (busy) label('等待房间回应…',180,416,16,accent)
+        else btn('重新核对',393,()=>send('read'),18,324,true)
+        return
+    }
     if (S.room && leaveRoomConfirm === S.room) {
         heading('确认离开房间', 278)
         paragraph('如果你正持有接力棒，离开后会释放给其他人。房间内的人生进度会保留。', 334)

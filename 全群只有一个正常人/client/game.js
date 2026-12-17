@@ -425,9 +425,15 @@ let busy = false,
     failures = 0
 
 function tick() {
+    // 非正常断线有时没有失败回调。旧请求即使迟到，也不能覆盖新快照。
+    if (busy && (busy.target!==S || Date.now()>=busy.until)) {
+        busy=false
+        pollAt=0
+    }
+    if (S.roomExpired) return
     if (S.room && S.state && !busy && !S.invitation && Date.now() > pollAt) {
         let r = S.state
-        if (r.phase === 'end' || r.phase === 'vote' && !r.voted && remaining() > 0) return
+        if (r.phase === 'end' || !S.syncDue && !failures && pollAt && r.phase==='vote' && !r.voted && remaining()>0) return
         send('read')
     }
 }
@@ -441,10 +447,24 @@ function lockSeat() {
     }
 }
 function gamePauseClock() {
+    if (S.local?.phase==='vote') S.clockSample={at:Date.now(),deadline:S.local.deadline}
     if (lockSeat()) render()
 }
 function invite(id) {
+    // 迁移存档或回拨系统时钟：只修复本地局的异常余量，正向离线照常扣时。
+    if (S.local?.phase==='vote') {
+        const now=Date.now(), saved=S.clockSample, due=S.local.deadline
+        const lastLeft=saved?.deadline===due ? Math.max(0,due-saved.at) : 180000
+        const capped=now+Math.min(180000,lastLeft)
+        if (due>capped) {
+            S.local.deadline=capped
+            S.state=rules.view(S.local,S.user)
+            delete S.clockSample
+            save()
+        }
+    }
     lockSeat()
+    if (S.room) pollAt=0
     if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
         if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
@@ -465,7 +485,7 @@ function local(n) {
 }
 
 function remaining() {
-    return Math.max(0, Math.ceil((S.state.deadline - Date.now() - (S.offset || 0)) / 1000))
+    return clamp(Math.ceil((S.state.deadline-Date.now()-(S.offset||0))/1000),0,180)
 }
 
 function send(op, v) {
@@ -490,46 +510,52 @@ function send(op, v) {
         return
     }
     if (!wx.cloud) return toast('请在微信正式 AppID 下接入云开发')
-    let target = S;
-    busy = true;
-    pollAt = Date.now() + 8000
+    const target=S, canRefresh=!!S.room && ['start','vote','redraw','next','timeout'].includes(op)
+    if (canRefresh && S.syncDue) return send('read')
+    // 只保存“有操作待核对”，不保存网络请求、所投票位或封存预测。
+    if (canRefresh) { S.syncDue=true; save() }
+    const pending=busy={target,until:Date.now()+15000}
+    let reconcile=false
+    const failed=message=>{
+        if (S!==target || busy!==pending) return
+        failures++
+        reconcile=canRefresh
+        if (!S.syncDue) toast(message)
+    }
+    const settle=()=>{
+        if (busy!==pending) return
+        busy=false
+        pollAt=Date.now()+(S.syncDue?4000:Math.min(60000,6000*2**Math.min(4,failures)))
+        if (reconcile && S===target && !S.invitation) send('read')
+    }
     try {
         if (!cloudReady) {
-            wx.cloud.init({
-                traceUser: false
-            });
-            cloudReady = true
+            wx.cloud.init({traceUser:false})
+            cloudReady=true
         }
-        wx.cloud.callFunction({
-            name: 'room',
-            data: a
-        }).then(({
-            result: r
-        }) => {
-            if (S !== target) return
-            if (!r || r.error) {
-                failures++;
-                return toast(r?.error || '无法进入房间')
+        wx.cloud.callFunction({name:'room',data:a}).then(({result:r})=>{
+            if (S!==target || busy!==pending || op==='join' && S.invitation!==a.room) return
+            if (r?.error==='房间已过期' && S.room && op!=='join') {
+                S.roomExpired=true
+                delete S.syncDue
+                save()
+                return
             }
-            failures = 0
-            if(op==='join'){reset();S.active=true}
-            S.offset = r.now - Date.now();
-            S.room = r.room;
-            S.state = r.state;
-            S.history = r.state.history;
-            delete S.invitation;
-            passed(op);
+            if (!r || r.error) return failed(r?.error || '无法进入房间')
+            failures=0
+            if (op==='join') {reset(); S.active=true}
+            S.offset=r.now-Date.now()
+            S.room=r.room
+            S.state=r.state
+            S.history=r.state.history
+            delete S.syncDue
+            if (op==='join') delete S.invitation
+            passed(op)
             save()
-        }).catch(() => {
-            failures++;
-            toast('联网失败，请检查云函数部署')
-        }).finally(() => {
-            busy = false;
-            pollAt = Date.now() + Math.min(60000, 6000 * 2 ** Math.min(4, failures))
-        })
+        }).catch(()=>failed('连接中断，请刷新进度')).finally(settle)
     } catch (e) {
-        busy = false;
-        toast('云环境尚未就绪，请先同机试玩')
+        failed('云环境尚未就绪，请先同机试玩')
+        settle()
     }
 }
 
@@ -542,6 +568,7 @@ function enter() {
             S.invitation = id;
             send('join')
         }, 'users', optCols[0], null, 0)
+        if (busy) return
         bigCard('取消', '先在门外偷听一会儿', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', optCols[2], null, 1)
         return
     }
@@ -556,6 +583,20 @@ function play() {
         return
     }
     if (!S.state || S.invitation) return enter()
+    if (S.roomExpired) {
+        heading('房间已过期',255)
+        paragraph('可以查看本机已同步的记录。',302)
+        btn('本局记录',358,()=>openPage('本局记录'))
+        btn('结束本局，返回首页',418,reset,18,324,true)
+        return
+    }
+    if (S.syncDue) {
+        heading('正在核对房间进度',248)
+        paragraph('以房间已收到的操作为准，\n不会重复提交。',303)
+        if (busy) label('等待房间回应…',180,416,16,accent)
+        else btn('重新核对',393,()=>send('read'),18,324,true)
+        return
+    }
     panel(S.state)
     if (S.room && !S.end && S.state.phase !== 'end') row([
         [S.state.phase === 'lobby' ? '邀请好友' : '本局记录', S.state.phase === 'lobby' ? share : () => openPage('本局记录')],
