@@ -78,3 +78,37 @@ function client(name) {
     g.tap(74,591)
     assert(g.s.review.baseline && g.has('原图'))
 }
+
+for(const mode of ['city','train','photo']) {
+    const g=client('未来的我正在求救')
+    const city=mode==='city', train=mode==='train'
+    g.tap(city?266:train?80:180,city||train?555:438)
+    assert(g.has(city||train?'信号 3/3':'信号 4/4'))
+    const paths=[0,1,2].map(k=>g.trace('channelTrace('+k+',20,110,90,5,0)'))
+    assert.equal(new Set(paths).size,3,'三线在去色后仍可分辨')
+    if(city) {
+        g.tap(180,442)
+        assert.equal(g.s.i,0)
+        assert.equal(g.s.hp,3)
+    }
+    for(let i=0;i<6;i++) {
+        g.tap(188,283);g.tap(277,297)
+        assert.equal(g.s.seen,7)
+        const answer=g.read('(S.city || (S.train?station:chapters))[S.i][5]')
+        if(i===5&&train){
+            g.tap(295,356)
+            g.tap(70+110*g.s.order[i].indexOf(2),160)
+            assert(g.has('只传过声音'))
+            g.tap(70+110*g.s.order[i].indexOf(0),160)
+            assert(!g.has('只传过声音'))
+            g.tap(180,582)
+        }
+        g.tap(180,436+55*g.s.order[i].indexOf(answer))
+        assert.equal(g.s.i,i+1)
+    }
+    g.tick(2400)
+    assert(g.has(city?'渡口':train?'站台':'合影'))
+    g.tap(180,506)
+    assert.equal(g.s.end[0],city?'永不靠岸':train?'无人月台':'空椅子')
+    g.trace("paintGameArt('result',{x:0,y:57,w:360,h:190})")
+}
