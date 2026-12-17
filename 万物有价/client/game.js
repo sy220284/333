@@ -1,7 +1,7 @@
 const title = "万物有价"
 const accent = '#eec888',
     intro = '槌声一落，余生易主。\n今晚十件拍品，件件拿命来换——你敢为哪一件，多付几年？',
-    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看气泡再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。探完再点底价可快速调价，不会直接落槌。\n待拍册中点选拍品可查看组合。每局可用一次探价签一份回响约，指定本件或未来一件和其后三号拍品。两件都拿到，除原有回响外再返 6 年；任一失手，签约花掉的探价不退。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
+    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看气泡再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。探完再点底价可快速调价，不会直接落槌。\n待拍册中点选拍品可查看组合。每局可用一次探价签一份回响约，指定本件或未来一件和其后三号拍品。两件都拿到，除原有回响外再返 6 年；任一失手，签约花掉的探价不退。点左下收据可翻阅逐槌账本。结局的本局记录含实际成交款、入场费和各项返寿。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
 const lots = [
     ['一次久别重逢', 9, 0, 1],
     ['过目不忘', 0, 2, 8],
@@ -122,6 +122,7 @@ function counterHint() {
     return '贴底：' + rival.name + '下轮' + rival.reaction + ' 3 年'
 }
 function bid(b) {
+    const before = S.life, i = S.i;
     let q = cur(),
         price=S.price??priceFor(q)
     const plan = purchase(q, b)
@@ -129,8 +130,11 @@ function bid(b) {
     delete S.price
     delete S.counterBidder
     S.skips=b?0:(S.skips||0)+1
-    if(S.night&&S.skips===2){S.life+=3;S.skips=0;log('守夜契约生效，槌爷返还三年')}
+    const night = S.night && S.skips === 2 ? 3 : 0
+    if(night){S.life+=night;S.skips=0;log('守夜契约生效，槌爷返还三年')}
     let res = b > price ? 'win' : b ? 'lose' : 'skip'
+    const noSale = res === 'skip' && !price, won = res === 'win'
+    const buyer=won || noSale ? null : S.buyer??0
     if (res === 'win') {
         S.life = plan.life
         if (seal() === 1) S.looks = (S.looks || 0) - 1
@@ -147,24 +151,39 @@ function bid(b) {
         if (plan.promised) S.last += ' 回响约双收返 ' + contractYears + ' 年！'
     } else {
         S.life--
-        const buyer=S.buyer??0
-        purse()[buyer]=Math.max(0,purse()[buyer]-price)
-        S.rivals[buyer]=(S.rivals[buyer]+1)%3
-        S.last = rivalsInfo[buyer].name + '拍下了。' + gavelLines[res][S.i % 3]
+        if (!noSale) {
+            purse()[buyer]=Math.max(0,purse()[buyer]-price)
+            S.rivals[buyer]=(S.rivals[buyer]+1)%3
+        }
+        S.last = (noSale ? '无人出价，拍品流拍。' : rivalsInfo[buyer].name + '拍下了。') + gavelLines[res][S.i % 3]
         if (b) sfx('bad')
     }
     const gap = price + 1 - b;
-    const outcome = res === 'win' ? '成交 ' + b + ' 年' : res === 'skip' ? '放弃' : '上件少 ' + gap + ' 年'
+    const outcome = res === 'win' ? '成交 ' + b + ' 年' : noSale ? '流拍' : res === 'skip' ? '放弃' : '上件少 ' + gap + ' 年'
     const after = S.counterBidder == null ? '' : rivalsInfo[S.counterBidder].reaction + ' 3 年'
     const effect = contractLot ? (res !== 'win' ? '失约' : plan.promised ? '双收返 ' + contractYears + ' 年' : '已收前件')
         : res === 'win' && plan.echo ? '回响 +2' : ''
-    S.receipt = [q[0], [outcome, effect || '对手 ' + price + ' 年'].join(' · '), after]
+    S.receipt = [q[0], [outcome, effect || (noSale ? '无人出价' : '对手 ' + price + ' 年')].join(' · '), after]
     if (contractLot && res !== 'win') S.last += ' 回响约失约。'
     S.last += '（对手最高 ' + price + ' 年）';
     if (S.i === 4) S.last += ' 槌爷：「下半场，拍品更烫手。」'
-    log(q[0] + ' · ' + S.last);
+    const entry = {
+        i, title:q[0], before, after:S.life, bid:b, paid:won ? b : 0,
+        renew:won && seal() === 0 ? 3 : 0, pledge:won && plan.promised ? contractYears : 0,
+        night, eco:won && seal() === 1 ? 1 : 0, gain:won ? plan.gain : [0,0,0],
+        patch:won && seal() === 2 ? plan.gain.findIndex((v,k)=>v - q[k+1] - (plan.echo ? 2 : 0) === 2) : -1,
+        echoFrom:won && plan.echo ? i - 3 : null,
+        echoTitle:won && plan.echo ? lotAt(i-3)[0] : '',
+        outcome:won?'成交':noSale?'流拍':b?'未拍中':'主动放弃',
+        price, buyer, effect,
+        reaction:S.counterBidder == null ? '' : rivalsInfo[S.counterBidder].name + after,
+        signed:S.pledge === i || S.pledge === i-3
+    }
+    S.ledger = [...(Array.isArray(S.ledger) ? S.ledger.slice(-9) : []), entry]
+    log('第 ' + (i+1) + ' 槌｜' + q[0] + ' · ' + S.last + '\n' + ledgerMath(entry) +
+        (ledgerPair(entry) ? '\n' + ledgerPair(entry) : '') + '\n' + ledgerYield(entry));
     // 落槌动画与粒子（纯视觉）
-    fx.winner = res === 'win' ? -1 : (S.buyer ?? 0)
+    fx.winner = buyer ?? -1
     fx.result = res; setFx('gavel')
     // 动效移到收据；旧粒子在场外生成，保留它原先占用的抽样次序。
     if (res === 'win') burst(-4096, 212, '#ffd166', 26)
@@ -377,7 +396,60 @@ function lotCatalog() {
     }
     btn('回到当前拍品', 570, closeCatalog, 18, 324, true, 52)
 }
+function ledgerMath(e) {
+    return e.before+' 年 → '+e.after+' 年：入场 −1 年 · 成交款 −'+e.paid+' 年'
+        +(e.renew?' · 回春 +'+e.renew+' 年':'')+(e.pledge?' · 回响约 +'+e.pledge+' 年':'')+(e.night?' · 守夜 +'+e.night+' 年':'')
+}
+function ledgerPair(e) {
+    if (e.echoFrom != null) return '回响搭档：第 '+(e.echoFrom+1)+' 件「'+e.echoTitle+'」 · 全项 +2'+(e.pledge?' · 双收返 '+e.pledge+' 年':'')
+    if (e.signed) return '回响约 · '+(e.effect || '前件已失约，本件没有约金')
+    return ''
+}
+function ledgerYield(e) {
+    return e.outcome === '成交'
+        ? attrs.map((a,i)=>a.n+' +'+e.gain[i]).join(' · ')+(e.eco?' · 明镜 探价 +1':'')+(e.patch>=0?' · 补缺 '+attrs[e.patch].n+' +2':'')
+        : e.outcome === '流拍' ? '双方余寿耗尽，无人出价'
+        : (e.bid?'我出 '+e.bid+' 年，同价对手优先 · ':'')+rivalsInfo[e.buyer].name+' 实付 '+e.price+' 年'
+}
+function openLedger() {
+    S.ledgerOpen = true
+    S.ledgerIndex = Math.max(0,(S.ledger || []).length-1)
+}
+function ledgerPage() {
+    const data = S.ledger || []
+    const j = clamp(S.ledgerIndex || 0,0,Math.max(0,data.length-1)), e = data[j]
+    frameBrass(14,62,332,432)
+    box(18,66,324,424,'#483230',4)
+    heading('逐槌账本',90)
+    if (e) {
+        ticket(28,114,304,105,hallPaper)
+        label('第 '+(e.i+1)+' 槌  ·  '+e.outcome,180,135,15,'#583a29','center',280,true)
+        label(e.title,180,164,22,hallInk,'center',286,true)
+        label('余寿 '+e.before+' → '+e.after+' 年',180,196,22,'#503d38','center',283,true)
+        const charges = [['入场费','−1 年'],['实付成交款','−'+e.paid+' 年'],['合计返寿','+'+(e.renew+e.pledge+e.night)+' 年']]
+        charges.forEach(([name,v],k)=>{
+            const x = 79+k*101
+            label(name,x,247,14,'#edc8b6','center',99)
+            label(v,x,273,20,'#f7d993','center',99,true)
+        })
+        const returns = [e.renew?'回春 +'+e.renew+' 年':'',e.pledge?'回响约 +'+e.pledge+' 年':'',e.night?'守夜 +'+e.night+' 年':''].filter(Boolean)
+        label(returns.join(' · ') || '这一槌没有返寿',180,301,14,'#e2c3ba','center',307,true)
+        line(37,322,323,322,'#916250',1)
+        wrap(ledgerYield(e),290,15).slice(0,2).forEach((v,k)=>label(v,180,345+k*22,15,ink,'center',300))
+        wrap(ledgerPair(e),293,15).slice(0,2).forEach((v,k)=>label(v,180,399+k*19,15,'#efd291','center',300,true))
+        if(e.reaction) label(e.reaction+' · 仅影响下一拍',180,450,13,'#e8cab8','center',307)
+    } else {
+        label(S.i ? '旧局结算未保存独立账单' : '第一槌尚未落下',180,226,18,hallPaper,'center',300,true)
+        label(S.i ? '早先经过可在原有本局记录查看' : '每次落槌后回来，就能对照余命与印记',180,263,14,ink,'center',300)
+        if(S.i) btn('打开本局记录',340,()=>openPage('本局记录'),44,272)
+    }
+    if(j>0) btn('上一槌',512,()=>S.ledgerIndex=j-1,18,134)
+    if(j+1<data.length) btn('下一槌',512,()=>S.ledgerIndex=j+1,208,134)
+    if(data.length) label(j+1+' / '+data.length,180,534,14,ink,'center',55,true)
+    btn('回到拍台',574,()=>{delete S.ledgerOpen},18,324,true,54)
+}
 function play() {
+    if (S.ledgerOpen) return ledgerPage()
     if (S.catalog) return lotCatalog();
     let q = cur(), key = (S.night ? 'n' : 'd') + S.i + '/' + deck()[S.i]
     if (fx.lotKey !== key) { fx.lotKey = key; setFx('flip') }
@@ -466,8 +538,9 @@ function play() {
         line(31,559,31+166*easeOut(inkDry),559,fx.result==='win'?'#f1c17e':'#bf9699',2.4);
         c.globalAlpha=1;
     }
+    hit(18,556,192,72,openLedger)
     const note = S.receipt || ['槌爷 · 今晚只收寿命', '同价对手得手', '']
-    label(S.receipt ? '上一槌  '+note[0] : note[0], 29, 570, 13, ink, 'left', 170, true)
+    label(S.receipt ? '上一槌 ›  '+note[0] : note[0]+'  ›', 29, 570, 13, ink, 'left', 170, true)
     label(note[1], 29, 592, 13, accent, 'left', 170, true)
     const night = S.night ? '连放 ' + (S.skips || 0) + '/2 · 返 3 年' : ''
     label(note[2] || night || '圆满需留 10 年 · 每槌耗 1 年', 29, 614, 12, dim, 'left', 170)
