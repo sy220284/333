@@ -138,7 +138,6 @@ function bid(b) {
         S.a = S.a.map((v, i) => v + plan.gain[i])
         S.last = gavelLines.win[S.i % 3] + '「' + q[0] + '」−' + b + ' 年'
         sfx('good'); buzz()
-        floatText('成交 ' + b + ' 年' + (plan.years ? ' · 返 ' + plan.years + ' 年' : ''), '#ffd379')
         if (S.i < 9 && price > 0 && b === price + 1 && rivalsInfo[S.buyer]) {
             S.counterBidder = S.buyer
             const rival = rivalsInfo[S.buyer]
@@ -166,9 +165,7 @@ function bid(b) {
     log(q[0] + ' · ' + S.last);
     // 落槌动画与粒子（纯视觉）
     fx.winner = res === 'win' ? -1 : (S.buyer ?? 0)
-    fx.result = res; fx.stamp = res === 'win' ? '成 交' : res === 'lose' ? '易 主' : '放 弃'; setFx('gavel')
-    if (res === 'win') burst(146, 212, '#ffd166', 26)
-    else if (res === 'lose') burst(146, 212, '#9aa7bd', 10)
+    fx.result = res; setFx('gavel')
     delete S.buyer
     if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人',
         (Math.min(...S.a) >= 12 && S.life >= 10 ? '槌声落定，你抱着满怀的故事走出拍卖行——爱、创造与见识一样不少，余生还长。' : S.wins.length ? '没能集齐圆满，却带走了几件真正想要的东西。拍卖行关灯时，你还在笑。' : '十件拍品擦肩而过，你的寿命几乎原封不动。只是夜里偶尔会想：那件东西，现在归谁了？')
@@ -234,9 +231,9 @@ function hallBidder(r,i) {
     line(x-21,126,x+20,126,i?'#805b64':'#596d77',3)
     attrIcon(pref,x-23,117,6)
     label('偏爱'+attrs[pref].n,x+10,117,11,hallPaper,'center',55,true)
-    box(x-41,187,82,34,reacting?'#66503f':hallInk,5)
-    label(r.name,x,196,12,hallPaper,'center',76,true)
-    label(reacting ? r.reaction+' 3 年' : '余 '+purse()[i]+' 年',x,211,11.5,reacting?'#efd08e':'#d5bca9','center',73)
+    box(x-41,161,82,24,reacting?'#66503f':hallInk,5)
+    label(r.name,x,167,11.5,hallPaper,'center',76,true)
+    label(reacting ? r.reaction+' 3 年' : '余 '+purse()[i]+' 年',x,179,11,reacting?'#efd08e':'#d5bca9','center',73)
 }
 function stage(q) {
     c.save(); c.beginPath(); c.rect(0,54,360,194);c.clip()
@@ -436,17 +433,17 @@ function play() {
     const prediction = floor >= S.life ? '余寿不足 · 无法成交'
         : S.bid < floor ? (S.price != null ? '再加 ' + (floor - S.bid) + ' 年可成交' : '至少加 ' + (floor - S.bid) + ' 年才有机会')
         : '若成交余 ' + plan.life + ' 年' + (plan.life < 2 ? ' · 离场' : '')
-    box(18,389,324,37,'#453333',6)
+    box(18,389,324,38,'#453333',6)
     const readings = [['本场出价',S.bid+' 年', '#f2cd8e'], [estimate, counterHint(), ink],
         ['余命预报',prediction,S.bid < floor || plan.life < 10 ? '#ffaea0' : '#9ddad1']]
     // 中栏显示价差关系，不把精确暗价当作公开估值。
-    const centers = [55,173,295]
+    const centers = [52,157,286]
     readings.forEach(([name,value,col],i)=>{
-        label(name,centers[i],397,i===1?12:11.5,'#e9cbbb','center',i===1?146:96,true)
-        label(value,centers[i],414,i===0?18:i===1?10.5:12,col,'center',i===1?153:94,true)
+        label(name,centers[i],397,i===1?12:11.5,'#e9cbbb','center',i===1?130:102,true)
+        label(value,centers[i],414,i===0?18:i===1?11.5:13,col,'center',i===1?135:106,true)
     })
-    line(91,393,91,422,'#754e4e')
-    line(251,393,251,422,'#754e4e')
+    line(86,393,86,422,'#754e4e')
+    line(229,393,229,422,'#754e4e')
     row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => { S.bid = clamp(S.bid + v, 1, S.life - 1); setFx('bidChg') }]), 433)
     // 主行动线：落槌高亮放大（本局核心决策），放弃次级——视觉权重对齐行动权重
     // 签约按钮与两种不可撤销操作位置重合，切换时短暂显示签单，防止连触穿透。
@@ -460,6 +457,12 @@ function play() {
     }
     // 上一槌与签约进度分栏，不让长台词挤到触控区。
     ticket(18, 556, 192, 72, '#503b38')
+    const inkDry = anim('gavel',750);
+    if(inkDry<1) {
+        c.globalAlpha=(1-inkDry)*.8;
+        line(31,559,31+166*easeOut(inkDry),559,fx.result==='win'?'#f1c17e':'#bf9699',2.4);
+        c.globalAlpha=1;
+    }
     const note = S.receipt || ['槌爷 · 今晚只收寿命', '同价对手得手', '']
     label(S.receipt ? '上一槌  '+note[0] : note[0], 29, 570, 13, ink, 'left', 170, true)
     label(note[1], 29, 592, 13, accent, 'left', 170, true)
