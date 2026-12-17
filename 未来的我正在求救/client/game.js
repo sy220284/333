@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线的证词——其中一条在说谎——选择能让因果闭合的行动。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -49,7 +49,7 @@ const station = [
     ['末班车从哪座车站发出？', '车站的名字里，藏着一种颜色。', '泛黄的车票上，有一个“桥”字。', '老地图里那座红色拱桥，早就已不通车。', ['南桥', '白桥', '青山'], 1, '找带颜色的桥。'],
     ['车票上的号码是多少？', '三位数，首尾两个数字相同。', '中间的数字，比两侧各大一。', '三位数加起来，正好是十三。', ['454', '565', '445'], 0, '四加五加四。'],
     ['应该在哪站下车？', '这趟车只在偶数站停靠。', '我在第三站，听到了你的声音。', '离第三站最近的下一次停车，别错过。', ['第二站', '第五站', '第四站'], 2, '第三站之后的第一个偶数站。'],
-    ['哪一件行李属于我？', '没有贴纸的箱子，不要拿。', '那张车票的号码，也印在箱子上。', '红箱子上的贴纸，刚刚被人撕走。', ['红箱454', '蓝箱454', '绿箱565'], 1, '看第一张票和颜色。'],
+    ['哪一件行李属于我？', '没有贴纸的箱子，不要拿。', '那张车票的号码，也印在箱子上。', '红箱的贴纸被撕了，只有蓝箱和绿箱有贴纸。', ['红箱454', '蓝箱454', '绿箱565'], 1, '看第一张票和颜色。'],
     ['站台广播什么时候响？', '那块手表，慢了整整六分钟。', '列车员看表时，显示零点零四分。', '广播比真实的到达时刻，早三分钟。', ['00:07', '00:01', '23:55'], 0, '真实到达时刻是零点十分。'],
     ['谁在替我发消息？', '我的眼睛，看不见车站的灯光。', '发信的是车站的设备——它只能听。', '蓝线刚传来一段录音，只有它没传过照片。', ['灰线', '白线', '蓝线'], 2, '留意谁只传声音。']
 ]
@@ -91,13 +91,19 @@ function lostCity(seed = rnd(0x100000000)) {
     const rounds = []
     const ranks = [0, 1, 2]
     const orders = [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]
-    function add(question, fact, options, worlds, clues, select, hint, why) {
+    function add(question, fact, options, worlds, clues, select, hint, why, describe) {
         // 枚举三选一或三项全排列，验证唯一解；答案由证词求出，不单独抽签。
         const valid = worlds.filter(w => clues.filter(([, test]) => test(w)).length === 2)
         if (valid.length !== 1) throw Error('失城卷宗无唯一解：' + question)
         const answer = select(valid[0])
-        rounds.push([question, ...shuffle(clues.map(([line]) => line)), options, answer,
-            why + '：' + options[answer], hint, fact])
+        // 证词只洗一次，排法与真值列共用实际显示顺序。保存纯数据，读档不运行求解器。
+        const shown = shuffle(clues)
+        const trials = worlds.map(w => ({
+            choice: select(w), scene: describe ? describe(w) : options[select(w)],
+            matches: shown.map(([,test]) => test(w))
+        }))
+        rounds.push([question, ...shown.map(([line]) => line), options, answer,
+            why + '：' + options[answer], hint, fact, trials])
         return options[answer]
     }
 
@@ -114,7 +120,8 @@ function lostCity(seed = rnd(0x100000000)) {
         [shops[0] + '在' + map[1] + '。', p => p[0] === 1],
         [shops[1] + '不在' + map[1] + '。', p => p[1] !== 1],
         [shops[2] + '在' + map[2] + '。', p => p[2] === 2]
-    ], p => p.indexOf(map.indexOf(street)), '把三店分给三街，同一条街不能有两店', shops[2] + '在' + map[0])
+    ], p => p.indexOf(map.indexOf(street)), '把三店分给三街，同一条街不能有两店', shops[2] + '在' + map[0],
+        p => shops.map((s,i) => s + '在' + map[p[i]]).join('、'))
 
     const people = shuffle(['快递员', '店主', '钢琴师'])
     const rank = draw(3), arrival = '第' + '一二三'[rank] + '个到店'
@@ -123,7 +130,8 @@ function lostCity(seed = rnd(0x100000000)) {
         [people[0] + '比' + people[2] + '早。', p => p[0] < p[2]],
         [people[2] + '不是最早的。', p => p[2] !== 0]
     ], p => p.indexOf(rank), '若两句「早」都为真，会有几句真话？',
-        [people[1], people[0], people[2]].join('→'))
+        [people[1], people[0], people[2]].join('→'),
+        p => ranks.map(rank => people[p.indexOf(rank)]).join(' → '))
 
     const items = shuffle(['蓝雨衣', '红围巾', '白手套'])
     const fakeGuide = people.filter(n => n !== guide)[draw(2)]
@@ -139,7 +147,8 @@ function lostCity(seed = rnd(0x100000000)) {
         [tokens[0] + '的下一门是' + tokens[1] + '。', p => (p[0] + 1) % 3 === p[1]],
         [tokens[0] + '不在' + gates[0] + '。', p => p[0] !== 0],
         [tokens[1] + '不在' + gates[1] + '。', p => p[1] !== 1]
-    ], p => p[tokens.indexOf(item)], '沿箭头试排两件信物，第三件补空门', '前两门依次是' + tokens[1] + '、' + tokens[0])
+    ], p => p[tokens.indexOf(item)], '沿箭头试排两件信物，第三件补空门', '前两门依次是' + tokens[1] + '、' + tokens[0],
+        p => gates.map((g,i) => g + '放' + tokens[p.indexOf(i)]).join('、'))
 
     const docks = shuffle(gates)
     const minute = [40, 50, 55], late = draw(2)
@@ -149,7 +158,8 @@ function lostCity(seed = rnd(0x100000000)) {
         late ? [docks[0] + '晚于23:40。', p => p[0] > 0]
              : [docks[0] + '早于23:50。', p => p[0] < 1]
     ], p => p[docks.indexOf(gate)], '同一班船能既早 5 分又早 10 分吗？',
-        docks[0] + (late ? '开 23:50' : '开 23:40'))
+        docks[0] + (late ? '开 23:50' : '开 23:40'),
+        p => docks.map((g,i) => g + ' 23:' + minute[p[i]]).join('、'))
     return rounds
 }
 
@@ -237,18 +247,14 @@ function interference(strength) {
     c.restore()
 }
 
-// 对照板：三线证词并排小卡，已接收才显示，关键词互相矛盾时红点闪烁
+// 不把词汇差异当作逻辑矛盾；核验依据见推演台。
 function board(q) {
-    const tokens = s => (s.match(/\d+|北|东|西|南|红|蓝|绿|白|偶数|灯塔|星河/g) || []).join(',')
-    const seenAll = (S.seen & 7) === 7,
-        contra = !S.city && seenAll && new Set([1, 2, 3].map(i => tokens(q[i]))).size > 1
     lineMeta.forEach((m, k) => {
         const x = 18 + k * 110, seen = S.seen & (1 << k), cur = S.k === k
         if (cur) box(x - 2, 266, 106, 66, m[2], 12)
         box(x, 268, 102, 62, cur ? '#27436e' : shade, 11)
         dot(x + 13, 281, 4.6, m[2])
         label(m[0] + (seen ? ' ✓' : ''), x + 24, 281, 12, ink, 'left', 70, true)
-        if (contra && Math.sin(T * 6) > -.2) { dot(x + 92, 280, 6, '#ff5a4e'); label('≠', x + 92, 280, 11, ink, 'center', 12, true) }
         if (seen) wrap(q[k + 1], 90, 11).slice(0, 3).forEach((s, i) => label(s, x + 8, 299 + i * 13.5, 11, dim, 'left', 90))
         else {
             for (let i = 0; i < 14; i++) box(x + 8 + (i % 7) * 13, 293 + Math.floor(i / 7) * 14, 9, 8, 'rgba(185,200,213,.22)', 2)
@@ -327,20 +333,83 @@ function giveHint(q) {
     fxTrack('hint', { lv: S.hintLv, i: S.i })
 }
 
+// 前两卷不套用「恰一假」：逐项投影可核对的事实，不给选项打对错标签。
+const checks = [
+    [
+        name => name.length + ' 个字，' + (name.includes('光') ? '含' : '不含') + '“光”',
+        time => '晚半小时出事，快钟会显示 ' + (Number(time.slice(0,2))+2) + ':00',
+        (_,i) => ['积水里没有脚印','太阳升起的一侧','太阳落下的一侧'][i],
+        (_,i) => ['奇数，等于下限','偶数，在范围内','偶数，信封泡坏了'][i],
+        (_,i) => '第一封信提到' + ['照片与字数','钟和招牌','星河咖啡'][i],
+        (_,i) => '十分钟后送达，' + ['距事故 15 分','距事故 5 分','正逢事故'][i]
+    ], [
+        name => (/[白青]/.test(name) ? '有颜色' : '无颜色') + (name.includes('桥') ? '，有桥' : '，没有桥'),
+        code => (code[0] === code[2] ? '首尾相同' : '首尾不同') + '，和为 ' + [...code].reduce((n,d) => n + Number(d),0),
+        (_,i) => ['偶数站，在第三站之前','奇数站，在第三站之后','偶数站，在第三站之后'][i],
+        box => box.slice(-3) + (box.startsWith('红') ? '，贴纸已撕' : '，有贴纸'),
+        (_,i) => '广播后三分到站，慢表显示 ' + ['00:04','23:58','23:52'][i],
+        (_,i) => ['没照片，只传过声音','按灰线说法传过照片','自己说只有蓝线没传过照片'][i]
+    ]
+]
+
+function openLab(q) {
+    if (S.seen !== 7) {
+        S.k = [0,1,2].find(i => !(S.seen & (1 << i)))
+        S.seen |= 1 << S.k
+        vFx('flip')
+        return
+    }
+    // 旧案卷仅在种子和旧题面完全对得上时补演算表；更早的案卷保留手动对照。
+    if (S.city && !q[9] && Number.isInteger(S.citySeed)) {
+        const rebuilt = lostCity(S.citySeed)[S.i]
+        if (JSON.stringify(q.slice(0,9)) === JSON.stringify(rebuilt.slice(0,9))) q[9] = rebuilt[9]
+    }
+    S.lab = S.lab || {choice:-1, way:0}
+    S.lab.open = true
+}
+
+function showLab(q) {
+    const lab = S.lab, choice = lab.choice, selected = choice >= 0
+    const possible = S.city && q[9] ? q[9].filter(t => t.choice === choice) : []
+    const trial = possible[lab.way]
+    heading('推演台 · 卷宗 ' + (S.i+1), 74)
+    label(q[0], 180, 109, 17, ink, 'center', 318, true)
+    S.order[S.i].forEach((id, pos) => {
+        btn(q[4][id], 139, () => {lab.choice = id; lab.way = 0}, 18+110*pos, 104, id === choice)
+    })
+    const note = !selected ? '选一个假设，看看三条线怎么说。' :
+        trial ? '假设：' + trial.scene : S.city ? '假设：' + q[4][choice] :
+        '试算：' + checks[S.train ? 1 : 0][S.i](q[4][choice], choice)
+    const wide = possible.length < 2, w = wide ? 310 : 200
+    wrap(note, w, 14).slice(0,3).forEach((s,i) => label(s,24,212+i*20,14,ink,'left',w,true))
+    if (!wide) btn('换排法 ' + (lab.way+1) + '/2', 209, () => {lab.way = 1-lab.way}, 235,107,false,50)
+    q.slice(1,4).forEach((line,i) => {
+        const y = 276 + i*72, m = lineMeta[i]
+        box(18,y,324,66,shade,11)
+        label(m[0] + (!trial ? '' : trial.matches[i] ? ' · 符合' : ' · 冲突'),
+            32,y+15,13,trial && !trial.matches[i] ? '#ffb29c' : m[2],'left',276,true)
+        wrap(line,296,14).slice(0,2).forEach((s,j) => label(s,32,y+35+18*j,14,ink,'left',296))
+    })
+    label(S.city ? q[8] || '用已确认的线索逐句核对' : '证词可以同时成立，留意事件先后',180,511,14,accent)
+    label(S.city ? '每轮仅一句假话 · 换排法和试算不扣信号' : '对照证词再作答 · 试算不扣信号',180,540,13,dim)
+    btn('返回作答',562,() => {lab.open=false},18,324,true)
+}
+
 function showDossiers() {
     const i = clamp(S.dossier, 0, S.i - 1)
     const q = (S.city || (S.train ? station : chapters))[i]
+    const proof = S.city && q[9] && q[9].find(t => t.matches.filter(Boolean).length === 2)
     heading('已解卷宗 · ' + (i + 1) + ' / ' + S.i, 92)
     label(q[0], 180, 133, 18, ink, 'center', 322, true)
     if (S.city && q[8]) label(q[8], 180, 164, 13, accent)
     q.slice(1, 4).forEach((line, n) => {
         const y = 193 + 76 * n, m = lineMeta[n]
         box(18, y, 324, 66, shade, 11)
-        label(m[0], 34, y + 17, 12.5, m[2], 'left', 52, true)
+        label(m[0] + (!proof ? '' : proof.matches[n] ? ' · 属实' : ' · 假话'), 34, y + 17, 12.5, m[2], 'left', 140, true)
         wrap(line, 290, 15).slice(0, 2).forEach((s, j) => label(s, 34, y + 37 + 18 * j, 15, ink, 'left', 290))
     })
     label('已确认 · ' + q[4][q[5]], 180, 428, 17, accent, 'center', 322, true)
-    wrap(q[6], 308, 14).slice(0, 3).forEach((s, j) => label(s, 180, 456 + 18 * j, 14, dim))
+    wrap(proof ? proof.scene : q[6], 308, 14).slice(0, 3).forEach((s, j) => label(s, 180, 456 + 18 * j, 14, dim))
     row([
         [i > 0 ? '上一题' : '已到首题', () => { S.dossier = Math.max(0, i - 1) }],
         [i < S.i - 1 ? '下一题' : '已到最新', () => { S.dossier = Math.min(S.i - 1, i + 1) }]
@@ -373,6 +442,7 @@ function reply(d) {
     if (S.train && S.i === 5) log('揭晓：蓝线从来不是人，是站台广播设备把你的声音存了二十年，一遍遍替你求救。')
     S.i++;
     delete S.rejected
+    delete S.lab
     S.seen = 1;
     S.k = 0;
     S.hint = '';
@@ -385,6 +455,7 @@ function play() {
     if (Number.isInteger(S.dossier) && S.i > 0) return showDossiers()
     if (!S.order) S.order = makeOrder() // 旧存档兼容
     if (S.hintLv === undefined) S.hintLv = S.hint ? 2 : 0
+    if (S.lab?.open && S.i < 6) return showLab((S.city || (S.train ? station : chapters))[S.i])
     const badP = vAnim('badfx', 520),
         shake = badP < 1 ? Math.sin(badP * 46) * (1 - badP) * 5 : 0
     c.save()
@@ -459,11 +530,12 @@ function play() {
         for (let i = 0; i < 4; i++) dot(306 + i * 8, 248, 2, i < S.hp ? m[2] : 'rgba(185,200,213,.3)')
         c.restore()
     } else label('接收中…', 180, 224, 14, dim)
-    board(q) // 对照板：三线并排，矛盾标红
-    heading(q[0], 350)
+    board(q)
+    label(q[0], 18, 356, 18, ink, 'left', 224, true)
+    btn(S.seen === 7 ? '推演台' : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
     const hintP = vAnim('hintfx', 700)
-    if (S.hint && hintP < 1) box(28, 366, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    label(S.hint || (S.city?(S.seen === 7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线'):sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词'), 180, 384, 13.5,
+    if (S.hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
+    label(S.hint || (S.city?(S.seen === 7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线'):sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词'), 180, 395, 13.5,
         S.hint ? '#ffe9b0' : S.hp <= 1 ? '#ff8a7a' : dim)
     S.order[S.i].forEach((orig, d) => {
         const y = 415 + d * 55
