@@ -283,3 +283,32 @@ async function coldInvite() {
     console.log('通过：冷启动相同邀请链接、按服务能力降级、丢回执只读核对')
 }
 coldInvite().catch(e=>{console.error(e);process.exitCode=1})
+
+// 公开揭晓：后排玩家默认看自己的四人页，点试算不应误算本页首席或 1 号。
+// 过往只有记录文本、没有 recap 的房间也要遵循同一定位。
+function seatAtReveal() {
+    const rules=require('../'+party+'/client/rules'), r=rules.create(0)
+    for(let i=1;i<20;i++) rules.act(r,i,{op:'join',name:'席位'+(i+1)},baseTime)
+    r.deck[0]=0
+    rules.act(r,0,{op:'start'},baseTime)
+    for(let i=0;i<20;i++)rules.act(r,i,{op:'vote',round:0,v:i%3},baseTime)
+    for(const legacy of [false,true]) {
+        const state=copy(rules.view(r,19))
+        if(legacy)delete state.recap
+        const game=boot(party,{room,state,history:state.history})
+        assert(game.has('席位 17–20 / 20')&&game.has('席位20')&&game.texts.includes('你'),'本人未定位到 20 号')
+        assert(game.has('超能力大清仓，只能带走一种'),'揭晓缺少投票时的题目')
+        game.tap(510,60)
+        assert(game.has('席位20 · ')&&game.has('原票 · 读懂人心'))
+        game.tap(510)
+        game.tap(402,52)
+        assert(game.has('席位 13–16 / 20')&&!game.texts.includes('你'))
+        assert.deepEqual(copy(game.s.state),state)
+    }
+    const table=boot(party)
+    table.tap(437);table.tap(400);table.tap(355,317);table.tap(446)
+    for(let i=0;i<8;i++){table.tap(304);table.tap(365)}
+    assert(table.has('席位 1–4 / 8')&&table.has('公开记分')&&!table.texts.includes('你'))
+    console.log('通过：20 席本人翻页与原票试算、旧房纯文本回放、同机公开计分')
+}
+seatAtReveal()
