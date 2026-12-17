@@ -92,3 +92,69 @@ function runner(dive, rally = false) {
     assert.equal(resumed.state.stars, 1)
 }
 console.log('收笔动作：触地采样一致、滑翔救星、俯冲风险、次数与冷启动通过')
+
+function auction(highSeat, midnight = false) {
+    const g = launch('万物有价')
+    g.tap(180, midnight ? 554 : 436)
+    const old = g.saved()
+    old.deck = [0,9,6,2,5,1,3,4,7,8]
+    old.rivals = highSeat === 0 ? [0,1] : [1,0]
+    const live = launch('万物有价', old)
+    live.run('Math.random = () => 0')
+    return live
+}
+for (const seat of [0,1]) {
+    const g = auction(seat)
+    const reaction = seat === 0 ? '让价' : '追价'
+    assert.equal(g.state.price, undefined)
+    assert.equal(g.state.buyer, undefined, '未探价不能泄露对手')
+    g.tap(270, 205)
+    assert.equal(g.state.price, 10)
+    assert(g.has((seat === 0 ? '顾长风' : '钱多多') + '下轮' + reaction), '探价后提示贴底后果')
+    for (let i = 0; i < 4; i++) g.tap(225, 450)
+    assert.equal(g.state.bid, 11)
+    g.tap(85, 521)
+    assert.equal(g.state.life, 71, '底价 11 年、回春返 3 年、入场耗 1 年')
+    assert(g.has(reaction))
+    const next = launch('万物有价', g.saved())
+    next.run('Math.random = () => 0')
+    assert.equal(next.run('String(bidRange(cur()))'), seat === 0 ? '7,14' : '13,20')
+    assert.equal(next.state.looks, 1)
+    next.tap(270, 205)
+    assert.equal(next.state.price, seat === 0 ? 7 : 13, '下一拍真实报价随性格改变')
+    next.tap(265, 520)
+    assert.equal(next.state.cash[seat], 42, '顾余 49−7，钱余 55−13')
+    assert.equal(next.state.counterBidder, undefined, '只影响下一槌')
+    assert.equal(next.state.life, 70)
+}
+{
+    const avoid = auction(1)
+    avoid.tap(270, 205)
+    avoid.tap(307, 450)
+    assert.equal(avoid.state.bid, 12)
+    avoid.tap(85, 521)
+    assert.equal(avoid.state.life, 70)
+    assert.equal(avoid.run('String(bidRange(cur()))'), '10,17', '多付一年避开追价')
+    const tie = auction(1)
+    for (let i = 0; i < 3; i++) tie.tap(225, 450)
+    tie.tap(85, 521)
+    assert.equal(tie.state.wins.length, 0)
+    assert.equal(tie.state.counterBidder, undefined)
+    assert.equal(tie.state.cash[1], 45)
+    assert.equal(tie.state.cash[0], 49)
+}
+{
+    const night = auction(1, true)
+    night.tap(270, 205)
+    assert.equal(night.state.price, 8)
+    for (let i = 0; i < 2; i++) night.tap(225, 450)
+    night.tap(85, 521)
+    assert.equal(night.state.counterBidder, 1)
+    assert.equal(night.state.life, 61)
+    night.state.cash[1] = 3
+    assert.equal(night.run('offer(cur(),1,7)'), 3, '追价不能透支')
+    night.tap(265, 520)
+    night.tap(265, 520)
+    assert.equal(night.state.life, 62, '午夜两次放弃仍返三年')
+}
+console.log('贴底截拍：两种次轮报价、加价避追、同价易主、预算上限与午夜返寿通过')
