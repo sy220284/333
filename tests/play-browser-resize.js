@@ -3,7 +3,7 @@ function verifyBrowser(entry, read, assert) {
     const store = new Map()
     function open(hash, w=320, h=568, safeBottom=0) {
         const events={}, nodes={}, presents=[]
-        let reloads=0, context
+        let reloads=0, context, frame, now=Date.now()
         function element(tag) {
             const listeners={}
             const el={tag, style:{},children:[],hidden:false,
@@ -41,7 +41,8 @@ function verifyBrowser(entry, read, assert) {
             if(e.tag==='script') {context.eval(e.textContent||read(decodeURIComponent(e.src.slice(2))));e.onload?.()}
         }}
         const location={hash,search:'',reload(){reloads++}}
-        context={location,innerWidth:w,innerHeight:h,devicePixelRatio:1,URLSearchParams,requestAnimationFrame(){},
+        context={location,innerWidth:w,innerHeight:h,devicePixelRatio:1,URLSearchParams,requestAnimationFrame:f=>{frame=f},
+            Date:class extends Date {static now(){return now}},
             Image:class{}, navigator:{}, setTimeout(fn){fn()}, clearTimeout(){},
             getComputedStyle:()=>({getPropertyValue:()=>safeBottom+'px'}),
             localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>{store.set(k,v)}},
@@ -60,6 +61,7 @@ function verifyBrowser(entry, read, assert) {
             state:()=>JSON.parse(store.get(context.document.title+'@1')),
             resize:(width,height)=>{presents.length=0;context.innerWidth=width;context.innerHeight=height;events.resize?.()},
             fire:type=>events[type]?.(),
+            advance(ms){presents.length=0;now+=ms;frame()},
             reloads:()=>reloads,
             shown:s=>presents.some(p=>p.s===s),
             tap(s){
@@ -107,6 +109,9 @@ function verifyBrowser(entry, read, assert) {
         assert(first.shown(name),'标题与卡片名称不符：'+name)
         first.tap('开始游戏')
         assert(first.state().active,'开局未保存：'+name)
+        first.advance(-3600000)
+        first.advance(100)
+        assert(first.shown('菜单'),'本机时钟回调后仍应持续绘制：'+name)
         first.fire('pagehide')
         const again=open(card.href)
         assert(again.shown('菜单'),'重进未继续：'+name)

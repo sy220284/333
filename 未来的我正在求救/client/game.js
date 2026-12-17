@@ -737,7 +737,10 @@ function tree(x, y, z, col) {
 // —— 可视化交互辅助：动画时钟/缓动/头像/进度条/翻牌/粒子 ——
 const fx = {}
 function setFx(k) { fx[k] = Date.now() }
-function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
+function anim(k, dur = 600) {
+    const elapsed = Date.now() - fx[k]
+    return fx[k] && elapsed >= 0 ? Math.min(1, elapsed / dur) : 1
+}
 const easeOut = p => 1 - Math.pow(1 - p, 3)
 // 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
 const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
@@ -1203,9 +1206,22 @@ wx.onHide(() => {
     drag = null;
     save()
 })
+// 设备校时后，不能等墙上时钟追上旧帧才继续绘制。只处理外壳的瞬时效果，
+// 对局剩余时间、离线收益和好友房时限仍由各自的规则结算。
+function frameTime() {
+    const now = Date.now()
+    if (now < last) {
+        last = now
+        pulse = null
+        bursts = []
+        floats = []
+        until = 0
+    }
+    return now
+}
 wx.onShow(o => {
     paused = false;
-    last = Date.now();
+    last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
 })
 wx.showShareMenu?.({
@@ -1218,7 +1234,7 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
-    let now = Date.now()
+    const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
         T += dt;
