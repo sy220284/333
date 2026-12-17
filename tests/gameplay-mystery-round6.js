@@ -248,9 +248,12 @@ test('双异常：复盘标清找对和漏看的物件，不依赖发现顺序�
         const tapId=id=>g.tap(...g.read('places['+id+']').slice(0,2))
         const {bad,second}=g.s
         tapId(second)
+        assert(g.has('还差一处'))
         tapId([0,1,2].find(id=>id!==bad && id!==second))
         for(const baseline of [false,true]) {
             assert.equal(g.s.review.baseline,baseline)
+            assert(!g.has('还差一处'),'错误复盘不能继续催促作答')
+            assert.equal(g.read('bursts.length'),0,'复盘第一帧就要看清实物')
             assert(g.has('已找到 · '+g.s.review.clues[1]))
             assert(g.has('漏看 · '+g.s.review.clues[0]))
             assert.equal(g.s.hp,2)

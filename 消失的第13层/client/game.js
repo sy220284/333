@@ -816,9 +816,10 @@ function resolve(ok, timedOut, picked = -2) {
         S.bestStreak = Math.max(S.bestStreak || 0, S.streak)
         fxSfx('good')
         if (S.streak % 3 === 0) { // 连对奖励：优先补灯油，其次回看，最后加分
-            if (S.hp < 3) { S.hp++; fxFloat(S.streak + ' 连对 · 灯油+1') }
-            else if (S.i < 8 && S.peekUsed > 0) { S.peekUsed--; fxFloat(S.streak + ' 连对 · 回看+1') }
-            else { S.bonus = (S.bonus || 0) + 50; fxFloat(S.streak + ' 连对 · +50分') }
+            const reward = S.twin ? toast : fxFloat
+            if (S.hp < 3) { S.hp++; reward(S.streak + ' 连对 · 灯油+1') }
+            else if (S.i < 8 && S.peekUsed > 0) { S.peekUsed--; reward(S.streak + ' 连对 · 回看+1') }
+            else { S.bonus = (S.bonus || 0) + 50; reward(S.streak + ' 连对 · +50分') }
         }
     }
     const gallery = S.gallery || 0, ids = S.bad < 0 ? [] : S.twin ? [S.bad, S.second] : [S.bad];
@@ -832,6 +833,9 @@ function resolve(ok, timedOut, picked = -2) {
     S.doorUntil = 0;
     S.view = false;
     if (!ok || S.twin) {
+        // 先结束现场提示和粒子，复盘第一帧即为干净的证物。连对奖励移到标题栏。
+        bursts.length = 0
+        if (notice === '请找出另一处' || notice === '两处变化都要亲手点出来') until = 0
         S.review = {ids, gallery, clues, picked, ok, timedOut, baseline:false};
         return;
     }
@@ -896,7 +900,7 @@ function guess(i) {
     if (S.deadline && clockLive && Date.now() >= S.deadline) return resolve(false, true);
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
-    if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
+    if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
     resolve(ok, false, i)
 }
 
@@ -999,7 +1003,7 @@ function play() {
     else {
         exhibitHits(guess)
         row([
-            [S.twin ? '双异常 · ' + (S.first >= 0 ? 1 : 0) + '/2' : '一切如常', () => S.twin ? toast('两处变化都要亲手点出来') : guess(-1)],
+            [S.twin ? (S.first >= 0 ? '已找到 1/2 · 还差一处' : '双异常 · 0/2') : '一切如常', () => S.twin ? toast('两处变化都要亲手点出来') : guess(-1)],
             [peekLeft() ? '回看原图' : '回看已关闭', () => {
                 if (!peekLeft()) return vFx('noPeek');
                 S.view = true;
