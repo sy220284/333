@@ -3,9 +3,45 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>十个小世界 · 本地试玩</title>
 <style>
-:root{--safe-bottom:env(safe-area-inset-bottom,0px)}*{box-sizing:border-box}body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}main{margin:auto;max-width:500px;padding:40px 20px}a{color:#ffe3a5;text-decoration:none}p{color:#bccada;font-size:14px;line-height:1.7}main a{display:block;padding:15px 8px;border-bottom:1px solid #ffffff25;font-weight:bold}small{color:#99b7be;margin-right:18px}canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}#back{position:fixed;left:16px;top:max(8px,env(safe-area-inset-top));z-index:2;font-size:14px;padding:6px}#msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
-main{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;padding:30px 14px}main>*:not(a){grid-column:1/-1;margin:0}main a{display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:1.24;background-size:cover;background-position:center;border-radius:18px;font-size:clamp(13px,3.65vw,21px);padding:12px;color:white;text-shadow:0 1px 4px #101526}main a small{margin-top:3px;font-size:12px;color:#fde3ac}main p{margin-bottom:10px!important}main a:active{transform:scale(.97)}@media(max-width:350px){main{gap:7px;padding:20px 8px}main a{padding:8px}}</style>
-<main><small>LOCAL PLAY　/　10</small><h1>十个小世界</h1><p>选择游戏直接试玩。浏览器进度仅保存在此设备，好友房请在微信版体验。</p><p id="daily"></p><p id="wall"></p></main>
+:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}
+a{color:#ffe3a5;text-decoration:none}
+main{margin:auto;max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+ padding:max(22px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + var(--safe-bottom)) max(14px,env(safe-area-inset-left))}
+main>*:not(a){grid-column:1/-1}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,6vw,32px)}
+p{margin:0;color:#bccada;font-size:13px;line-height:1.6}
+#wall{color:#ffe3a5}
+nav{display:grid;grid-template-columns:repeat(3,1fr);background:#080f1e;border-radius:14px;padding:3px}
+button{font:600 14px system-ui;min-height:44px;background:none;border:none;color:#cedbea;border-radius:11px;cursor:pointer}
+button[aria-pressed=true]{background:#ffe3a5;color:#111726}
+button:disabled{color:#91a0b2;cursor:default}
+:focus-visible{outline:3px solid #79e3d8;outline-offset:2px}
+main a:not([hidden]){display:flex}
+main a{flex-direction:column;justify-content:flex-end;aspect-ratio:1.32;min-height:110px;background-size:cover;background-position:center;
+ border-radius:16px;font-size:clamp(14px,3.8vw,21px);font-weight:bold;padding:12px;color:white;text-shadow:0 1px 4px #101526}
+main a small{margin-top:3px;font-size:12px;color:#fde3ac}
+main a span{order:-1;margin:0 0 auto;align-self:flex-start;border-radius:7px;padding:3px 6px;
+ color:#fff;background:#081124df;line-height:1.4;font-size:12px}
+main a span.resume{background:#a1f1db;color:#122630;text-shadow:none}
+@media(prefers-reduced-motion:no-preference){main a:active{transform:scale(.97)}}
+@media(max-width:350px){main{gap:8px;padding-inline:9px;padding-top:max(16px,env(safe-area-inset-top))}main a{padding:8px}}
+canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
+#back{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(4px,env(safe-area-inset-top));z-index:2;font-size:14px;
+ min-height:44px;padding:11px 12px}
+#msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
+</style>
+<main>
+ <header><h1>十个小世界</h1><p id="wall"></p></header>
+ <p>进度仅存本机浏览器，好友房请在微信版体验。</p>
+ <nav aria-label="筛选游戏">
+  <button id="all">全部</button>
+  <button id="playing">待续</button>
+  <button id="daily">今日</button>
+ </nav>
+</main>
 <a hidden id="back" href="#">‹ 游戏列表</a><div hidden id="msg"></div>
 <script>
 (()=>{
@@ -18,14 +54,48 @@ if(!names[i]){
  const day=new Date().toDateString()
  const seed=[...day].reduce((a,c)=>a+c.charCodeAt(0),0)
  const picks=[0,1,2].map(k=>names[(seed+k*3)%10])
- let col={}
- try{col=JSON.parse(localStorage.getItem('collection@1')||'{}')||{}}catch{}
+ function readSave(key){
+  try{return JSON.parse(localStorage.getItem(key+'@1'))||{}}catch{return {}}
+ }
+ const col=readSave('collection')
  const done=col.__day===day&&Array.isArray(col.__today)?col.__today:[]
  const got=names.filter(k=>Array.isArray(col[k])&&col[k].length)
- document.querySelector('#daily').textContent='今日任务 '+picks.filter(n=>done.includes(n)).length+'/3　'+picks.map(n=>(done.includes(n)?'✓ ':'')+n).join(' · ')
- document.querySelector('#wall').textContent='结局收藏 '+got.length+'/10　已收集 '+got.reduce((s,k)=>s+col[k].length,0)+' 种结局'
+ document.querySelector('#wall').textContent='收藏 '+got.length+'/10 · '+got.reduce((s,k)=>s+col[k].length,0)+' 种结局'
+ const cards=names.map((name,j)=>{
+  // 只标记有未完对局的游戏。同机传递时不在大厅透露任务、选择或进度详情。
+  const state=readSave(name)
+  const playing=Array.isArray(state.history)&&!state.end&&(state.active===true||state.paused===true)
+  const daily=picks.includes(name)
+  const a=document.createElement('a')
+  a.href='#'+(j+1)
+  a.style.backgroundImage='linear-gradient(0deg,#091221fa,transparent 85%),url("'+images[j]+'")'
+  a.textContent=name
+  const tag=document.createElement('small')
+  tag.textContent=tags[j]
+  a.appendChild(tag)
+  if(playing||daily){
+   const badge=document.createElement('span')
+   badge.className=playing?'resume':''
+   badge.textContent=[playing?'待续':'',daily?(done.includes(name)?'今日已完成':'今日任务'):''].filter(Boolean).join(' · ')
+   a.appendChild(badge)
+  }
+  main.appendChild(a)
+  return {a,playing,daily}
+ })
+ const filters=['all','playing','daily'].map(key=>({key,button:document.querySelector('#'+key)}))
+ const pending=cards.filter(c=>c.playing).length
+ filters[0].button.textContent='全部 '+cards.length
+ filters[1].button.textContent='待续 '+pending
+ filters[1].button.disabled=!pending
+ filters[2].button.textContent='今日 '+picks.filter(n=>done.includes(n)).length+'/3'
+ function select(key){
+  for(const f of filters)f.button.setAttribute('aria-pressed',String(f.key===key))
+  for(const card of cards)card.a.hidden=key!=='all'&&!card[key]
+ }
+ for(const f of filters)f.button.addEventListener('click',()=>select(f.key))
+ select('all')
+ return
 }
-if(!names[i]){names.forEach((name,j)=>{const a=document.createElement('a');a.innerHTML='<small>'+String(j+1).padStart(2,'0')+'</small>'+name+'　›';a.href='#'+(j+1);a.style.backgroundImage='linear-gradient(0deg,#091221f5,transparent 85%),url("'+images[j]+'")';a.textContent=name;let tag=document.createElement('small');tag.textContent=tags[j];a.appendChild(tag);main.appendChild(a)});return}
 main.remove();back.hidden=false;document.title=names[i]
 const cv=document.createElement('canvas'),events={}
 let width,height

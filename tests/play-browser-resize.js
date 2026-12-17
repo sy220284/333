@@ -9,6 +9,7 @@ function verifyBrowser(entry, read, assert) {
             const el={tag, style:{},children:[],hidden:false,
                 appendChild(node){this.children.push(node)}, remove(){this.removed=true},
                 addEventListener(type,cb){listeners[type]=cb},
+                setAttribute(k,v){this[k]=String(v)},
                 fire(type,event){listeners[type]?.(event)},
                 setPointerCapture(){},
                 getBoundingClientRect(){
@@ -33,7 +34,7 @@ function verifyBrowser(entry, read, assert) {
             }
             return el
         }
-        for(const key of ['main','#back','#daily','#wall','#msg'])nodes[key]=element(key==='#back'?'back':key)
+        for(const key of ['main','#back','#all','#playing','#daily','#wall','#msg'])nodes[key]=element(key==='#back'?'back':key)
         nodes['#back'].href=read(entry).match(/id="back"\s+href="([^"]+)"/)[1]
         const body={append(e){
             if(e.tag==='canvas')nodes.canvas=e
@@ -52,6 +53,8 @@ function verifyBrowser(entry, read, assert) {
         context.eval(read(entry).split('<script>')[1].split('</script>')[0])
         return {
             back:nodes['#back'], cards:nodes.main.children,
+            filter:key=>nodes['#'+key].fire('click'),button:key=>nodes['#'+key],
+            visible:()=>nodes.main.children.filter(card=>!card.hidden).map(c=>c.textContent),
             canvas:nodes.canvas,
             title:context.document.title,
             state:()=>JSON.parse(store.get(context.document.title+'@1')),
@@ -74,6 +77,29 @@ function verifyBrowser(entry, read, assert) {
     // 从实际生成的合集卡片出发，核对跳转、存档键、重入及菜单，不只检查第一款。
     const names=new Set(menu.cards.map(card=>card.textContent))
     assert.equal(names.size,10,'合集有重复名称')
+    const [firstName, secondName, thirdName, fourthName, fifthName] = names
+    assert.equal(menu.button('playing').disabled,true,'没有进行中的游戏时，不显示空列表')
+    menu.filter('daily')
+    assert.equal(menu.visible().length,3,'今日任务应能直接选到三款游戏')
+    const picked=menu.visible()[0]
+    store.set('collection@1',JSON.stringify({__day:new Date().toDateString(),__today:[picked], [picked]:['已完成的结局']}))
+    store.set(firstName+'@1',JSON.stringify({active:true,history:['勿在大厅展示任务内容']}))
+    store.set(secondName+'@1',JSON.stringify({paused:true,history:[]}))
+    store.set(thirdName+'@1',JSON.stringify({active:true,history:[],end:['已完成的结局','描述']}))
+    store.set(fourthName+'@1','{')
+    store.set(fifthName+'@1',JSON.stringify({paused:true,history:null}))
+    const filtered=open('')
+    assert(filtered.button('daily').textContent.includes('1/3'))
+    assert(filtered.button('wall').textContent.includes('1/10'))
+    filtered.filter('playing')
+    assert.deepEqual(filtered.visible(),[firstName,secondName],'只收录进行中或首页暂停的游戏')
+    assert.equal(filtered.button('playing')['aria-pressed'],'true')
+    assert(!JSON.stringify(filtered.cards).includes('勿在大厅展示任务内容'))
+    filtered.filter('all')
+    assert.equal(filtered.visible().length,10)
+    assert.equal(filtered.button('playing')['aria-pressed'],'false')
+    assert.equal(store.get(fourthName+'@1'),'{','浏览列表不应覆盖存档')
+    store.clear()
     for(const card of menu.cards){
         const name=card.textContent
         const first=open(card.href)
