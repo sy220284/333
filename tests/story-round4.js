@@ -137,3 +137,51 @@ function lineage() {
 lineage()
 console.log('祖宗 · 顺志、听劝和拒绝逐项对账，失宅预警、旧档与预览无副作用通过')
 
+function shores() {
+    // 旧存档保留完整事件，但旧版把画面截在“旱灾：大地龟”。
+    const g = launch('今天轮到你当神')
+    g.tap(438)
+    Object.assign(g.s,{i:3,event:'芦汀族 · 窑火不熄，孩子学会了数数；旱灾：大地龟裂·两岸森林-2'})
+    g.resume()
+    assert(g.line('旱灾').includes('森林-2'))
+    g.tap(295,263)
+    assert.equal(g.s.k,1,'右岸数值卡也应选中东岸')
+    Object.assign(g.s,{i:1,tribes:[[16,5,1,1],[5,1,2,1]]})
+    g.resume()
+    assert(g.line('东岸将灭',514))
+    assert(!g.line('将灭',459))
+    g.tap(459)
+    assert.deepEqual(copy(g.s.tribes),[[17,4,1,1],[6,8,2,1]])
+    g.tap(292,78)
+    assert.equal(g.s.k,0)
+    const disasters = new Set()
+    for (let seed=20000; seed<20036; seed++) for (let j=0; j<3; j++) {
+        const test = launch('今天轮到你当神')
+        test.tap(438)
+        Object.assign(test.s,{
+            i:11,seed,seals:2,promised:seed%3,kept:2,tech:[seed%2,2+seed%2],
+            tribes:[[28,3,8,1],[14,6,10,6]]
+        })
+        if (seed%3===0) test.s.ritual={kind:j,left:1}
+        test.tap(294,seed%2?260:86)
+        if (seed%3===1) test.tap(615)
+        test.resume()
+        const before = copy(test.s), roll = test.seed, y = 459+55*j
+        test.redraw();test.redraw()
+        assert.equal(test.seed,roll)
+        assert.deepEqual(copy(test.s),before)
+        const forecast = test.line('人 林',y)
+        test.tap(y)
+        const [a,b] = test.s.tribes
+        assert(forecast.includes('西'+a[0]+'人 林'+a[1]))
+        assert(forecast.includes('东'+b[0]+'人 林'+b[1]))
+        assert(forecast.includes('知'+(a[2]+b[2])+' 信'+(a[3]+b[3])))
+        const ev = test.s.event.split('；').at(-1).split('：')[0]
+        disasters.add(ev)
+        test.resume()
+        assert(test.line(ev),'续读保留'+ev+'和资源变化')
+    }
+    assert.equal(disasters.size,12)
+}
+shores()
+console.log('当神 · 点面板切岸、失族预警、灾害旧档与 12 类事件 108 次结算核对通过')

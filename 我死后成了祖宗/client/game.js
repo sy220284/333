@@ -446,7 +446,6 @@ function drawBeamHeir(x, groundY, k, mood, shake, alpha) {
     c.restore()
 }
 function drawScene() {
-    illustration();
     let skies = [
             ['#7a5426', '#3a2a1c'],
             ['#9a6a35', '#4a2e1e'],
@@ -458,6 +457,7 @@ function drawScene() {
     g.addColorStop(1, skies[1]);
     c.save();
     clipPanel(8, 57, 344, 190, 18);
+    illustration();
     c.globalAlpha = .94;
     box(8, 57, 344, 190, g);
     c.globalAlpha = 1;

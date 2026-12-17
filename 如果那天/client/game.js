@@ -484,11 +484,11 @@ function memoryIcon(x, y, i) {
     c.globalAlpha = 1
 }
 function drawScene(q) {
-    illustration();
     c.save();
     c.beginPath();
     c.rect(8, 57, 344, 190);
     c.clip();
+    illustration();
     c.globalAlpha = .96;
     halfScene(8, 172, S.a, 0, q[0]);
     halfScene(180, 172, S.b, 1, q[0]);
