@@ -112,3 +112,31 @@ for(const mode of ['city','train','photo']) {
     assert.equal(g.s.end[0],city?'永不靠岸':train?'无人月台':'空椅子')
     g.trace("paintGameArt('result',{x:0,y:57,w:360,h:190})")
 }
+
+for (const winter of [true,false]) {
+    const g=client('谁偷了我的时间')
+    g.tap(180,winter?555:435)
+    assert(g.has('下季') && g.has('春汛'))
+    assert(g.has('每季 +2 粮') && g.has('每季 +1 齿轮'))
+    assert(g.has('8 人'))
+    g.trace('ledger()')
+    g.tap(285,120)
+    assert(g.has('集市'))
+    g.tap(180,513)
+    g.tick(240000)
+    assert(g.has('暂停') && g.has('截查'))
+    g.tap(180,563)
+    assert(g.has('锁孔') && !g.has('保管铜钥匙'))
+    g.tap(61,119)
+    assert(g.has('未取得') && g.has('锁孔') && !g.has('保管铜钥匙'))
+    g.tap(180,579)
+    for (let i=0;i<2;i++){g.tick(240000);g.tap(74,564)}
+    assert(g.s.caseOpen && g.has('听证'))
+    g.tap(180,400+55*g.s.culprit)
+    assert(g.s.caseReceipt && g.has('归还 6 粮'))
+    g.trace('caseReceipt()')
+    g.tap(180,314)
+    assert(!g.s.caseReceipt)
+    assert(g.has('8 人'))
+}
+console.log('三馆静帧、三线波形与分卷终幕、钟楼账簿和结案回执通过')
