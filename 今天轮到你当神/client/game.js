@@ -1,7 +1,7 @@
 const title = "今天轮到你当神"
 const accent = '#9fe9af',
     intro = '山海初开，两支小小的部族隔海相望。\n西岸拜青芦，东岸敬燧石——而你，是他们头顶唯一的神。',
-    help = '点星球或下方两岸数值卡选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。每个神迹下的箭头显示本世纪结算后的两岸人口、森林和总知识、信仰。人口达 14 会耗林 1，未达则回林 1。生长时森林不足 3 会饿死 6 人；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，每四世纪有一份祈愿，按顺序在指定岸施展两次神迹，守约奖励两岸森林和 1 枚盟印（最多存 2 枚），失约损失森林。五份至少完成三份，知识合计达到 15，神话才算写完。信仰不是通关条件。\n点「联祷」后，下一次神迹花 1 印，额外连续两世纪影响两岸：雨护林（林+2 信−1）、火烧陶（知+2 林−1）、鸭朝圣（信+2 知−1）。第二世纪仍可自由施法。最后一世纪无法新启。\n通关时三种联祷都完成且两岸各有 6 森林，优先解锁「两岸长青」；否则信仰达 24 解锁「白羽神国」；其余知识达 55 解锁「群星航路」。'
+    help = '点星球或下方两岸数值卡选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。每个神迹下的箭头显示本世纪结算后的两岸人口、森林和总知识、信仰。人口达 14 会耗林 1，未达则回林 1。生长时森林不足 3 会饿死 6 人；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，每四世纪有一份祈愿，按顺序在指定岸施展两次神迹，守约奖励两岸森林和 1 枚盟印（最多存 2 枚），失约损失森林。五份至少完成三份，知识合计达到 15，神话才算写完。信仰不是通关条件。\n点「联祷」后，下一次神迹花 1 印，额外连续两世纪影响两岸：雨护林（林+2 信−1）、火烧陶（知+2 林−1）、鸭朝圣（信+2 知−1）。第二世纪仍可自由施法。最后一世纪无法新启。第三次议会额外立一项备选盟约；只有盟印联祷、选对应神迹且两岸付得起才生效，每局限一次。\n通关时三种联祷都完成且两岸各有 6 森林，优先解锁「两岸长青」；否则信仰达 24 解锁「白羽神国」；其余知识达 55 解锁「群星航路」。'
 
 function fresh() {
     return {
@@ -361,6 +361,10 @@ function art() {
 
 const events=[['旱灾','大地龟裂·两岸森林-2',t=>t[1]-=2],['丰年','穗浪金黄·两岸人口+3',t=>t[0]+=3],['瘟疫','咳声过海·人口-4',t=>t[0]=Math.max(0,t[0]-4)],['陨石','天火坠林·知识+2森林-1',t=>{t[2]+=2;t[1]--}],['潮汐','海神还礼·森林+2',t=>t[1]+=2],['流星雨','群星垂泪·信仰+2',t=>t[3]+=2],['商队','驼铃过桥·知识+1',t=>t[2]++],['野火','山火夜行·森林-3',t=>t[1]-=3],['甘泉','石缝涌泉·人口+2森林+1',t=>{t[0]+=2;t[1]++}],['极光','天幕织锦·信仰+3',t=>t[3]+=3],['渔汛','银鳞满湾·人口+2',t=>t[0]+=2],['地动','大地翻身·森林-1人口-2',t=>{t[1]--;t[0]=Math.max(0,t[0]-2)}]]
 function seedRnd(n){let x=(S.seed||1)+n*7919;x=(x*9301+49297)%233280;return x/233280}
+const CHARTERS = {
+    4:{name:'献林祈愿',action:2,resource:'林',index:1,delta:[0,-4,1,5],effects:'林−4 知+1 信+5'},
+    5:{name:'献学育林',action:0,resource:'知',index:2,delta:[2,4,-4,0],effects:'知−4 林+4 人+2'}
+}
 function council(){
  const stage=S.i/5-1
  const projects=[['梯田 · 大地之阶（每回合两岸森林 +1）','渡口 · 立得一印，每四世纪两岸知识+1'],['灯塔 · 归航之眼（降雨带来移民）','星图 · 群星之书（赐火传授对岸知识）'],['神庙 · 白羽之殿（白鸭赐予额外智慧）','粮仓 · 丰年之腹（免于森林枯竭饥荒）']]
@@ -376,15 +380,28 @@ function council(){
    label(TRIBES[i].short+'长老',ex,378,11,TRIBES[i].col,'center',90,true)
  })
  paragraph(COUNCIL_TXT[stage]+'\n选择一项永久工程，每次只能建一项。',398,300,14)
- choices(projects[stage].map((s,k)=>[s,()=>{
+ const build = (k,s)=>{
     const id = stage*2+k
     S.tech = (S.tech || []).concat(id)
     if (id === 1) earnSeal()
+    if (stage === 2) S.charter = id
     S.council = false
     log('两岸合建'+s)
     gBurst(180,123,'rgba(159,233,175,.45)',22)
- }]),440)
- label('工程将写进两族共同的神话',180,566,13,dim)
+ }
+ if (stage === 2) {
+    projects[stage].forEach((s,k)=>{
+        const y=440+k*55, book=CHARTERS[4+k], base=['白鸭照常加知','粮仓照常保底'][k]
+        btn('',y,()=>build(k,s))
+        label(s.split(' · ')[0]+' · '+book.name,34,y+14,15,ink,'left',169,true)
+        label(base,325,y+14,12,dim,'right',120)
+        label((k?'甘霖':'白鸭')+'联祷 · 两岸各 '+book.effects,34,y+33,13,accent,'left',291)
+    })
+    label('盟约可选，达成指定联祷才生效 · 每局一次',180,566,13,dim)
+ } else {
+    choices(projects[stage].map((s,k)=>[s,()=>build(k,s)]),440)
+    label('工程将写进两族共同的神话',180,566,13,dim)
+ }
 }
 function prayer(){
     let x=Math.imul((S.seed||1)+Math.floor(S.i/4)*7919,0x45d9f3b)
@@ -457,6 +474,20 @@ function finishMyth(a,b) {
         '。\n完成联祷 ' + (S.rites?.length || 0) + '/3 种。\n' + S.event)
 }
 // 只试算眼前一世纪。复制所有会被施法写入的数组和联祷对象，动画、记录、音效只在落子时触发。
+function charterFor(state) {
+    return !state.charterUsed && state.i>=15 && CHARTERS[state.charter]
+}
+function canPay(state,book) {
+    return state.tribes.every(t=>t[book.index]>=4)
+}
+function charterLine() {
+    const book=charterFor(S)
+    if (!book || S.i===19) return ''
+    const spell=book.action===2?'白鸭':'甘霖'
+    if (!S.pledge || !canPray()) return '可选 · '+book.name+'需'+spell+'联祷，各岸'+book.resource+'至少 4'
+    return canPay(S,book) ? book.name+' · '+spell+'联祷，两岸各 '+book.effects :
+        book.name+'：有岸'+book.resource+'不足 4，本次照常联祷'
+}
 function century(j) {
     const state = {...S, tribes:S.tribes.map(t=>t.slice()), rites:S.rites?.slice(),
         ritual:S.ritual && {...S.ritual}}
@@ -465,6 +496,12 @@ function century(j) {
     let a = state.tribes[state.k],
         b = state.tribes[1 - state.k];
     if (!a[0]) return
+    const book=charterFor(state)
+    const charter=state.pledge&&canPray(state)&&book&&book.action===j&&canPay(state,book) ? book : null
+    if(charter){
+        for(const t of state.tribes) charter.delta.forEach((v,i)=>{t[i]+=v})
+        state.charterUsed=true
+    }
     const next = prayer()[state.promised||0]
     const matched = next && next[0]===state.k && next[1]===j
     if (matched) state.promised = (state.promised||0)+1
@@ -521,7 +558,7 @@ function century(j) {
     const status = extinct ? (extinct.length===2?'两岸':extinct+'岸')+'将灭' :
         hungry.length ? (hungry.length===2?'两岸':hungry[0]+'岸')+'饥荒' :
         state.i%4===0 ? (state.kept>(S.kept||0)?'守约':'失约') : matched ? '应愿' : migrated ? '迁徙' : ''
-    return {state,note,migrated,status,danger:!!(extinct || hungry.length)}
+    return {state,note,charter,migrated,status,danger:!!(extinct || hungry.length)}
 }
 function age(j) {
     const plan = century(j)
@@ -530,6 +567,10 @@ function age(j) {
     const [a,b] = S.tribes
     if (plan.migrated) { G.mig = Date.now(); G.migFrom = 1-S.k }
     if (plan.note) log(plan.note)
+    if (plan.charter) {
+        log(plan.charter.name+' · 两岸各 '+plan.charter.effects+'（盟约已兑现）')
+        toast(plan.charter.name+' · 盟约已兑现')
+    }
     log('第' + S.i + '世纪（' + S.i * 100 + '年）' + S.event +
         '\n西岸 '+a[0]+'人 林'+a[1]+' · 东岸 '+b[0]+'人 林'+b[1]+' · 知'+(a[2]+b[2])+' 信'+(a[3]+b[3]))
     G.t = Date.now(); G.type = j; G.tribe = S.k; G.cent = Date.now()
@@ -557,7 +598,7 @@ function omen() {
 function miracleRow(j,y) {
     const plan = century(j)
     const name = ['降下甘霖','赐予火种','放飞白鸭'][j]
-    const effect = S.pledge ? RITES[j][1] : ['森林+6','知识+3 林−2','信仰+3 林+1'][j]
+    const effect = plan?.charter ? plan.charter.name : S.pledge ? RITES[j][1] : ['森林+6','知识+3 林−2','信仰+3 林+1'][j]
     const action = S.pledge ? name.slice(-2)+'·'+RITES[j][0]+(S.rites?.includes(j)?'✓':'') : name
     if (!plan) {
         box(18,y,324,46,'rgba(0,0,0,.25)',14)
@@ -603,9 +644,10 @@ function play() {
     const both = S.tribes.every(t => t[0] > 0)
     label('通关 · ' + (both ? '两族存活' : '已有部族消亡') + ' · 守约 ' + (S.kept || 0) + '/3 · 知识 ' + know + '/15',
         180, 403, 13, both ? ink : '#ffb198', 'center', 326, true)
-    label(S.pledge ? '可选 · 集齐三祷且两岸林各达 6 → 两岸长青' :
-        '可选 · 白羽神国 信仰 ' + faith + '/24 · 群星航路 知识 ' + know + '/55',
-        180, 422, 12, dim, 'center', 326)
+    const charter = charterLine()
+    label(charter || (S.pledge ? '可选 · 集齐三祷且两岸林各达 6 → 两岸长青' :
+        '可选 · 白羽神国 信仰 ' + faith + '/24 · 群星航路 知识 ' + know + '/55'),
+        180,422,12,charter?accent:dim,'center',326)
     ;[459, 514, 569].forEach((cy, i) => {
         miracleRow(i,cy-23)
         if (i === 0) {

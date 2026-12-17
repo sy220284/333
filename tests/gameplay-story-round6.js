@@ -118,3 +118,52 @@ function motives() {
 }
 motives()
 console.log('祖宗 · 旱年救急更肯听、逆手艺更难、提示等于实掷、旧档顺志免费通过')
+
+function covenants() {
+    for(const [kind,mode,action] of [[4,'献林祈愿',2],[5,'献学育林',0]]) {
+        function loadCouncil() {
+            const g=launch('今天轮到你当神')
+            g.tap(438)
+            Object.assign(g.s,{i:15,council:true,kept:3,seals:2,tribes:[[20,8,9,0],[20,8,9,0]]})
+            g.resume()
+            assert(g.line(mode))
+            g.tap(kind===4?459:515)
+            assert(!g.s.council)
+            return g
+        }
+        const next=loadCouncil(), legacy=loadCouncil()
+        // 第十五世纪之前的旧存档，不会突然把普通联祷改成献祭。
+        delete legacy.s.charter
+        for(const g of [next,legacy]){g.tap(615);g.resume()}
+        assert(next.line(mode,422) && !legacy.line(mode,422))
+        const before=copy(next.s), plan=copy(next.read('century('+action+').state.tribes'))
+        assert.deepEqual(copy(next.s),before)
+        next.tap(459+55*action);legacy.tap(459+55*action)
+        assert(next.s.charterUsed && !legacy.s.charterUsed)
+        assert.deepEqual(copy(next.s.tribes),plan)
+        assert.equal(next.s.seals,legacy.s.seals,'增强沿用已有盟印，不另加消费')
+        for(let i=0;i<2;i++){
+            const [p,f,k,b]=next.s.tribes[i], prev=legacy.s.tribes[i]
+            if(kind===4){assert.equal(f-prev[1],-4);assert.equal(b-prev[3],5)}
+            else {assert.equal(k-prev[2],-4);assert(p>=prev[0]);assert(f>prev[1])}
+        }
+        next.resume()
+        assert(next.s.charterUsed && next.s.history.some(n=>n.includes(mode)))
+        next.tap(515) // 第二段正常联祷
+        next.s.seals=2
+        next.tap(615)
+        const repeatPlan=next.read('century('+action+')')
+        assert(!repeatPlan.charter,'每局只兑现一次')
+        const cancelled=loadCouncil()
+        cancelled.tap(615);cancelled.tap(615);cancelled.tap(459+55*action)
+        assert(!cancelled.s.charterUsed,'取消联祷不收费')
+        const poor=loadCouncil()
+        poor.s.tribes[1][kind===4?1:2]=3
+        poor.tap(615)
+        assert(poor.line('不足 4'))
+        poor.tap(459+55*action)
+        assert(!poor.s.charterUsed && poor.s.ritual,'不足时可照常联祷')
+    }
+}
+covenants()
+console.log('当神 · 议会分路、两种资源交换同预估、取消/余额不足/重复/继续旧档通过')
