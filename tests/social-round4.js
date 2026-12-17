@@ -239,3 +239,64 @@ function rolledBackClock() {
     console.log('通过：本机回拨时钟、再次唤醒和联网截止时间')
 }
 rolledBackClock()
+
+function leaderboard() {
+    const rules=require('../'+party+'/client/rules'), r=rules.create(0)
+    for(let i=1;i<20;i++)rules.act(r,i,{op:'join'},baseTime)
+    rules.act(r,0,{op:'start'},baseTime)
+    for(let round=0;round<6;round++){
+        r.roles=r.ids.map(i=>round===5&&i===19?1:4)
+        for(let i=0;i<20;i++)rules.act(r,i,{op:'vote',round,v:0},baseTime)
+        const state=copy(rules.view(r,0))
+        const g=boot(party,{state,history:state.history,room})
+        g.tap(510)
+        assert(g.has('积分走势'))
+        if (round===4) assert(g.has('加赛'))
+        if (round===5) assert(g.has('20号')&&g.has('领先'))
+        g.tap(462,286)
+        assert(g.has('6–10'))
+        g.tap(521)
+        assert.deepEqual(copy(g.s.state),state)
+        if(round<5)rules.act(r,0,{op:'next',round},baseTime)
+    }
+    const h=boot(party)
+    h.tap(437);h.tap(400);h.tap(354,42);h.tap(446)
+    for(let i=0;i<30&&h.s.state.phase!=='end';i++){
+        if(h.s.state.phase==='reveal')h.tap(452)
+        else {h.tap(304);h.tap(365)}
+    }
+    const used=h.s.local.deck.slice(0,h.s.state.round+1)
+    h.tap(570)
+    assert.equal(h.s.clears,1)
+    assert(h.s.record.length>5&&h.s.state.phase==='lobby')
+    assert.equal(h.s.state.scores.length,3)
+    assert(!h.s.local.deck.slice(0,6).some(id=>used.includes(id)))
+    console.log('通过：20 席积分走势/决胜、同桌再战保留战绩且避开旧题')
+}
+leaderboard()
+
+function relayChoices() {
+    for(const v of [0,1]) {
+        const g=boot(relay)
+        g.tap(437);g.tap(404)
+        g.tap(425)
+        for(let i=0;i<3;i++)g.tap(425)
+        assert(g.has('追梦派'))
+        g.tap(351,300)
+        g.tap(546)
+        g.tap(510)
+        assert.equal(g.s.state.step,6)
+        assert.equal(g.s.state.last,2,'首棒可以指定追梦派')
+        g.tap(425);g.tap(425);g.tap(425)
+        assert(g.has('兑现')||g.has('还差'))
+        g.tap(425);g.tap(545);g.tap(510)
+        assert.equal(g.s.state.last,1,'不指定时轮换')
+        g.tap(425);g.tap(425);g.tap(425);g.tap(425+55*v)
+        assert(g.s.end)
+        assert(g.s.end[1].includes(v?'写给世界':'写给家人'))
+        assert(!g.s.end[1].includes(v?'写给家人':'写给世界'))
+        assert(g.s.end[1].includes('下次'))
+    }
+    console.log('通过：单人指定队友、自动轮替、约定提示及真实结尾收件人')
+}
+relayChoices()

@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
+    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
 
 function fresh() {
     return {}
@@ -25,7 +25,7 @@ const evCopy = {
     '五十五岁 · 一笔遗产': ['五十五岁 · 一笔意外的遗产', '捐给山里的学校', '投进一片茶园', '钱来得突然，像命运临时改了剧本。'],
     '六十岁 · 退休生活': ['六十岁 · 闹钟终于失业了', '在社区教孩子画画', '坐船周游列岛', '清晨醒来不用赶路，日子忽然变宽了。'],
     '七十岁 · 整理相册': ['七十岁 · 相册里的旧时光', '去找回老朋友', '办一场摄影展', '照片里的人都在笑，好像从未走散。'],
-    '八十岁 · 最后的信': ['八十岁 · 写给世界的信', '写给家人', '写给世界', '笔尖有点抖，但每个字都站得很稳。'],
+    '八十岁 · 最后的信': ['八十岁 · 最后一封信', '写给家人', '写给世界', '笔尖有点抖，但每个字都站得很稳。'],
     '二十岁 · 老狗陪你搬家': ['二十岁 · 老狗陪你搬家', '租带院子的房子', '干脆回家住', '回响：六岁抱回家的那只狗，如今陪你挑房子。', 1],
     '二十岁 · 狗主人寄来感谢信': ['二十岁 · 一封迟到的感谢信', '和他一起创业', '拜他为师学手艺', '回响：替小狗找主人的那天，埋下了这封信。', 1],
     '二十八岁 · 旧老板想挽留你': ['二十八岁 · 旧老板亲自挽留', '留下当店长', '开自己的小店', '回响：打工的夏天没白过，老板记得你的好。', 1],
@@ -216,6 +216,15 @@ function seatX(i, n) { return 180 + (i - (n - 1) / 2) * Math.min(88, 330 / Math.
 // 接力头像行 + 接力棒飞行 + 持棒者倒计时环
 function relayRow(r) {
     let n = playerCount(r), cy = 373
+    // 大房间不再塞二十个重叠头像，保留接棒所需的本人、持棒人与在场人数。
+    if (n>6) {
+        box(18,353,324,42,shade,12)
+        avatar(42,374,13,r.i+1,r.owner===r.i?1:0)
+        label('你是 '+(r.i+1)+' 号',62,374,14,ink,'left',78,true)
+        label(r.owner<0?'等待接棒':r.owner===r.i?'你在持棒':(r.owner+1)+' 号持棒',184,374,14,accent,'center',98,true)
+        label((r.active??n)+' 人在场',327,374,13,dim,'right',90)
+        return
+    }
     let targetKey = r.owner >= 0 ? 'o' + r.owner : 'center'
     if (fx.batonKey === undefined) { fx.batonKey = targetKey; fx.batonFrom = [180, cy - 26] }
     if (fx.batonKey !== targetKey) {
@@ -252,7 +261,7 @@ function bigCard(text, sub, y, fn, icon, color, idx) {
     btn('', y, fn, 18, 324)
     let p = clamp(anim('opt' + fx.stepSeen + '-' + (fx.batonKey || ''), 900) * 1.5 - (idx || 0) * .16, 0, 1)
     if (!fx['opt' + fx.stepSeen + '-' + (fx.batonKey || '')]) { setFx('opt' + fx.stepSeen + '-' + (fx.batonKey || '')); p = 0 }
-    let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 44 : -44)
+    let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 12 : -12)
     box(18 + dx, y, 324, 46, shade, 14)
     box(18 + dx, y, 8, 46, color, 4)
     dot(52 + dx, y + 23, 16, color)
@@ -294,13 +303,15 @@ function passed(op) {
     if (r.phase === 'end') {
         let best = r.a.indexOf(Math.max(...r.a))
         let title2 = r.matches===4?'隔空知己 · 四次猜中':r.opened===4&&!r.matches?'每次都出乎意料':r.fulfilled===4?'四封回信 · 一生守约':r.sent>=2&&r.sent===r.followed?'双向奔赴 · 不负托付':r.business>=4&&best===0?'从学徒到掌柜':['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
-        let bio = [
-            '他攒下的不只是钱，还有在每个路口停下来算一算的底气。',
-            '他这一生最值钱的，是饭桌上永远多摆的那副碗筷。',
-            '他把日子过成了远行，行囊里装满没兑现完的梦。'
-        ][best]
-        sfx('win'); burst(180, 150, accent, 26)
-        return finish(title2, (r.sent?'接下托付 '+r.followed+'/'+r.sent+' · ':'')+'猜中 '+(r.matches||0)+'/'+(r.opened||0)+' · 兑现约定 '+(r.fulfilled||0)+'/4 · ' + '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
+        const last=r.history.find(s=>/^\d+号 · 八十岁/.test(s)) || ''
+        const letter=last.includes('写给家人')?'写给家人':last.includes('写给世界')?'写给世界':'落笔'
+        const recap=['最多的积蓄，给了他选择的底气。','最深的牵挂，是饭桌上多留的那副碗筷。','那封海边的信，成了他一生的远方。'][best]
+        const tip=r.matches===4?'下次试试四棒都守约。':r.sent>=2 && r.followed===r.sent?'下次试试猜中四棒，成为隔空知己。'
+            :r.fulfilled===4?'下次试试托付两次，都由下一棒接下。'
+            :r.sent?'下次托付至少两次，全部接下。':'下次交棒时，留 2 积蓄托付给队友。'
+        const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
+        burst(180,150,accent,26)
+        return finish(title2,'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+tip)
     }
     if(S.solo){S.cover=false;S.user=0}
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % playerCount(r))
@@ -311,6 +322,8 @@ function optionEffects(r, choice, fallback) {
     if (!delta) return fallback // 兼容仍未升级的云端房间及历史存档
     const changes = delta.flatMap((d, k) => d ? [statMeta[k][0] + (d > 0 ? '+' : '−') + Math.abs(d)] : [])
     if (delta[0] >= 3) changes.push('另赚2本金')
+    const refund=r.fund && choice!==r.fund.choice ? 1 : 0
+    if (r.a[0]+delta[0]+refund<0) changes.push('另扣2梦想还债')
     return changes.join(' · ') || '属性不变'
 }
 
@@ -344,6 +357,10 @@ function fundingCard(r,letter,offer) {
 }
 
 function choiceTitle(r,cp,v) {
+    if (r.gaps && r.wish) {
+        const gap=r.gaps[v], axis=statMeta[r.wish[1]][0]
+        return cp[1+v]+' · '+(gap?'还差 '+gap+' '+axis:'兑现 '+axis+'+3')
+    }
     if (!r.fund) return cp[1+v]
     const {choice,axis} = r.fund
     return cp[1+v]+' · '+(choice===v?'托付 '+statMeta[axis][0]+'+3':'退回1积蓄')
@@ -362,9 +379,15 @@ function panel(r) {
         floats.length = 0
         const next=r.upcoming
         const fund=!!(offer && offer.cash>=2 && letter.fund)
-        heading('猜猜下一位怎么选',319)
-        label(next[0],180,354,16,accent)
-        label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,380,13)
+        heading('猜猜下一位怎么选',317)
+        if (S.solo) {
+            const bot=letter.bot || S.nextBot || 1
+            for (const j of [1,2]) btn((bot===j?'✓ ':'')+aiNames[j].slice(0,3),332,()=>{
+                letter.bot=j
+            },j===1?16:258,86,bot===j,44)
+            label(next[0],180,354,14,accent,'center',150,true)
+        } else label(next[0],180,354,16,accent)
+        label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,391,13)
         choices([0,1].map(j=>['封存预测 · '+next[j+1],()=>send('move',letter.v,j,fund)]),405)
         btn('不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
         btn('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
@@ -514,6 +537,8 @@ function send(op,v,guess,fund) {
         if (S.state?.owner>=0 && !remaining()) a.op=op='read'
         try {
             rules.act(S.local, S.user, a, Date.now());
+            // 仅在交棒确实提交后才改队友，返回编辑或超时都保留原来的轮次。
+            if (S.solo && op==='move' && [1,2].includes(S.letter?.bot)) S.nextBot=S.letter.bot
             S.state = rules.view(S.local, S.user);
             S.history = S.state.history;
             passed(op);
@@ -661,11 +686,11 @@ function curtain() {
     // 接力棒从上一人飞到下一人头像
     let fly = easeOut(clamp(p * 1.25, 0, 1))
     const r=S.state, n=playerCount(r), resume=r.owner===S.user
-    avatar(96, 210, 24, (resume?S.user:r.last)+1, 0)
-    let pop = easeBack(clamp(p * 1.3 - .2, 0, 1))
-    avatar(264, 210, 30 * pop, S.user + 1, 1)
-    fullRing(264, 210, 37 * pop, accent, 3)
-    let bx = 96 + fly * 168, by = 176 - Math.sin(fly * Math.PI) * 34
+    if (!resume) avatar(111,199,23,r.last+1,0)
+    const pop=easeBack(clamp(p*1.3-.2,0,1)), to=resume?180:249
+    avatar(to,199,29*pop,S.user+1,1)
+    fullRing(to,199,36*pop,accent,3)
+    let bx=resume?180:111+fly*138, by=150-Math.sin(fly*Math.PI)*32
     c.save(); c.translate(bx, by); c.rotate(-.7 + fly * .5)
     box(-20, -5, 40, 10, '#e8b64c', 5); box(-20, -5, 11, 10, accent, 4); box(9, -5, 11, 10, accent, 4); c.restore()
     heading((resume?'请还给 ':'请交给 ')+(S.user+1)+' 号玩家',261)

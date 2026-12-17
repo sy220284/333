@@ -89,6 +89,15 @@ function principal(delta) {return delta[0]>=3 ? 2 : 0}
 function wishAxis(delta) {return delta.indexOf(Math.max(...delta))}
 function met(wish,value) {return value>=wish.base+3}
 
+// 仅在本棒最后一次选择时预告履约差额。上一棒的预测、托付只在第一步开封，
+// 此时只依赖公开数值，不读取密封内容。还债与本金先于约定结算。
+function wishGap(r,delta) {
+    const {axis,base}=r.wish, cash=r.a[0]+delta[0]
+    const after=axis===0 ? Math.max(0,cash)+principal(delta)
+        : r.a[axis]+delta[axis]-(axis===2 && cash<0?2:0)
+    return Math.max(0,base+3-after)
+}
+
 function offer(r,delta) {
     const next = eventAt({...r,step:r.step+1})
     const axis = wishAxis(delta)
@@ -221,6 +230,7 @@ function view(r, uid) {
         deadline: r.deadline,
         upcoming,waiting:!!r.sealed,
         ...(upcoming ? {offers:q.slice(3,5).map(d=>offer(r,d))} : {}),
+        ...(r.owner===i && r.step%3===2 && r.wish && q ? {gaps:q.slice(3,5).map(d=>wishGap(r,d))} : {}),
         ...(r.fund ? {fund:{...r.fund}} : {}),
         ...(r.sent ? {sent:r.sent,followed:r.followed||0,receipt:r.receipt||''} : {}),
         matches:r.matches||0,opened:r.opened||0,reply:r.reply||'',
