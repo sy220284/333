@@ -403,8 +403,9 @@ function play() {
         const px = 18 + i * 168, tr = TRIBES[i], sel = S.k === i
         box(px, 254, 156, 62, sel ? shade : 'rgba(0,0,0,.28)', 12)
         if (sel) { c.strokeStyle = accent; c.lineWidth = 2; c.strokeRect(px + 1, 255, 154, 60) }
-        label((sel ? '◆ ' : '') + tr.name, px + 8, 267, 14, sel ? accent : dim, 'left', 104, true)
-        label('人口 ' + t[0], px + 148, 267, 13, ink, 'right', 62, true)
+        // 边框已标记选中；左右文案各占独立区域，至少留 8px 间隔。
+        label(tr.name, px + 8, 267, 13, sel ? accent : dim, 'left', 88, true)
+        label('人口 ' + t[0], px + 148, 267, 13, ink, 'right', 44, true)
         ;[['林', t[1], 15, '#7fd8b0'], ['知', t[2], 22, '#ffe29a'], ['信', t[3], 15, '#ffb3d9']].forEach(([n, v, mx, col], r) => {
             label(n, px + 12, 284 + r * 12, 11, dim, 'center', 20)
             gBar(px + 24, 280 + r * 12, 104, v / mx, col)
