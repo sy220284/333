@@ -88,12 +88,27 @@ if(!names[i]){
  filters[1].button.textContent='待续 '+pending
  filters[1].button.disabled=!pending
  filters[2].button.textContent='今日 '+picks.filter(n=>done.includes(n)).length+'/3'
+ // 只在本标签页记住离开时的分类和位置，不保存对局或同机玩家信息。
+ const returnKey='worlds:return:'+location.pathname
+ let selected='all', origin
+ try{
+  origin=JSON.parse(sessionStorage.getItem(returnKey))
+  sessionStorage.removeItem(returnKey)
+ }catch{}
+ for(const {a} of cards)a.addEventListener('click',()=>{
+  try{sessionStorage.setItem(returnKey,JSON.stringify({filter:selected,y:scrollY}))}catch{}
+ })
  function select(key){
+  selected=key
   for(const f of filters)f.button.setAttribute('aria-pressed',String(f.key===key))
   for(const card of cards)card.a.hidden=key!=='all'&&!card[key]
  }
  for(const f of filters)f.button.addEventListener('click',()=>select(f.key))
- select('all')
+ const restore=filters.some(f=>f.key===origin?.filter&&!f.button.disabled)
+ select(restore?origin.filter:'all')
+ if(restore&&Number.isFinite(origin.y)&&origin.y>0){
+  addEventListener('pageshow',()=>requestAnimationFrame(()=>scrollTo(0,origin.y)),{once:true})
+ }
  return
 }
 main.remove();back.hidden=false;document.title=names[i]

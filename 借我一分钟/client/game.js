@@ -430,12 +430,12 @@ function busyAI(r) {
 }
 
 // 托付与预测共用一次交棒提交。开关留在当前草稿，返回、超时或刷新换棒都不扣款。
-function fundingCard(r,letter,offer) {
+function fundingCard(r,letter,offer,next,on,modern) {
     const {choice,axis,cash} = offer
-    const on = !!letter.fund, target = r.upcoming[1+choice]
+    const target = next[1+choice]
     postPaper(12,101,336,150,'#263a36',6)
     filmStrip(r,r.step)
-    label('你选了「'+r.q[1+letter.v]+'」 · 结算后积蓄 '+cash,180,116,14,ink,'center',320,true)
+    label('你选了「'+copyOf(r)[1+letter.v]+'」 · 结算后积蓄 '+cash,180,116,14,ink,'center',320,true)
     label('托付后选「'+target+'」，另加 '+statMeta[axis][0]+' 3',180,143,15,'#ffd166','center',320,true)
     label('另选退回 1 积蓄 · 托付公开，预测保密',180,165,13,dim)
     const slip=on?'#e2ab76':'#e5d0a7'
@@ -445,11 +445,19 @@ function fundingCard(r,letter,offer) {
     else {
         glyph('coin',42,206,11,'#543c2c')
         line(61,190,61,222,'#9d7951',1)
-        label(on?'已选托付 · 将剩 '+(cash-2)+' 积蓄，点此取消':'托付 2 积蓄给下一棒',
+        label(on?'已选托付 · 扣 2 积蓄，点此取消':'托付 2 积蓄给下一棒',
               198,206,16,paperInk,'center',264,true)
         hit(18,184,324,44,()=>{if(!busy)letter.fund=!letter.fund})
     }
     label(S.solo?'开启后，AI 交棒时积蓄≥5 就会回赠':'封存或直接交棒才会结算',180,243,12,dim)
+    // 房间提供的 cash 已含本次选择、本金和履约。只预扣公开托付，
+    // 直交启动金仅计入新版直交，封存的猜测要等下一席选择后才结算。
+    const left=cash-(on?2:0)
+    for (const [x,text] of [[18,'封存后积蓄 '+left],[184,'直交后积蓄 '+(left+Number(modern))]]) {
+        postPaper(x,260,158,40,postDark,5)
+        glyph('coin',x+19,280,10,postGold)
+        label(text,x+91,280,15,pale,'center',124,true)
+    }
 }
 
 function choiceTitle(r,cp,v) {
@@ -467,14 +475,17 @@ function panel(r) {
     const letter=S.letter
     if(letter && (letter.round!==r.round||letter.step!==r.step||letter.seat!==r.i||r.owner!==r.i||!r.upcoming||!remaining()))delete S.letter
     const offer=S.letter && r.offers?.[letter.v]
-    if (offer) fundingCard(r,letter,offer)
-    else lifeScene(r)
-    statCards(r)
+    if (!offer) {
+        lifeScene(r)
+        statCards(r)
+    }
     if(S.letter){
-        // 上一站的属性动画会盖住托付文案；预测页只显示静态属性卡。
+        // 上一站的属性动画会盖住托付文案。
         floats.length = 0
-        const next=r.upcoming
+        const next=copyOf({q:r.upcoming})
         const fund=!!(offer && offer.cash>=2 && letter.fund)
+        const modern=r.letterMode===2 && letter.letterMode===2
+        if (offer) fundingCard(r,letter,offer,next,fund,modern)
         heading('猜猜下一位怎么选',317)
         if (S.solo) {
             const bot=letter.bot || S.nextBot || 1
@@ -483,7 +494,6 @@ function panel(r) {
             },j===1?16:258,86,bot===j,44)
             label(next[0],180,354,14,accent,'center',150,true)
         } else label(next[0],180,354,16,accent)
-        const modern=r.letterMode===2 && letter.letterMode===2
         label((modern?'猜中亲情 +2 · 未猜中不加分':'猜中亲情 +2 · 猜错梦想 +2')+' · 剩 '+remaining()+' 秒',180,391,13)
         for(const j of [0,1]) {
             const y=405+j*55
@@ -502,7 +512,7 @@ function panel(r) {
     // 雪地和浅色场景可伸到标题区，保留故事画面同时给标题独立的深底。
     postPaper(18,304,324,44,'#263a36',6)
     label(cp[0], 180, 316, 21, ink, 'center', 302, true)
-    const message = r.fund ? playerName(r,r.fund.seat)+'托付给「'+r.q[1+r.fund.choice]+'」 · '+statMeta[r.fund.axis][0]+' +3'
+    const message = r.fund ? playerName(r,r.fund.seat)+'托付给「'+cp[1+r.fund.choice]+'」 · '+statMeta[r.fund.axis][0]+' +3'
         : r.step%3===1 && r.receipt
     label(message || cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, message || cp[4] ? '#ffd166' : dim, 'center', 302)
     relayRow(r)

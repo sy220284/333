@@ -227,15 +227,25 @@ function racePace(m, stage) {
         stage === 1 ? Math.min(5, m.feet) * 1.2 : clamp((.95 - ratio) * 4, 0, 3));
 }
 const trackTips = ['平地 · 宽身更快', '海岸 · 足点多更稳', '高栏 · 高身跳得更高'];
+function useSketch(points) {
+    S.pts = points
+    S.retry = false
+    delete S.lastRace
+    fx.resultText = ''
+    delete fx.awake
+}
+function sketchHint(points) {
+    if (!points.length) return '按住画一笔，先画个小圈试试'
+    if (points.length < 6) return '按住继续画，让线条再长一点'
+    const xs = points.map(p => p[0])
+    return Math.max(...xs) - Math.min(...xs) < 14 ? '向左或向右，把轮廓画宽些' : '向上或向下，把轮廓画高些'
+}
 function redrawPet() {
-    S.pts = [];
+    useSketch([])
     S.stage = 0;
     S.best = [];
     S.totalStars = 0;
-    S.retry = false;
     S.redrawPrompt = false;
-    fx.resultText = '';
-    delete fx.awake;
 }
 function askRedraw() {
     if (S.stage) S.redrawPrompt = true;
@@ -252,7 +262,7 @@ function extras(){
 }
 function start() {
     S.m = shape();
-    if (!S.m) return toast('画得再大一点嘛，至少一圈或几条折线～')
+    if (!S.m) return toast(sketchHint(S.pts))
     Object.assign(S, {
         x: 0,
         vy: 0,
@@ -597,7 +607,8 @@ function play() {
         return;
     }
     if (!S.race) {
-        let m = shape()
+        const points = drag?.draft && drag.draft.length > 1 ? drag.draft : S.pts
+        const m = shape(points)
         // 手帐纸张只给画笔让位：细线见光即可，笔迹和脚印是唯一高饱和信息。
         box(17,114,326,319,'#101927',10)
         box(17,110,326,319,'#f5e7c8',10)
@@ -619,27 +630,27 @@ function play() {
         }
         hit(18, 110, 324, 319, (x, y) => {
             if (S.stage) return askRedraw();
-            fx.resultText = '';
-            delete fx.awake;
-            S.pts = [
-                [x, y]
-            ];
+            // 外壳在按下时即存档。已有选手时，试笔只挂在本次手势上，
+            // 直至新线条能独立参赛；误点、半笔退后台或取消都保留原稿。
+            const draft = [[x,y]]
+            if (!shape()) useSketch(draft)
             drag = (a, b) => {
-                let p = S.pts[S.pts.length - 1];
-                if (S.pts.length < 600 && Math.hypot(a - p[0], b - p[1]) > 3) {
-                    S.pts.push([clamp(a, 21, 339), clamp(b, 114, 426)]);
-                    if (!fx.awake && shape()) {
-                        setFx('awake'); sfx('good');
-                    }
+                const prev = draft[draft.length - 1]
+                if (draft.length >= 600 || Math.hypot(a - prev[0], b - prev[1]) <= 3) return
+                draft.push([clamp(a, 21, 339), clamp(b, 114, 426)])
+                if ((draft !== S.pts || !fx.awake) && shape(draft)) {
+                    if (draft !== S.pts) useSketch(draft)
+                    setFx('awake'); sfx('good')
                 }
             }
+            drag.draft = draft
         })
-        for(let i=1;i<S.pts.length;i++){
-            const a=S.pts[i-1],b=S.pts[i]
+        for(let i=1;i<points.length;i++){
+            const a=points[i-1],b=points[i]
             line(...a,...b,'#59758a',5.7+(i%3)*.4)
             line(a[0]+.4,a[1]-.7,b[0]+.4,b[1]-.7,'#304957',2.8)
         }
-        if (S.pts.length) { dot(...S.pts[0], 5, '#ef8e86'); dot(...S.pts[S.pts.length - 1], 5, '#79ccca') }
+        if (points.length) { dot(...points[0], 5, '#ef8e86'); dot(...points[points.length - 1], 5, '#79ccca') }
         if (m) {
             // 它活了：眼睛眨、足点发光、名字牌
             let cx = m.l + m.w / 2, ey = m.u + m.h * .3
@@ -664,7 +675,7 @@ function play() {
         if (bb.length) label('最佳 ' + bb.map(v => v ? v.toFixed(2) + 's' : '-').join(' / '), 334, 134, 11, '#8a6d3b', 'right', 150, true)
         // 胜负结算横幅（赛后回到画布时播放）
         let sp = anim('settle', 2300)
-        if (sp < 1 && fx.resultText) {
+        if (sp < 1 && fx.resultText && !drag) {
             c.save(); c.translate(180, 196); let sc = easeBack(Math.min(1, sp * 2.6)); c.scale(sc, sc); c.globalAlpha = sp > .8 ? 1 - (sp - .8) / .2 : 1
             box(-118, -30, 236, 60, fx.won ? '#ffd166' : shade, 16)
             label(fx.won ? '🏆 胜 出 ！' : '就差一点…', 0, -8, 24, fx.won ? dark : ink, 'center', 220, true)
@@ -685,7 +696,8 @@ function play() {
                 '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速','试试多足点','可用集星冲刺'][S.stage])
             : '';
         const trick = m && (m.tail === 'dive' ? '下压收笔 · 过栏后俯冲提速' : '平收或上挑 · 滑翔抬高接星')
-        label(raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
+        const drawing = !m && points.length ? sketchHint(points) : ''
+        label(drawing || raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('试跑对照',596,practiceOpen,18,146,false,43);
         btn('分享怪兽挑战好友',596,sharePet,178,164,false,43);

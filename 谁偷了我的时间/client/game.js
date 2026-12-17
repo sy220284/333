@@ -174,6 +174,13 @@ function evidenceRows(ids,y) {
         label(id===undefined?'未取得':lines[id],129,cy,16,id===undefined?paperSepia:paperInk,'left',194,true)
     }
 }
+// 收起浮层后，原位置会变成回拨、追查或扩建。只拦截原落点附近的连点，不冻结其他操作。
+function returnToTown(close) {
+    return (x,y) => {
+        close()
+        V.returnTap={x,y,at:Date.now()}
+    }
+}
 function caseBook() {
     townPaper(63,218)
     label('钟楼线索簿 · '+S.clue+'/3',180,102,20,paperInk,'center',274,true)
@@ -192,7 +199,7 @@ function caseBook() {
         paragraph('追查 · 花 2 齿轮，优先查钥匙。第一条找回 2 粮，第二条退 2 齿轮。\n截查 · 失窃当季花 2 拨针，先查锁孔，无返还。\n若前两条里有锁屑，可在这里排除一人，答对补针。',310,300,15)
     }
     label(firstTheftPending() ? '首次失窃 · 时钟暂停' : '查阅期间小镇照常计时',180,540,13,dim)
-    btn('返回小镇',558,() => { S.caseBook = false },18,324,true)
+    btn('返回小镇',558,returnToTown(() => { S.caseBook = false }),18,324,true)
 }
 function trial(){
     townPaper(66,239)
@@ -329,7 +336,7 @@ function relayCase() {
         ]),356)
         label('误试至多扣 1 齿轮/段 · 可继续核对',180,526,13,dim)
     }
-    btn(repair?'收好修复回执':'暂回小镇',544,closeRelay,18,324,true,45)
+    btn(repair?'收好修复回执':'暂回小镇',544,returnToTown(closeRelay),18,324,true,45)
     label('查阅期间暂停结算 · 不占用季数',180,608,13,dim)
 }
 
@@ -641,7 +648,7 @@ function windClock(){
     label('指针进入金色区就点，三连准加 2 齿轮',180,414,14)
     hit(60,120,240,236,()=>strikeDial(gap))
     btn('锁定指针',445,()=>strikeDial(gap),18,324,true,56)
-    btn('带着已拿到的拨针回镇',518,()=>{S.winding=false})
+    btn('带着已拿到的拨针回镇',518,returnToTown(()=>{S.winding=false}))
 }
 function season() {
     const {
@@ -791,7 +798,7 @@ function play() {
       label('钟楼下的集市',182,287,19,paperInk,'center',276,true)
       label('齿轮 '+S.g+'    粮食 '+S.food+'    人口 '+S.p,182,318,16,paperInk,'center',275,true)
       label('阿穗：「余粮换齿轮，过冬不慌。」',184,348,14,paperSepia,'center',276)
-      choices([['买入 5 粮  ·  花费 3 齿轮',()=>trade(3,5)],['卖出 6 粮  ·  换取 2 齿轮',()=>trade(-2,-6)],['返回小镇',()=>S.market=false]])
+      choices([['买入 5 粮  ·  花费 3 齿轮',()=>trade(3,5)],['卖出 6 粮  ·  换取 2 齿轮',()=>trade(-2,-6)],['返回小镇',returnToTown(()=>S.market=false)]])
       ;[403, 458, 513].forEach((cy, i) => {
         if (i === 0) { box(40, cy - 8, 18, 16, '#c9a35e', 5); poly([40, cy - 6, 49, cy - 14, 58, cy - 6], '#a87f3d') }
         else if (i === 1) vGear(49, cy, 10, T * 2, '#e8b64c')
@@ -840,6 +847,11 @@ function play() {
         }]
     ], 544)
     suspectBoard()
+    const lastReturn=V.returnTap
+    if (lastReturn) {
+        const elapsed=Date.now()-lastReturn.at
+        if (elapsed>=0 && elapsed<350) hit(lastReturn.x-28,lastReturn.y-28,56,56,()=>{})
+    }
 }
 
 

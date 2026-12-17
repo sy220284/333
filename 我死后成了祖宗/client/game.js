@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。右侧列出顺志后家产和人丁。选中后对比听劝、没听劝和顺志三种结果（产、丁、望、香）；失宅表示家产或人丁耗尽。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向。听劝以香火作底；能救急或发挥所长更肯听，可能失宅或舍弃所长更难。选人卡会标出他最可能接受的改行。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。右侧列出顺志后家产和人丁。选中后对比听劝、没听劝和顺志三种结果（产、丁、望、香）；失宅表示家产或人丁耗尽。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向。听劝以香火作底；能救急或发挥所长更肯听，可能失宅或舍弃所长更难。选人卡先排除听劝后会失宅的职业，再标出较肯听的改行；救宅旁的百分比是听劝概率。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -547,13 +547,27 @@ function drawHeirCard(k, i, y) {
     const color = plan.lost ? '#ffb0a0' : '#d4eabd'
     label(jobs[k.t]+' · '+(plan.lost?'失宅':'顺志后'),282,y+10,11.5,color,'center',103)
     label(household(plan.next),282,y+23,13.5,color,'center',103,true)
-    if (S.f>=2) {
-        const keep = yearPlan(k,k.t,2)
-        const offers = [0,1,2].filter(j=>j!==k.t).map(j=>({j,...talkTerms(k,j,yearPlan(k,j,2),keep)}))
-        const best = offers[1].pct>offers[0].pct ? offers[1] : offers[0]
-        label(offers[0].pct===offers[1].pct?'改行均 '+best.pct+'%':'较肯'+jobs[best.j]+' '+best.pct+'%',282,y+37,10.5,accent,'center',105,true)
-    }
+    const hint = heirHint(k,plan)
+    if (hint) label(hint.text,282,y+37,11,hint.tone,'center',108,true)
     c.restore()
+}
+// 先排除听劝后必失宅的行当，再比听劝概率。顺志与托梦各按自己的费用试算。
+function heirHint(k,natural) {
+    const warning = '#ffb0a0'
+    if (S.f<2) return natural.lost ? {text:'香火不足 · 失宅',tone:warning} : null
+    const keep = yearPlan(k,k.t,2)
+    const safe = []
+    for (let j=0;j<jobs.length;j++) {
+        if (j===k.t) continue
+        const plan = yearPlan(k,j,2)
+        if (!plan.lost) safe.push({j,pct:talkTerms(k,j,plan,keep).pct})
+    }
+    if (!safe.length) return {text:natural.lost?'三路皆失宅':'听劝即失宅',tone:warning}
+    const best = safe.length===2 && safe[1].pct>safe[0].pct ? safe[1] : safe[0]
+    const tie = safe.length===2 && safe[0].pct===safe[1].pct
+    const hint = natural.lost ? (tie?'改行可救宅':'救宅靠'+jobs[best.j]) :
+        tie ? '改行均' : safe.length===1 ? '可改'+jobs[best.j] : '较肯'+jobs[best.j]
+    return {text:hint+' '+best.pct+'%',tone:accent}
 }
 // 同一份结算稿决定看见的利害、显示概率和真正的听劝骰；不做随机预估。
 function talkTerms(k,job,offer,keep) {
@@ -720,7 +734,9 @@ function dream(j) {
             halls.every((_, i) => S.halls?.[i]) ? '三堂同春' : S.books?.length === 3 ? '三卷传世' :
             S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'
         const built = halls.filter((h,i) => S.halls?.[i])
-        return finish(end, endingNotes[end] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p +
+        const lost = [S.g<=0?'家产':'',S.p<=0?'人丁':''].filter(Boolean).join('与')
+        const verdict = lost ? k.name+' · '+(cost?(obeyed?'听劝':'未听劝'):'顺志')+jobs[job]+'，'+lost+'耗尽。\n' : ''
+        return finish(end, verdict + endingNotes[end] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p +
             ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') +
             (built.length ? '\n圆愿立业 · ' + built.join('、') : '') + '\n翻开本局记录，读一读沈氏族谱。')
     }

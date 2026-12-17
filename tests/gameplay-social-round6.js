@@ -283,3 +283,72 @@ async function coldInvite() {
     console.log('通过：冷启动相同邀请链接、按服务能力降级、丢回执只读核对')
 }
 coldInvite().catch(e=>{console.error(e);process.exitCode=1})
+
+// 公开揭晓：后排玩家默认看自己的四人页，点试算不应误算本页首席或 1 号。
+// 过往只有记录文本、没有 recap 的房间也要遵循同一定位。
+function seatAtReveal() {
+    const rules=require('../'+party+'/client/rules'), r=rules.create(0)
+    for(let i=1;i<20;i++) rules.act(r,i,{op:'join',name:'席位'+(i+1)},baseTime)
+    r.deck[0]=0
+    rules.act(r,0,{op:'start'},baseTime)
+    for(let i=0;i<20;i++)rules.act(r,i,{op:'vote',round:0,v:i%3},baseTime)
+    for(const legacy of [false,true]) {
+        const state=copy(rules.view(r,19))
+        if(legacy)delete state.recap
+        const game=boot(party,{room,state,history:state.history})
+        assert(game.has('席位 17–20 / 20')&&game.has('席位20')&&game.texts.includes('你'),'本人未定位到 20 号')
+        assert(game.has('超能力大清仓，只能带走一种'),'揭晓缺少投票时的题目')
+        game.tap(510,60)
+        assert(game.has('席位20 · ')&&game.has('原票 · 读懂人心'))
+        game.tap(510)
+        game.tap(402,52)
+        game.step()
+        assert(game.has('席位 13–16 / 20')&&!game.texts.includes('你'))
+        game.tap(510,60)
+        assert(game.has('席位13 · ')&&game.has('原票 · 暂停时间'))
+        game.tap(510)
+        assert(game.has('席位 13–16 / 20'))
+        assert.deepEqual(copy(game.s.state),state)
+    }
+    const table=boot(party)
+    table.tap(437);table.tap(400);table.tap(355,317);table.tap(446)
+    for(let i=0;i<8;i++){table.tap(304);table.tap(365)}
+    assert(table.has('席位 1–4 / 8')&&table.has('公开记分')&&!table.texts.includes('你'))
+    console.log('通过：20 席本人翻页与原票试算、旧房纯文本回放、同机公开计分')
+}
+seatAtReveal()
+
+// 按屏幕上两种交棒方式的预告核对真实到账；草稿不落账，封存前后不泄露选项。
+function handoffBalances() {
+    for(const fund of [false,true]) for(const guess of [false,true]) {
+        const g=boot(relay)
+        g.tap(437);g.tap(455)
+        for(let i=0;i<4;i++) g.tap(425)
+        const before=copy(g.s.state)
+        assert.equal(before.a[0],11)
+        assert(g.has('坐船去远方看看')&&g.has('封存预测 · 租带院子的房子'),'交棒页应沿用两位玩家看到的选择原文')
+        if(fund)g.tap(206)
+        const left=fund?7:9
+        assert(g.has('封存后积蓄 '+left)&&g.has('直交后积蓄 '+(left+1)))
+        assert.deepEqual(copy(g.s.state),before)
+        g.tap(guess?425:545)
+        assert.equal(g.s.state.a[0],guess?left:left+1)
+        assert(g.s.cover&&!g.has('租带院子的房子')&&!g.has('封存后积蓄'))
+        g.tap(304);g.tap(425)
+        assert(g.has('租带院子的房子')&&!g.has('号猜你会'))
+    }
+    const draft=boot(relay)
+    draft.tap(437);draft.tap(455);draft.tap(425);draft.tap(425);draft.tap(480);draft.tap(425)
+    assert(draft.has('积蓄不足 2')&&draft.has('封存后积蓄 1')&&draft.has('直交后积蓄 2'))
+    draft.tap(206)
+    assert(!draft.s.letter.fund,'直交奖励不能提前用于托付')
+    const old=copy(draft.s)
+    delete old.letter.letterMode
+    const resumed=boot(relay,old)
+    resumed.tap(304)
+    assert(resumed.has('不猜，直接交棒')&&resumed.has('直交后积蓄 1'))
+    resumed.tap(545)
+    assert.equal(resumed.s.state.a[0],1,'旧草稿不能凭空多出启动金')
+    console.log('通过：封存或直交各自到账、托付开关、积蓄不足、同名选项与旧草稿')
+}
+handoffBalances()

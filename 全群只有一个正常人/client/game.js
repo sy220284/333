@@ -249,12 +249,9 @@ function topBar(r) {
         if (k < 4) line(x + 9, 72, x + 15, 72, 'rgba(255,249,236,.3)', 2)
     }
     label(r.round >= 5 ? '决胜轮' : '第 ' + (r.round + 1) + ' / 5 轮', 34, 90, 11, dim, 'left', 110)
-    if (S.local && r.phase!=='vote') label('公开记分',299,74,14,accent,'center',90,true)
-    else {
-        dot(253,74,13,wool)
-        maskStamp(253,74,9,seatCols[r.i%6],r.i)
-        label('你是 '+(r.i+1)+' 号',276,74,14,accent,'left',72,true)
-    }
+    dot(253,74,13,wool)
+    maskStamp(253,74,9,seatCols[r.i%6],r.i)
+    label('你是 '+(r.i+1)+' 号',276,74,14,accent,'left',72,true)
 }
 function bigCard(text, sub, y, fn, icon, color, delayKey, idx) {
     hit(18,y,324,46,fn)
@@ -414,6 +411,7 @@ function trialVotes(r, rows, seat) {
     })
 }
 
+const seatsPerPage = 4
 function reviewVotes(r, rows) {
     const i = fx.trialSeat, n = rows.length
     const turn = d => {fx.trialSeat = (i+n+d)%n}
@@ -440,7 +438,7 @@ function reviewVotes(r, rows) {
         label(reason,34,y+39,13,ink,'left',294)
         label(swing,34,y+60,12,dim,'left',294)
     })
-    partyButton('返回揭晓',488,()=>{fx.revealPage=Math.floor(i/4); delete fx.trialSeat})
+    partyButton('返回揭晓',488,()=>{fx.revealPage=Math.floor(i/seatsPerPage); delete fx.trialSeat})
 }
 
 // 复盘只读揭晓过的公开记录。缺页的旧档标问号，不当作该席失分。
@@ -539,7 +537,9 @@ function panel(r) {
         let n = r.scores.length, data = revealData(r), counts = data.counts, rows = data.rows
         const key = 'rev' + r.round + '-' + (r.deadline || 0) + '-' + (S.room || '')
         if (fx.revealKey !== key) {
-            fx.revealKey = key; fx.revealPage = 0
+            fx.revealKey = key
+            // 同一轮的重绘、房间同步保留手动翻页；重新打开时定位本人。同机不标本人。
+            fx.revealPage = S.room && r.i>=0 && r.i<n ? Math.floor(r.i/seatsPerPage) : 0
             delete fx.trialSeat
             delete fx.scorePage
             setFx(key)
@@ -547,9 +547,10 @@ function panel(r) {
         if (fx.trialSeat != null) return reviewVotes(r, rows)
         if (fx.scorePage != null) return showScores(r)
         tabletop(54,322)
-        if (!S.local) label('公开记分',313,91,12,cream,'center',70,true)
-        topBar(r)
-        heading(finalRound ? '终轮揭晓' : '本轮揭晓', 104)
+        label(r.round>=5?'决胜轮':'第 '+(r.round+1)+' / 5 轮',28,74,14,cream,'left',86,true)
+        heading(finalRound ? '终轮揭晓' : '本轮揭晓', 74)
+        label(S.local?'公开记分':'你是 '+(r.i+1)+' 号',332,74,14,accent,'right',88,true)
+        label(qPolish[r.q[0]] || r.q[0],180,103,17,ink,'center',310,true)
         const summary=headline(r,counts)
         label(summary.participation,180,129,14,cream,'center',320,true)
         let rp = anim(key, 1900)
@@ -565,16 +566,21 @@ function panel(r) {
         label(summary.leader,29,252,13,accent,'left',305,true)
 
         // 3～20 席每页 4 人，保留完整任务、选择及累计分，不挤成缩略网格。
-        const seatsPerPage = 4, pages = Math.ceil(n / seatsPerPage)
+        const pages = Math.ceil(n / seatsPerPage)
         const start = fx.revealPage * seatsPerPage
         rows.slice(start, start + seatsPerPage).forEach((row, k) => {
             const j = start + k, y = 264 + k * 29
             const name = r.names?.[j] || (j + 1) + '号'
-            cardStock(18,y,324,27,k%2?'#254039':'#2d473d','#56745d',5)
-            label(row.scored ? '+1' : row.choice==='缺席'?'—':'0', 34, y + 13.5, 12, row.scored ? '#57d977' : dim, 'center', 24, true)
-            label(name, 50, y + 13.5, 12, ink, 'left', 98, true)
-            label(row.task, 153, y + 13.5, 12, accent, 'left', 41, true)
-            label(row.choice, 198, y + 13.5, 12, ink, 'left', 94)
+            const me = !S.local && j===r.i
+            cardStock(18,y,324,27,me?'#4d5842':k%2?'#254039':'#2d473d',me?brass:'#56745d',5)
+            label(row.scored ? '+1' : row.choice==='缺席'?'—':'0', 32, y + 13.5, 12, row.scored ? '#57d977' : dim, 'center', 22, true)
+            label(name, 46, y + 13.5, 12, ink, 'left', 98, true)
+            label(row.task, 148, y + 13.5, 12, accent, 'left', 41, true)
+            label(row.choice, 190, y + 13.5, 12, ink, 'left', 84)
+            if (me) {
+                box(277,y+4,19,19,accent,5)
+                label('你',286.5,y+13.5,12,wool,'center',17,true)
+            }
             label(r.scores[j] + '分', 330, y + 13.5, 12, dim, 'right', 36, true)
         })
         if (pages > 1) {
@@ -590,7 +596,7 @@ function panel(r) {
             box(18, 431, 324, 46, shade, 14); label(wait + ' 秒后全员可推进下一轮', 180, 454, 14, dim)
         }
         partyRow([
-            ['换票试算', () => {fx.trialSeat = r.i>=start && r.i<start+4 ? r.i : start}],
+            ['换票试算', () => {fx.trialSeat = r.i>=start && r.i<start+seatsPerPage ? r.i : start}],
             ['积分走势', () => {fx.scorePage=0}],
             ['全员记录', () => openPage('本局记录')]
         ],488)

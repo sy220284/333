@@ -557,7 +557,8 @@ function century(j) {
     const extinct = state.tribes.map((t,i) => !t[0] && S.tribes[i][0] ? '西东'[i] : '').join('')
     const status = extinct ? (extinct.length===2?'两岸':extinct+'岸')+'将灭' :
         hungry.length ? (hungry.length===2?'两岸':hungry[0]+'岸')+'饥荒' :
-        state.i%4===0 ? (state.kept>(S.kept||0)?'守约':'失约') : matched ? '应愿' : migrated ? '迁徙' : ''
+        state.i%4===0 ? (state.kept>(S.kept||0)?'守约':'失约') :
+        state.i%4===3 && !state.promised ? '将失约' : matched ? '应愿' : migrated ? '迁徙' : ''
     return {state,note,charter,migrated,status,danger:!!(extinct || hungry.length)}
 }
 function age(j) {
@@ -609,10 +610,32 @@ function miracleRow(j,y) {
     const [a,b] = plan.state.tribes
     label(action,74,y+13,15,ink,'left',92,true)
     label(effect,172,y+13,12.5,S.pledge?accent:dim,'left',92)
-    const col = plan.danger || plan.status==='失约' ? '#ffb39a' : accent
+    const col = plan.danger || plan.status.endsWith('失约') ? '#ffb39a' : accent
     if (plan.status) label(plan.status,331,y+13,13,col,'right',62,true)
     label('→ 西'+a[0]+'人 林'+a[1]+'   东'+b[0]+'人 林'+b[1]+'   知'+(a[2]+b[2])+' 信'+(a[3]+b[3]),
         74,y+33,13,plan.danger?col:ink,'left',257)
+}
+// 祈愿只看顺序和余下的世纪数。给出紧迫程度，不代施法、不改变进度。
+function prayerCue() {
+    const queue = prayer(), done = S.promised || 0
+    const steps = 4-S.i%4, need = queue.length-done
+    const marks = queue.map(([k,j],i)=>(i<done?'✓':'')+'西东'[k]+'岸'+'雨火鸭'[j]).join(' → ')
+    const lost = queue.slice(done).find(([shore])=>!S.tribes[shore][0])
+    let cue = '', urgent = false
+    if (!need) cue = '已应齐'
+    else if (lost) {
+        cue = '西东'[lost[0]]+'岸已消亡 · 本轮无法守约'
+        urgent = true
+    } else if (need>steps) {
+        cue = '已赶不上 · 失约林−2'
+        urgent = true
+    } else if (need===steps) {
+        urgent = true
+        const shore = queue[done][0]
+        cue = S.k===shore ? '步步必应' : '先切'+'西东'[shore]+'岸'
+    }
+    const detail = lost || need>steps ? cue : marks+(cue?' · '+cue:'')
+    label('祈愿剩 '+steps+' 步 · '+detail,180,382,14,urgent?'#ffb39a':accent,'center',326,true)
 }
 function play() {
     sky(['#2b4a6b', '#3a5a7a', '#54486e', '#1d2f4a'][S.i % 4]);
@@ -638,8 +661,7 @@ function play() {
     const side = S.k ? '东岸' : '西岸'
     heading(S.pledge ? side+'联祷 · 选神迹用 1 印' : '第 '+(S.i+1)+' / 20 世纪 · 施法'+side,336)
     label(omen(),180,361,13,(S.i+1)%3===0?accent:dim,'center',328)
-    const request=prayer().map(([k,j],i)=>(i<S.promised?'✓':'')+['西岸','东岸'][k]+['雨','火','鸭'][j]).join(' → ')
-    label('祈愿剩 '+(4-S.i%4)+' 步  ·  '+request,180,382,14,accent,'center',326,true)
+    prayerCue()
     let know=S.tribes[0][2]+S.tribes[1][2],faith=S.tribes[0][3]+S.tribes[1][3]
     const both = S.tribes.every(t => t[0] > 0)
     label('通关 · ' + (both ? '两族存活' : '已有部族消亡') + ' · 守约 ' + (S.kept || 0) + '/3 · 知识 ' + know + '/15',

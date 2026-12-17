@@ -168,3 +168,105 @@ function covenants() {
 }
 covenants()
 console.log('当神 · 议会分路、两种资源交换同预估、取消/余额不足/重复/继续旧档通过')
+
+// R7：回信替题后，两个视角都要记住真正做过的选择。
+function letterChoice() {
+    for (const send of [3,6]) for (const swap of [false,true]) for (const open of [false,true]) for (const pick of [0,1]) {
+        const g=launch('如果那天')
+        g.tap(555)
+        for(let i=0;i<9;i++) {
+            if (i===send) g.tap(535)
+            g.tap(409)
+        }
+        assert(g.s.letter)
+        g.tap(580)
+        if(!open) g.tap(580)
+        if(swap) g.tap(522)
+        const chosen=copy(g.read('[fork()['+(2+pick)+'],fork(S.path.map(v=>1-v))['+(3-pick)+']]'))
+        g.tap(pick?465:409)
+        g.resume()
+        const before = copy(g.s)
+        for(const side of [0,1]){
+            g.tap(143,side?260:79)
+            assert(g.line('当年：'+chosen[side]),'边注按该页真实回信记载：'+chosen[side])
+            g.tap(596)
+        }
+        assert.deepEqual(copy(g.s),before)
+        g.tap(409)
+        g.resume()
+        assert(g.line('49岁那年，'+chosen[0]),'终站回响读原题或打开后的回信')
+        g.tap(409)
+        assert(g.s.end)
+    }
+    const old=launch('如果那天')
+    old.tap(555)
+    Object.assign(old.s,{i:11,path:[null,0,0,0,0,0,0,0,0,0,0],letter:{source:0,choice:0,open:true,joined:true}})
+    old.resume()
+    assert(!old.line('捐船给邮路救援队')&&!old.line('捐船后封存旧事')&&!old.line('把船捐给救援队'),'残缺旧档不猜当年身份')
+    old.tap(140,79)
+    assert(!old.line('当年：捐船')&&!old.line('当年：把船捐给救援队'))
+    old.tap(123,255)
+    assert(!old.line('当年：收回信物')&&!old.line('当年：循着呼号出海')&&!old.line('当年：开船寻找失联的人'))
+}
+letterChoice()
+console.log('日记 · 16 条回信路径及残缺旧档的双页边注与回响通过')
+
+function familyChoice() {
+    const g=launch('我死后成了祖宗')
+    g.tap(438)
+    const set = (w,money,people,fire,job) => {
+        Object.assign(g.s,{w,g:money,p:people,f:fire,sel:-1})
+        g.s.kids[0]={name:'沈长川',t:job}
+        g.resume()
+    }
+    set(1,18,2,4,0)
+    assert(g.line('救宅靠务农',415),'旱年人丁紧缺，应让玩家直接识别可救宅的改行')
+    g.tap(402)
+    assert(g.line('失宅',402)&&g.line('听劝后',457)&&g.line('失宅',568))
+    set(1,1,2,4,0)
+    assert(g.line('三路皆失宅',415),'无论怎样都失宅时不展示诱导改行的概率')
+    g.tap(402);g.tap(568)
+    assert(g.s.end[1].includes('人丁耗尽'),'一项归零时明说原因')
+    const h=launch('我死后成了祖宗')
+    h.tap(438)
+    Object.assign(h.s,{w:1,g:1,p:2,f:0,sel:-1})
+    h.s.kids[0]={name:'沈长川',t:1}
+    h.resume()
+    assert(h.line('香火不足',415))
+    h.tap(402);h.tap(568)
+    assert(h.s.end[1].includes('家产与人丁耗尽'),'两项损耗都需明示')
+}
+familyChoice()
+console.log('祖宗 · 救宅分路、无路可救、香火不足与具体失宅原因通过')
+
+function prayerDeadline() {
+    const g=launch('今天轮到你当神')
+    g.tap(438)
+    const [first,second]=copy(g.read('prayer()'))
+    Object.assign(g.s,{i:2,k:1-first[0],tribes:[[18,12,7,2],[18,12,7,2]]})
+    g.resume()
+    const before=copy(g.s)
+    assert(g.line(first[0]?'先切东岸':'先切西岸'),'剩两步且两愿都未完成，指向正确的岸')
+    g.redraw()
+    assert.deepEqual(copy(g.s),before)
+    g.tap(290,first[0]?260:80)
+    assert(g.line('步步必应'))
+    assert(g.line('将失约',459+55*((first[1]+1)%3)))
+    g.tap(459+55*first[1])
+    assert.equal(g.s.promised,1)
+    g.tap(290,second[0]?260:80)
+    g.tap(459+55*second[1])
+    assert.equal(g.s.kept,1)
+    Object.assign(g.s,{i:3,promised:0})
+    g.resume()
+    assert(g.line('已赶不上') && g.line('林−2'))
+    Object.assign(g.s,{i:2,promised:2})
+    g.resume()
+    assert(g.line('已应齐'))
+    g.s.promised=0
+    g.s.tribes[first[0]][0]=0
+    g.resume()
+    assert(g.line('本轮无法守约') && !g.line('先切'),'不能引导玩家切到已经消亡的一岸')
+}
+prayerDeadline()
+console.log('当神 · 切岸、限步、失约预警与已应齐的反馈通过')

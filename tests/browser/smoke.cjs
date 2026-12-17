@@ -63,6 +63,21 @@ async function rotate(page, viewport) {
     }
 }
 
+async function checkReturn(page, filter) {
+    await page.locator('#' + filter).tap()
+    const selection = await page.locator('main a:visible').allTextContents()
+    const tile = page.locator('main a:visible').last()
+    await tile.scrollIntoViewIfNeeded()
+    const top = await page.evaluate(() => scrollY)
+    await tile.tap()
+    await page.waitForFunction(() => probe.labels.has(document.title))
+    await page.locator('#back').tap()
+    await page.locator('#' + filter).waitFor()
+    assert.equal(await page.locator('nav [aria-pressed=true]').getAttribute('id'), filter, '回大厅时筛选被清空')
+    assert.deepEqual(await page.locator('main a:visible').allTextContents(), selection)
+    await page.waitForFunction(y => Math.abs(scrollY - y) < 2, top)
+}
+
 async function passPhone(page) {
     await tap(page, '同机传递 · 3 至 8 人')
     await tap(page, '8人')
@@ -136,6 +151,11 @@ async function draw(page, dive) {
     const last = (await saved(page)).pts.at(-1)
     assert(Math.abs(last[1] - stroke.at(-1)[1]) < 3, '收笔坐标未存档')
     const board = await saved(page)
+    await page.touchscreen.tap(points[2].x, points[2].y)
+    assert.deepEqual((await saved(page)).pts, board.pts, '轻点画板覆盖了完成稿')
+    await page.reload()
+    await page.waitForFunction(() => probe.labels.has('试跑对照'))
+    assert.deepEqual((await saved(page)).pts, board.pts, '误触后重载未恢复原稿')
     await tap(page, '试跑对照')
     assert.equal((await saved(page)).practiceOpen,true)
     await tap(page,'一起试跳')
@@ -150,6 +170,30 @@ async function draw(page, dive) {
     const race = await saved(page)
     assert.equal(race.race, true)
     assert.equal(race.m.tail, dive ? 'dive' : 'glide')
+}
+
+// 从真实选卷入口走到两道旁路题。只按画面文字点击，避免渲染与判题引用不同题库仍通过。
+async function sideCases(page, train) {
+    await tap(page, '菜单')
+    await tap(page, '重新开始')
+    await tap(page, '确定重开')
+    await tap(page, '旁路录音 · 三卷新案')
+    await tap(page, train ? '末班车 · 换乘与接线' : '相片卷 · 底片与交接')
+    const { hp } = await saved(page)
+    await tap(page, train ? '白桥' : '拾光')
+    await tap(page, train ? '454' : '15:30')
+    const pair = train ?
+        [['哪张换乘单能离站？', '东线 00:18'], ['怎样接通东线的录音机？', '闩→地→电']] :
+        [['哪张是事故的原底片？', '乙 · 17'], ['应递出哪只原始信封？', '封号 71 · 完整']]
+    for (const [n, [question, answer]] of pair.entries()) {
+        assert(await page.evaluate(q => probe.labels.has(q), question), '错题面：' + question)
+        await tap(page, '白线')
+        await tap(page, '灰线')
+        await tap(page, answer)
+        const state = await saved(page)
+        assert.equal(state.i, n + 3, '答案未推进：' + answer)
+        assert.equal(state.hp, hp, '画面正确答案被扣信号：' + answer)
+    }
 }
 
 async function run(browser, entry, viewport) {
@@ -168,6 +212,8 @@ async function run(browser, entry, viewport) {
         assert(await page.locator('#playing').isDisabled(), '空档不应打开空列表')
         await page.locator('#daily').tap()
         assert.equal(await visible.count(), 3)
+        await checkReturn(page, 'daily')
+        await checkReturn(page, 'all')
         await page.locator('#all').tap()
         assert.equal(await visible.count(), 10)
         for (const [i, title] of titles.entries()) {
@@ -183,6 +229,7 @@ async function run(browser, entry, viewport) {
             await tap(page, '继续游戏')
             if (title === '全群只有一个正常人') await passPhone(page)
             if (title === '万物有价') await auctionLedger(page)
+            if (title === '未来的我正在求救') await sideCases(page, viewport.width === small.width)
             if (title === '你画的它活了') await draw(page, viewport.width === small.width)
             await page.reload()
             await page.waitForFunction(name => probe.labels.has(name) && probe.labels.has('菜单'), title)
@@ -197,11 +244,12 @@ async function run(browser, entry, viewport) {
                 await page.locator('#playing').tap()
                 assert.equal(await visible.count(), i + 1)
                 assert(await tile.isVisible(), '投票续局未收录')
+                await checkReturn(page, 'playing')
                 await page.locator('#all').tap()
             }
             assert.deepEqual(errors, [])
         }
-        console.log(tag + '：大厅筛选、十款触摸开局、插画、菜单与续档；转屏、交棒、逐槌账本、试跑、觉醒和收笔通过')
+        console.log(tag + '：大厅筛选与返回、十款触摸开局、插画、菜单与续档；转屏、交棒、逐槌账本、旁路题面与判分、误触保稿、试跑、觉醒和收笔通过')
     } catch (error) {
         console.error(tag, decodeURI(page.url()), ...errors)
         throw error

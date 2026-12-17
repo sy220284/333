@@ -1,7 +1,7 @@
 const title = "万物有价"
 const accent = '#eec888',
     intro = '槌声一落，余生易主。\n今晚十件拍品，件件拿命来换——你敢为哪一件，多付几年？',
-    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看气泡再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。探完再点底价可快速调价，不会直接落槌。\n待拍册中点选拍品可查看组合。每局可用一次探价签一份回响约，指定本件或未来一件和其后三号拍品。两件都拿到，除原有回响外再返 6 年；任一失手，签约花掉的探价不退。点左下收据可翻阅逐槌账本。结局的本局记录含实际成交款、入场费和各项返寿。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
+    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看两家偏好与预算再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年，没拍中不扣出价。午夜场起始 68 年、探价 3 次，连续放弃两件返 3 年；举牌没拍中也会中断连放。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。探完再点底价可快速调价，不会直接落槌。\n待拍册中点选拍品可查看组合。每局可用一次探价签一份回响约，指定本件或未来一件和其后三号拍品。两件都拿到，除原有回响外再返 6 年；任一失手，签约花掉的探价不退。点左下收据可翻阅逐槌账本。结局的本局记录含实际成交款、入场费和各项返寿。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
 const lots = [
     ['一次久别重逢', 9, 0, 1],
     ['过目不忘', 0, 2, 8],
@@ -121,6 +121,8 @@ function counterHint() {
     if (S.bid === S.price + 1 && rival.shift > 0) return rival.name + '下轮追价 3 · 加 1 可避'
     return '贴底：' + rival.name + '下轮' + rival.reaction + ' 3 年'
 }
+// 只有主动连放才返寿。预览和结账共用判断，不抽取本槌暗价。
+function passBonus() { return S.night && S.skips === 1 ? 3 : 0 }
 function bid(b) {
     const before = S.life, i = S.i;
     let q = cur(),
@@ -129,8 +131,8 @@ function bid(b) {
     const contractLot = S.pledge === S.i || plan.promised
     delete S.price
     delete S.counterBidder
+    const night = b ? 0 : passBonus()
     S.skips=b?0:(S.skips||0)+1
-    const night = S.night && S.skips === 2 ? 3 : 0
     if(night){S.life+=night;S.skips=0;log('守夜契约生效，槌爷返还三年')}
     let res = b > price ? 'win' : b ? 'lose' : 'skip'
     const noSale = res === 'skip' && !price, won = res === 'win'
@@ -409,7 +411,8 @@ function ledgerYield(e) {
     return e.outcome === '成交'
         ? attrs.map((a,i)=>a.n+' +'+e.gain[i]).join(' · ')+(e.eco?' · 明镜 探价 +1':'')+(e.patch>=0?' · 补缺 '+attrs[e.patch].n+' +2':'')
         : e.outcome === '流拍' ? '双方余寿耗尽，无人出价'
-        : (e.bid?'我出 '+e.bid+' 年，同价对手优先 · ':'')+rivalsInfo[e.buyer].name+' 实付 '+e.price+' 年'
+        : (e.bid ? '我出 '+e.bid+' 年，'+(e.bid===e.price?'同价对手优先':'距成交差 '+(e.price+1-e.bid)+' 年')+' · ' : '')
+            +rivalsInfo[e.buyer].name+' 实付 '+e.price+' 年'
 }
 function openLedger() {
     S.ledgerOpen = true
@@ -526,9 +529,21 @@ function play() {
         box(18, 495, 324, 54, shade, 14)
         label('已签回响约 · 探价 −1', 180, 522, 17, accent, 'center', 300, true)
     } else {
-        btn('落槌！', 495, () => bid(S.bid), 18, 164, true, 54)
-        btn('放弃这件', 495, () => bid(0), 190, 152, false, 54)
-        drawHammer(48, 521 + Math.sin(T * 3) * 2, -.7, .85)
+        // 预报栏给出成交结果，两个按钮紧贴决策展示另外两种走向。
+        const bonus = passBonus()
+        const left = n => '余 ' + n + ' 年' + (n < 2 ? '离场' : '')
+        const rivalMax = S.price ?? hi
+        const tied = S.bid === rivalMax && rivalMax === floor - 1
+        const miss = S.bid >= floor ? '若未中' : tied ? '同价落败' : '拍不到'
+        const bidNote = S.bid > rivalMax ? '稳拿 · ' + left(plan.life) : miss + ' · ' + left(S.life-1)
+        const passNote = (bonus ? '扣 1 返 '+bonus : '扣 1') + ' · ' + left(S.life-1+bonus)
+        btn('', 495, () => bid(S.bid), 18, 164, true, 54)
+        label('落槌！',100,511,16,dark,'center',106,true)
+        drawHammer(52,512+Math.sin(T*3)*1.5,-.7,.6)
+        label(bidNote,100,534,13,dark,'center',152,true)
+        btn('', 495, () => bid(0), 190, 152, false, 54)
+        label('放弃这件',266,511,16,ink,'center',140,true)
+        label(passNote,266,534,13,bonus?'#9ddad1':ink,'center',140,true)
     }
     // 上一槌与签约进度分栏，不让长台词挤到触控区。
     ticket(18, 556, 192, 72, '#503b38')
