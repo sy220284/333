@@ -288,9 +288,12 @@ function signPair(n) {
     S.looks = (S.looks || 0) + 1
     log('签下回响约：第 ' + (n + 1) + ' 和第 ' + (n + 4) + ' 件 · 探价 −1')
     closeCatalog()
+    setFx('signed')
     sfx('good')
 }
-function lotDetail(n) {
+function lotDetail(selected) {
+    // 点到已签的后件也要显示原搭档，而非将其当作下一对的前件。
+    const n = S.pledge === selected - 3 ? S.pledge : selected
     const paired = n + 3 < deck().length
     heading(paired ? '回响约 · 第 ' + (n + 1) + ' 和第 ' + (n + 4) + ' 件' : '第 ' + (n + 1) + ' 件拍品', 98)
     const drawLot = (i, y) => {
@@ -304,9 +307,14 @@ function lotDetail(n) {
     drawLot(n, 124)
     if (paired) {
         drawLot(n + 3, 239)
-        label('两件都拍到 · 回响全项 +2', 180, 360, 15, ink)
-        label('提前签约 · 双收返 ' + contractYears + ' 年', 180, 391, 17, accent, 'center', 300, true)
-        label('每局限签一对，任一失手不退探价', 180, 420, 13, dim)
+        const missed = S.pledge === n && n < S.i && !S.wins.includes(n)
+        label(missed ? '前件失约 · 后件仍可正常竞拍' : '两件都拍到 · 回响全项 +2', 180, 360, 15, ink)
+        if (S.pledge == null) {
+            label('提前签约 · 双收返 ' + contractYears + ' 年', 180, 391, 17, accent, 'center', 300, true)
+            label('每局限签一对，任一失手不退探价', 180, 420, 13, dim)
+        } else if (S.pledge === n && !missed) {
+            label('已签约 · 双收返 ' + contractYears + ' 年', 180, 391, 17, accent, 'center', 300, true)
+        }
     } else {
         label(S.wins.includes(n - 3) ? '回响预备 · 成交全项 +2' : '本件后不足三件，无法新签约', 180, 274, 15, ink)
     }
@@ -333,18 +341,23 @@ function lotCatalog() {
         const n = offset + i, y = 147 + i * 58
         const [name, ...v] = lotAt(n)
         const pledged = S.pledge === n || S.pledge === n - 3
-        const tag = S.wins.includes(n - 3) ? '回响预备' : pledged ? '已签约' : marks[id % 4]
+        const missed = S.pledge === n - 3 && S.pledge < S.i && !S.wins.includes(S.pledge)
+        const tag = missed ? '前件失约' : S.wins.includes(n - 3) ? '回响预备' : pledged ? '已签约' : marks[id % 4]
         box(23, y, 314, 52, dark, 10)
         label((n + 1) + '   ' + name, 37, y + 16, 14, n === S.i ? accent : ink, 'left', 194, true)
         label(v.join('    /    '), 37, y + 37, 13, dim, 'left', 125)
-        label(tag, 312, y + 26, 13, pledged || S.wins.includes(n - 3) ? '#8fdbcd' : accent, 'right', 78, true)
+        label(tag, 312, y + 26, 13, missed ? '#ff9989' : pledged || S.wins.includes(n - 3) ? '#8fdbcd' : accent, 'right', 78, true)
         label('›', 324, y + 25, 20, dim)
         hit(23, y, 314, 52, () => S.lotFocus = n)
     })
     const status = S.pledge == null ? '隔三号双收，全项 +2 · 签约另返 ' + contractYears + ' 年'
         : '已签第 ' + (S.pledge + 1) + ' 和第 ' + (S.pledge + 4) + ' 件 · ' + contractStatus()
     label(status, 180, 455, 14, accent, 'center', 314, true)
-    if (pages > 1) btn(page ? '查看前五件' : '查看后 ' + (deck().length - S.i - 5) + ' 件', 483, () => S.lotPage = 1 - page, 25, 310, false, 52)
+    if (pages > 1) {
+        box(25, 483, 310, 52, dark, 12)
+        label(page ? '‹  查看前五件' : '查看后 ' + (deck().length - S.i - 5) + ' 件  ›', 180, 509, 16, ink, 'center', 300, true)
+        hit(25, 483, 310, 52, () => S.lotPage = 1 - page)
+    }
     btn('回到当前拍品', 570, closeCatalog, 18, 324, true, 52)
 }
 function play() {
@@ -352,8 +365,6 @@ function play() {
     let q = cur(), key = (S.night ? 'n' : 'd') + S.i + '/' + deck()[S.i]
     if (fx.lotKey !== key) { fx.lotKey = key; setFx('flip') }
     // 纯视觉的平滑显示值（不进存档）
-    fx.lifeShown = fx.lifeShown == null ? S.life : fx.lifeShown + (S.life - fx.lifeShown) * .16
-    if (Math.abs(S.life - fx.lifeShown) < .05) fx.lifeShown = S.life
     fx.bidShown = fx.bidShown == null ? S.bid : fx.bidShown + (S.bid - fx.bidShown) * .34
     if (Math.abs(S.bid - fx.bidShown) < .05) fx.bidShown = S.bid
     fx.aShown = fx.aShown || [0, 0, 0]
@@ -375,7 +386,8 @@ function play() {
         }, 222, 112, false, 42);
         if (S.i === 0) label('亮出本件成交底价', 278, 238, 11.5, accent, 'center', 120, true);
     } else {
-        label('探价用完 · 明镜可补', 278, 205, 11.5, dim, 'center', 116);
+        box(222, 184, 112, 42, shade, 12)
+        label('探价用完 · 明镜可补', 278, 205, 12, ink, 'center', 108)
     }
     // 三属性进度条 + 目标刻度（12）
     attrs.forEach((at, i) => {
@@ -405,13 +417,22 @@ function play() {
     const [lo, hi] = bidRange(q)
     const estimate = S.price != null ? '已探价 · 同价对手得手' : '对手估价 ' + lo + (lo === hi ? '' : '–' + hi) + ' 年'
     label(estimate, 20, 420, 13, dim, 'left', 155, true)
-    label('若成交余 ' + plan.life + ' 年' + (plan.life < 2 ? ' · 离场' : ''), 340, 420, 13,
-        plan.life < 10 ? '#ff9989' : '#8fdbcd', 'right', 164, true)
+    const floor = (S.price ?? lo) + 1
+    const prediction = floor >= S.life ? '余寿不足 · 无法成交'
+        : S.bid < floor ? (S.price != null ? '再加 ' + (floor - S.bid) + ' 年可成交' : '至少加 ' + (floor - S.bid) + ' 年才有机会')
+        : '若成交余 ' + plan.life + ' 年' + (plan.life < 2 ? ' · 离场' : '')
+    label(prediction, 340, 420, 13, S.bid < floor || plan.life < 10 ? '#ff9989' : '#8fdbcd', 'right', 164, true)
     row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => { S.bid = clamp(S.bid + v, 1, S.life - 1); setFx('bidChg') }]), 433)
     // 主行动线：落槌高亮放大（本局核心决策），放弃次级——视觉权重对齐行动权重
-    btn('落槌！', 495, () => bid(S.bid), 18, 164, true, 54)
-    btn('放弃这件', 495, () => bid(0), 190, 152, false, 54)
-    drawHammer(48, 521 + Math.sin(T * 3) * 2, -.7, .85)
+    // 签约按钮与两种不可撤销操作位置重合，切换时短暂显示签单，防止连触穿透。
+    if (anim('signed', 320) < 1) {
+        box(18, 495, 324, 54, shade, 14)
+        label('已签回响约 · 探价 −1', 180, 522, 17, accent, 'center', 300, true)
+    } else {
+        btn('落槌！', 495, () => bid(S.bid), 18, 164, true, 54)
+        btn('放弃这件', 495, () => bid(0), 190, 152, false, 54)
+        drawHammer(48, 521 + Math.sin(T * 3) * 2, -.7, .85)
+    }
     // 上一槌与签约进度分栏，不让长台词挤到触控区。
     box(18, 556, 192, 72, shade, 13)
     const note = S.receipt || ['槌爷 · 今晚只收寿命', '同价对手得手', '']
