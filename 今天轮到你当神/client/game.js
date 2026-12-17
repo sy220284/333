@@ -994,13 +994,33 @@ if(scene){
  scene.onload=()=>{ready=true}
  scene.src=wx.sceneURL||'scene.jpg'
 }
-function illustration(y=57,h=190){
- if(!ready){sky();art();artLayer(y,h);return}
+// 可选的单款美术钩子：只绘制，不增加触区、改变存档或判断玩法。
+function paintArtSlot(part, x, y, w, h) {
+    if (typeof paintGameArt !== 'function') return false
+    c.save()
+    try {
+        c.beginPath()
+        c.rect(x, y, w, h)
+        c.clip()
+        return paintGameArt(part, {x, y, w, h}) === true
+    } finally {
+        c.restore()
+    }
+}
+
+function illustration(y=57,h=190,part='scene'){
+ if(!ready){
+  sky();art()
+  if(!paintArtSlot(part,0,y,360,h))artLayer(y,h)
+  return
+ }
  const viewWidth=Math.min(553,272*360/h),viewHeight=Math.min(272,553*h/360)
  c.drawImage(scene,(553-viewWidth)/2,(272-viewHeight)/2,viewWidth,viewHeight,0,y,360,h)
  let fade=c.createLinearGradient(0,y,0,y+h)
  fade.addColorStop(0,dark);fade.addColorStop(.18,'rgba(0,0,0,0)');fade.addColorStop(.58,'rgba(0,0,0,0)');fade.addColorStop(1,dark)
  box(0,y,360,h,fade)
+ // 单款接管此层时不再叠加粒子和旧装饰，原图与过渡渐变仍保留。
+ if(paintArtSlot(part,0,y,360,h))return
  for(let j=0;j<17;j++){
  let a=(T*(8+j%4)+j*31)%h;c.globalAlpha=Math.sin(a*Math.PI/h)*.72
  dot((j*137+45+6*Math.sin(T+j))%360,y+h-a,.55+j%3*.48,accent)
@@ -1009,7 +1029,7 @@ function illustration(y=57,h=190){
  artLayer(y,h)
 }
 function home(){
- illustration(0,244)
+ illustration(0,244,'home')
  label(title,180,241,29,ink,'center',334,true)
  label(genre,180,282,13,accent)
  paragraph(intro,322)
@@ -1044,7 +1064,8 @@ function render() {
     if(typeof challengePrompt==='function'&&S.pendingPet)challengePrompt();else if (S.active && S.invitation && typeof enter === 'function') enter();
     else if (!S.active) home()
     else if (S.end) {
-        illustration();
+        illustration(57,190,'result');
+        paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
         const lines=wrap(S.end[1],302,15)
         lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*21,15))
@@ -1099,8 +1120,12 @@ function render() {
     drawBursts()
     drawFloats()
     if (Date.now() < until) {
-        box(22, 65, 316, 44, ink, 14);
-        label(notice, 180, 87, 15, dark)
+        // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
+        box(14, 5, 251, 44, ink, 11)
+        box(20, 14, 3, 26, accent, 1.5)
+        const [first, ...more] = wrap(notice, 227, 14)
+        label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
+        if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
     }
 }
 let S

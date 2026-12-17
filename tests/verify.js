@@ -47,6 +47,7 @@ try{
  run('tests/time-round4.js')
  run('tests/story-round4.js')
  run('tests/social-round4.js')
+ run('tests/art-shell.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})
