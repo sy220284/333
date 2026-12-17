@@ -114,6 +114,16 @@ function practice() {
     assert.equal(game.s.rival.id,'sample')
     game.tap(85,520)
     assert(game.s.race,'不试跑也可直接继续正式比赛')
+    const tiny=launch(race)
+    tiny.tap(180,438)
+    for(let i=0;i<=24;i++){
+        const t=i*Math.PI/12
+        tiny.tap(180+7.7*Math.cos(t),270+32*Math.sin(t),i?'TouchMove':'TouchStart')
+    }
+    tiny.end()
+    assert(tiny.read('shape().w < 18'))
+    tiny.tap(85,611)
+    assert(tiny.has('一起试跳'),'合法的窄原稿切拉高也不崩')
 }
 const group=process.argv[2]
 if(!group||group==='auction'){zeroBudgets();ledger()}
