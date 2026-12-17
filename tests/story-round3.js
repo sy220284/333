@@ -100,3 +100,80 @@ function diary() {
 }
 diary()
 console.log('跨页寄物 · 八件信物、交换身份、读档与两处改写通过')
+
+function family() {
+    function divert(seed, vocation = 1) {
+        const g = boot('我死后成了祖宗', seed)
+        g.tap(438)
+        g.s.f = 7; g.s.g = 50; g.s.w = 0
+        g.s.kids[0].t = vocation
+        const name = g.s.kids[0].name
+        g.tap(402); g.tap(405)
+        return {g,name}
+    }
+    const refused = divert(1).g
+    assert.equal(refused.s.trade,1)
+    assert(!refused.s.wishes?.length)
+    for (const fulfil of [true,false]) {
+        const {g,name} = divert(0)
+        assert.equal(g.s.trade,0)
+        assert(g.has(name + '盼求学'))
+        assert.deepEqual(copy(g.s.wishes), [{name,job:1,due:2}])
+        g.resume()
+        assert(!g.s.kids.some(k => k.t === 1))
+        g.tap(402); g.tap(568); g.tap(535) // 第二代守业、出租
+        assert.equal(g.s.i,2)
+        const child = g.s.kids.findIndex(k => (k.t === 1) === fulfil)
+        assert(child >= 0)
+        g.tap(402 + child * 55)
+        if (fulfil) assert(g.has('立义塾'))
+        g.tap(568); g.resume()
+        assert.equal(g.s.wishes.length,0)
+        if (fulfil) {
+            assert.equal(g.s.halls[1],name)
+            assert(g.s.history.some(v => v.includes(name) && v.includes('义塾')))
+        } else {
+            assert(!g.s.halls?.[1])
+            assert(g.s.history.some(v => v.includes(name) && v.includes('未竟')))
+        }
+    }
+    // 托梦改行、听劝、后人顺志；产业之助须在对应行业/灾年触发，结亲可放大。
+    for (const id of [0,1,2]) for (const ally of [-1,id]) {
+        const {g,name} = divert(2,id)
+        assert.notEqual(g.s.trade,id)
+        g.s.kids[0].t = id; g.s.w = 0
+        g.tap(402); g.tap(568); g.tap(535)
+        assert.equal(g.s.halls[id],name)
+        g.resume()
+        const k = g.s.kids[0]
+        k.t = [1,2,0][id]; k.skill = null
+        g.s.ally = ally
+        g.s.w = id === 2 ? 1 : 2
+        const {g:money,r,p} = g.s
+        g.tap(402); g.tap(568)
+        if (id === 0) assert.equal(g.s.g, money - 3 - Math.ceil(p / 4) + (ally === id ? 6 : 4))
+        if (id === 1) assert.equal(g.s.r, r + 2 + (ally === id ? 5 : 3))
+        if (id === 2) assert.equal(g.s.p, p + 1 - 3 + (ally === id ? 3 : 2))
+    }
+}
+// 公开入口跑满十二代，无直接改数值：优先圆愿，其余代尝试改行。
+function fullLineage(seed) {
+    const g = boot('我死后成了祖宗',seed)
+    g.tap(438)
+    for (let i=0; i<12 && !g.s.end; i++) {
+        if (g.s.offer) g.tap(535)
+        if (g.s.decree) { g.tap(402); g.tap(402) }
+        const s = g.s
+        let child = s.kids.findIndex(k => s.wishes?.some(w => w.job === k.t))
+        const divert = child < 0 && s.f >= 2 && s.kids.some(k => !s.halls?.[k.t])
+        if (divert) child = s.kids.findIndex(k => !s.halls?.[k.t])
+        if (child < 0) child = s.kids.findIndex(k => k.t === 0)
+        child = Math.max(0,child)
+        g.tap(402 + child * 55)
+        g.tap(divert ? (s.kids[child].t === 0 ? 457 : 402) : 568)
+    }
+    return g.s.end?.[0]
+}
+family()
+assert.equal(fullLineage(0),'三堂同春')
+console.log('祖宗 · 听劝与拒绝、圆愿或过期、三业和姻亲联动通过')
