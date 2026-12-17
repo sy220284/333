@@ -53,6 +53,7 @@ try{
  run('tests/art-social-round5.js')
  run('tests/art-story-round5.js')
  run('tests/gameplay-craft-round6.js')
+ run('tests/gameplay-mystery-round6.js')
  run('tests/gameplay-social-round6.js')
  run('tests/gameplay-story-round6.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')

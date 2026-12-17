@@ -6,7 +6,7 @@ const party = '全群只有一个正常人', relay = '借我一分钟'
 const baseTime = Date.UTC(2026,11,31,23,59,57)
 const room = 'b'.repeat(32)
 const copy = v => JSON.parse(JSON.stringify(v))
-function boot(name, saved, cloud) {
+function boot(name, saved, cloud, query) {
     const disk = {}, ev = {}, texts = []
     if (saved) disk[name+'@1'] = JSON.stringify({active:true,history:[],...saved})
     let clock = baseTime, frame, app
@@ -19,6 +19,7 @@ function boot(name, saved, cloud) {
     }, {get:(obj,k)=>obj[k] ?? (()=>{})})
     const wx = {
         cloud,
+        getLaunchOptionsSync:()=>({query}),
         getWindowInfo:()=>({windowWidth:320,windowHeight:640,pixelRatio:2}),
         createCanvas:()=>({getContext:()=>canvas}),
         getStorageSync:k=>disk[k], setStorageSync:(k,v)=>{disk[k]=v}
@@ -247,3 +248,38 @@ async function roomCompatibility() {
     console.log('通过：房号、混版本封存和解封、超时读回及事务冲突不双记')
 }
 roomCompatibility().catch(e=>{console.error(e);process.exitCode=1})
+
+async function coldInvite() {
+    for(const supportsMode of [false,true]) {
+        const r=relayRules.create(0)
+        relayRules.act(r,1,{op:'join'},baseTime)
+        relayRules.act(r,0,{op:'claim',round:0},baseTime)
+        for(let i=0;i<2;i++) relayRules.act(r,0,{op:'move',round:0,step:i,v:0},baseTime)
+        const sent=[]
+        const cloud={init(){},async callFunction({data}){
+            sent.push(copy(data))
+            assert.equal(data.room,room)
+            relayRules.act(r,0,data,baseTime)
+            if(data.op==='move')throw Error('server committed, then response lost')
+            const state=copy(relayRules.view(r,0))
+            if(!supportsMode)delete state.letterMode
+            return {result:{room,state,now:baseTime}}
+        }}
+        const game=boot(relay,undefined,cloud,{room})
+        assert(game.has('接受邀请'))
+        game.tap(404)
+        await game.settle()
+        assert(game.s.room===room&&!game.s.local)
+        game.tap(425)
+        assert(game.has(supportsMode?'稳妥直交':'不猜，直接交棒'))
+        game.tap(545);game.tap(545)
+        await game.settle()
+        assert.deepEqual(sent.map(x=>x.op),['join','move','read'])
+        assert.equal(sent[1].letterMode,supportsMode?2:undefined)
+        assert.equal(game.s.state.step,3)
+        assert.equal(game.s.state.direct,supportsMode?1:undefined)
+        assert(!game.s.letter&&!game.s.syncDue)
+    }
+    console.log('通过：冷启动相同邀请链接、按服务能力降级、丢回执只读核对')
+}
+coldInvite().catch(e=>{console.error(e);process.exitCode=1})
