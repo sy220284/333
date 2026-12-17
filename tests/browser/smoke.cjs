@@ -63,6 +63,21 @@ async function rotate(page, viewport) {
     }
 }
 
+async function checkReturn(page, filter) {
+    await page.locator('#' + filter).tap()
+    const selection = await page.locator('main a:visible').allTextContents()
+    const tile = page.locator('main a:visible').last()
+    await tile.scrollIntoViewIfNeeded()
+    const top = await page.evaluate(() => scrollY)
+    await tile.tap()
+    await page.waitForFunction(() => probe.labels.has(document.title))
+    await page.locator('#back').tap()
+    await page.locator('#' + filter).waitFor()
+    assert.equal(await page.locator('nav [aria-pressed=true]').getAttribute('id'), filter, '回大厅时筛选被清空')
+    assert.deepEqual(await page.locator('main a:visible').allTextContents(), selection)
+    await page.waitForFunction(y => Math.abs(scrollY - y) < 2, top)
+}
+
 async function passPhone(page) {
     await tap(page, '同机传递 · 3 至 8 人')
     await tap(page, '8人')
@@ -168,6 +183,8 @@ async function run(browser, entry, viewport) {
         assert(await page.locator('#playing').isDisabled(), '空档不应打开空列表')
         await page.locator('#daily').tap()
         assert.equal(await visible.count(), 3)
+        await checkReturn(page, 'daily')
+        await checkReturn(page, 'all')
         await page.locator('#all').tap()
         assert.equal(await visible.count(), 10)
         for (const [i, title] of titles.entries()) {
@@ -197,6 +214,7 @@ async function run(browser, entry, viewport) {
                 await page.locator('#playing').tap()
                 assert.equal(await visible.count(), i + 1)
                 assert(await tile.isVisible(), '投票续局未收录')
+                await checkReturn(page, 'playing')
                 await page.locator('#all').tap()
             }
             assert.deepEqual(errors, [])
