@@ -358,6 +358,8 @@ function panel(r) {
     else lifeScene(r)
     statCards(r)
     if(S.letter){
+        // 上一站的属性动画会盖住托付文案；预测页只显示静态属性卡。
+        floats.length = 0
         const next=r.upcoming
         const fund=!!(offer && offer.cash>=2 && letter.fund)
         heading('猜猜下一位怎么选',319)
@@ -370,10 +372,12 @@ function panel(r) {
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
-    heading(cp[0], 316)
+    // 雪地和浅色场景可伸到标题区，保留故事画面同时给标题独立的深底。
+    box(18, 304, 324, 44, '#241d2d', 12)
+    label(cp[0], 180, 316, 21, ink, 'center', 302, true)
     const message = r.fund ? playerName(r,r.fund.seat)+'托付给「'+r.q[1+r.fund.choice]+'」 · '+statMeta[r.fund.axis][0]+' +3'
         : r.step%3===1 && r.receipt
-    label(message || cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, message || cp[4] ? '#ffd166' : dim, 'center', 330)
+    label(message || cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, message || cp[4] ? '#ffd166' : dim, 'center', 302)
     relayRow(r)
     if (S.solo && (r.owner > 0 || r.owner < 0 && r.last === r.i)) busyAI(r)
     else if (r.owner < 0) {
