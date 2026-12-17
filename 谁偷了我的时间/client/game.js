@@ -168,12 +168,33 @@ function trial(){
             S.excluded.push(i);S.food=Math.max(0,S.food-2)
             log(p.name+'出示了不在场证明');return toast('指认有误 · 损失口粮')
         }
-        S.caseOpen=false;S.time=Date.now();S.food+=6
-        log(confessions[i]);toast(p.name+'归还了六袋麦子')
+        S.caseOpen=false;S.caseReceipt=true;S.food+=6
+        log('听证结案 · '+p.name+'归还 6 粮')
+        log(confessions[i])
+        fxSfx('good')
     }]))
 }
+
+function caseReceipt() {
+    const i=S.culprit??2, p=SUSPECTS[i], metal=['铜','银','铁'][keyFacts().metal]
+    sky('#453d61',54,472)
+    heading('钟楼听证 · 结案',98)
+    vFace(180,174,32,i,1)
+    heading(p.name+'归还 6 粮',232)
+    label('锁孔留下'+metal+'屑，与'+p.name+'的'+metal+'钥匙吻合',180,266,15,'#ffd166','center',320,true)
+    // 返回键和听证选项、时钟、集市及扩建热区都错开，连点不会花掉资源。
+    btn('确认结案 · 返回小镇',287,()=>{
+        delete S.caseReceipt
+        S.caseBook=false
+        S.time=Date.now()
+    },30,300,true,50)
+    paragraph(confessions[i],382,288,17)
+    box(30,463,300,51,shade,13)
+    label('人口 '+S.p+' · 粮 '+S.food+' · 齿轮 '+S.g,180,489,16,ink)
+    label('结案回执已保存 · 返回小镇后恢复计时',180,552,13,dim)
+}
 const THEFT_TXT = [
-    '子夜钟声慢了半拍，粮袋上留下黄铜脚印',
+    '子夜钟声慢了半拍，粮袋上多了几道脚印',
     '巡夜的灯晃了三晃，库存又少了一角',
     '泥地里一串小脚印，通向钟楼地窖',
     '阿澈的歌声断在半句，钟针偷偷倒退'
@@ -476,7 +497,7 @@ function season() {
         S.p--;
         log('饥荒中一户居民离开了小镇，门牌还挂着')
     } else if (S.food >= 3 && S.q % 2 === 0) S.p += b
-    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':['地下麦田','远方的灯火','钟表匠归来'][S.culprit??2]) : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? confessions[S.culprit??2] : '旧齿轮里还有没解开的秘密，黄铜脚印在子夜里渐渐淡去。'))
+    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':['地下麦田','远方的灯火','钟表匠归来'][S.culprit??2]) : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? confessions[S.culprit??2] : '旧齿轮里还有没解开的秘密，地窖脚印在子夜里渐渐淡去。'))
 }
 
 // 由季数和证词推导暂停，读档和回拨都可还原；手动推进代表稍后追查。
@@ -485,7 +506,7 @@ function firstTheftPending() {
 }
 
 function tick() {
-    if(S.caseOpen)return
+    if(S.caseOpen||S.caseReceipt)return
     regenPins()
     if (firstTheftPending()) return
     if (Date.now() < S.time) S.time = Date.now();
@@ -558,6 +579,7 @@ function suspectBoard() {
 }
 
 function play() {
+    if(S.caseReceipt)return caseReceipt()
     if(S.caseOpen)return trial()
     regenPins()
     if (S.caseBook) return caseBook()
