@@ -487,9 +487,9 @@ function drawScene() {
         c.globalAlpha = .38 * fade;
         box(8, 57, 344, 190, '#140e0a');
         c.globalAlpha = 1;
-        drawBeamHeir(216, 232 + nod, lastDream.kid, lastDream.obeyed ? 1 : -1, shake, fade);
+        drawBeamHeir(261, 232 + nod, lastDream.kid, lastDream.obeyed ? 1 : -1, shake, fade);
         c.globalAlpha = fade;
-        bubble(216, 100, 172, '「' + lastDream.line + '」', true);
+        bubble(261, 106, 166, '「' + lastDream.line + '」', true);
         c.globalAlpha = 1
     }
     const last = lineage[S.i-1]
