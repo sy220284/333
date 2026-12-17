@@ -18,8 +18,8 @@ function fresh() {
 
 // —— 神话叙事层：部族名号/图腾/神迹台词（只改文案，不改规则数值）——
 const TRIBES = [
-    { name: '西岸 · 芦汀族', short: '芦汀族', totem: '青芦', col: '#7fd8b0', roof: '#8271a1', ground: ['#b49169', '#7fae6d', '#4f9e63'] },
-    { name: '东岸 · 燧原族', short: '燧原族', totem: '赤燧', col: '#ffb37a', roof: '#e97859', ground: ['#b98a5e', '#93a95e', '#5d9e57'] }
+    { name: '西岸 · 芦汀族', short: '芦汀族', totem: '青芦', col: '#7fd8b0' },
+    { name: '东岸 · 燧原族', short: '燧原族', totem: '赤燧', col: '#ffb37a' }
 ]
 const MIRACLE_TXT = [
     ['雨幕垂落，干裂的大地张口饮水', '圣湖涨起，芦苇向天空行礼', '甘霖敲打屋顶，像神在数人头', '溪流改道，鱼群游进祭坛'],
@@ -74,6 +74,124 @@ function gBar(x, y, w, frac, col) {
     if (frac > 0) box(x, y, Math.max(7, w * clamp(frac, 0, 1)), 7, col, 3.5)
 }
 
+const monuments = ['梯田','渡口','灯塔','星图','神庙','粮仓']
+const coastName = ['芦汀湿地','燧原台地']
+function coastLand(side,forest) {
+    c.save()
+    if (side) {c.translate(360,0);c.scale(-1,1)}
+    const dry=forest<3
+    const paint = c.createLinearGradient(30,158,95,246)
+    paint.addColorStop(0,dry?'#ad906a':side?'#ad936f':'#92b582')
+    paint.addColorStop(1,dry?'#66564e':side?'#666454':'#416f57')
+    const edge = side?[12,246,22,211,38,182,60,179,64,161,82,158,94,166,122,166,127,185,157,190,164,246]:
+        [12,246,18,220,40,187,59,173,83,159,110,161,142,177,152,204,167,246]
+    poly(edge,paint)
+    c.beginPath()
+    for (let n=0;n<edge.length;n+=2) (n?c.lineTo:c.moveTo).call(c,edge[n],edge[n+1])
+    c.closePath();c.clip()
+    if (!side) {
+        // 漫过青草的浅滩，水路连到海峡；梯田工程会在地图上加出可见实物。
+        poly([58,169,68,169,73,184,100,193,109,211,138,223,161,225,164,237,134,236,102,221,89,200,65,192],dry?'#7e6e53':'#74a9a0')
+        if (!dry) line(74,188,95,196, '#b3d8bb',1.5)
+        if (S.tech?.includes(0)) for(let j=0;j<5;j++){
+            const y=194+8*j
+            line(22,y,75+j*4,y-9,j%2?'#aac68c':'#c7bc85',4)
+        }
+    } else {
+        // 东岸是折层岩台，斜切岩纹与西岸的水田曲线保持明显区别。
+        for (let j=0;j<6;j++){
+            const y=177+j*12
+            poly([15,y+15,53,y,86,y+3,149,y+18,149,y+23,86,y+8,53,y+6,15,y+20],
+                j%2?'rgba(64,49,43,.28)':'rgba(230,179,132,.14)')
+        }
+    }
+    c.restore()
+}
+function coastBuilding(x,y,z,side,knowledge) {
+    const roof=side?'#994f3a':'#45675a', wall=side?'#d3a782':'#debf8f'
+    const body=side?'#8d6054':'#9b805c'
+    box(x-z,y-z,z*2,z,wall,1)
+    poly([x+z*.64,y-z,x+z*1.14,y-z-4,x+z*1.14,y-4,x+z*.64,y],body)
+    if (side) {
+        poly([x-z*1.25,y-z,x-z*.77,y-z*1.62,x+z*.72,y-z*1.62,x+z*1.31,y-z],roof)
+        if(knowledge>=8)box(x-z*.48,y-z*1.95,z*.99,2,'#e8af72')
+    } else {
+        poly([x-z*1.35,y-z,x-z*.46,y-z*1.67,x+z*.65,y-z*1.67,x+z*1.4,y-z],roof)
+        line(x-z*.78,y,x-z*.78,y+4,'#544c3e',1.3)
+        line(x+z*.7,y,x+z*.7,y+4,'#544c3e',1.3)
+    }
+    box(x-z*.58,y-z*.72,Math.max(2,z*.29),Math.max(2,z*.22),'#ffe0a1',1)
+}
+function drawMonument(x,y,id) {
+    const colors=['#d0ce87','#e6c38f','#e8d4a9','#9ad0e3','#e7d1ab','#d5b87b']
+    const col=colors[id]
+    if(id===0) {
+        for(let j=0;j<3;j++)line(x-12+j*2,y+j*4,x+10+j*2,y+j*4-4,col,2)
+    } else if(id===1) {
+        line(x-12,y-6,x+12,y-6,col,3)
+        for(let j=-1;j<=1;j++) line(x+j*8,y-6,x+j*8,y+6,'#eed1a1',1.4)
+    } else if(id===2) {
+        poly([x-5,y+6,x-3,y-13,x+3,y-13,x+5,y+6],col)
+        dot(x,y-15,4,'#fff5b8')
+    } else if(id===3) {
+        dot(x,y-7,11,'rgba(20,37,55,.82)')
+        line(x-7,y-5,x-2,y-13,col,1.6);line(x-2,y-13,x+8,y-4,col,1.6)
+        dot(x-7,y-5,2,col);dot(x-2,y-13,2,col);dot(x+8,y-4,2,col)
+    } else if(id===4) {
+        poly([x-12,y-7,x,y-17,x+12,y-7],col)
+        line(x-8,y-7,x-8,y+4,col,2);line(x+8,y-7,x+8,y+4,col,2)
+        line(x-12,y+4,x+12,y+4,col,2)
+    } else {
+        box(x-9,y-12,18,14,col,3)
+        line(x-9,y+2,x-9,y+6,'#d3a36f',2);line(x+9,y+2,x+9,y+6,'#d3a36f',2)
+        line(x-6,y-10,x+6,y-10,'#866754',1)
+    }
+}
+function coastMarkers() {
+    const ribbon= S.ritual && RITES[S.ritual.kind][0]
+    if (ribbon) {
+        c.strokeStyle='#aedfbd';c.lineWidth=1.4;c.beginPath()
+        c.moveTo(91,142);c.quadraticCurveTo(180,77,269,142);c.stroke()
+        box(152,109,56,18,'#243b3d',7)
+        label(ribbon+'联祷',180,118,11,'#d1f2cc','center',50,true)
+    }
+    const ids=S.tech||[]
+    ids.forEach(id=>{
+        const site=[[49,213],[167,216],[31,167],[301,165],[315,207],[249,212]][id]
+        drawMonument(site[0],site[1],id)
+    })
+    for (let i=0;i<2;i++) {
+        const x=i?267:93
+        box(x-51,63,102,20,S.k===i?'#243e3e':'rgba(17,38,47,.75)',8)
+        label(coastName[i],x,73,12,S.k===i?ink:dim,'center',96,true)
+    }
+    if (ids.length) label(monuments[ids[ids.length-1]]+'落成',180,98,11.5,'#f1d8a1','center',102,true)
+}
+function paintGameArt(part,r) {
+    if (part==='resultBody') {
+        box(r.x,r.y+1,r.w,r.h-13,'#173337',12)
+        line(r.x+8,r.y+10,r.x+8,r.y+r.h-26,'#71a58e',2)
+        return true
+    }
+    if (part!=='home'&&part!=='result') return
+    const y=r.y+r.h-(part==='home'?72:58)
+    if (part==='home') {
+        drawMonument(50,y+14,0)
+        drawMonument(310,y+14,3)
+        return true
+    }
+    const emblem={'两岸长青':0,'双星文明':2,'白羽神国':4,'群星航路':3,'海上遗迹':5}[S.end[0]]
+    box(20,y,320,47,'rgba(13,34,42,.90)',10)
+    for(let i=0;i<2;i++) {
+        const x=i?271:89
+        const [people,forest]=S.tribes[i]
+        label((i?'东岸林':'西岸林')+forest,x,y+15,13,people?TRIBES[i].col:'#e2b0a2','center',108,true)
+        label(people?people+' 人':'遗迹',x,y+32,12,ink,'center',103)
+    }
+    drawMonument(180,y+27,emblem)
+    return true
+}
+
 function art() {
     // 日月轮转：随世纪推进，世纪动画期间日月加速划过天幕
     const centP = gEase(gProg(G.cent, 1400))
@@ -101,18 +219,14 @@ function art() {
         c.strokeStyle = 'rgba(255,249,236,.4)'; c.lineWidth = 2; c.beginPath()
         c.arc(wx + 6 * Math.sin(T * 2 + j), wy, 8, Math.PI * 1.08, Math.PI * 1.92); c.stroke()
     }
-    // 石桥（迁徙之路）
-    c.strokeStyle = '#c9b18c'; c.lineWidth = 5; c.beginPath(); c.arc(180, 232, 34, Math.PI * 1.12, Math.PI * 1.88); c.stroke()
-    for (let j = 0; j <= 6; j++) {
-        const a = Math.PI * (1.14 + j * .12)
-        line(180 + 34 * Math.cos(a), 232 + 34 * Math.sin(a) - 4, 180 + 34 * Math.cos(a), 232 + 34 * Math.sin(a) + 3, '#a98f68', 3)
-    }
+    // 水上航迹分开两岸，不延用一座与所有工程都无关的常驻石桥。
+    c.beginPath()
+    for(let i=0;i<3;i++){c.moveTo(188+i*4,216+i*10);c.ellipse(180,215+i*10,9+i*4,2,0,Math.PI*.15,Math.PI*.83)}
+    c.strokeStyle='rgba(177,220,208,.63)';c.lineWidth=1;c.stroke()
     // 双岸实时演化
     S.tribes.forEach(([p, f, k, b], i) => {
         const cx = i ? 264 : 96, tr = TRIBES[i]
-        const gcol = tr.ground[f < 3 ? 0 : f < 8 ? 1 : 2]
-        if (i === 0) poly([14, 246, 20, 198, 52, 168, 118, 160, 154, 188, 162, 246], gcol)
-        else poly([346, 246, 340, 198, 308, 168, 242, 160, 206, 188, 198, 246], gcol)
+        coastLand(i,f)
         // 信仰光柱：信仰越高，光柱越粗越亮，粒子向上升腾
         if (b > 0 && p > 0) {
             const h = 34 + Math.min(66, b * 7), w = 9 + Math.min(13, b * 1.4)
@@ -138,7 +252,7 @@ function art() {
             const houses = 1 + Math.min(4, Math.floor(k / 3) + Math.floor(p / 26))
             for (let j = 0; j < houses; j++) {
                 const hx = cx - 34 + j * 24 + (j % 2) * 6, hy = 196 + (j % 2) * 13
-                house(hx, hy, 8 + Math.min(6, k * .65), tr.roof)
+                coastBuilding(hx,hy,8+Math.min(5,k*.5),i,k)
             }
             line(cx, 190, cx, 158, '#8a5a33', 5)
             if (i === 0) { line(cx, 160, cx - 8, 148, '#7fd8b0', 3); line(cx, 160, cx + 8, 148, '#7fd8b0', 3); line(cx, 158, cx, 144, '#b1df86', 3) }
@@ -169,7 +283,7 @@ function art() {
             c.strokeStyle = accent; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 66, 0, Math.PI * 2); c.stroke(); c.restore()
             const ay = 84 + 5 * Math.abs(Math.sin(T * 3.4))
             poly([cx - 9, ay, cx + 9, ay, cx, ay + 12], accent)
-            label(tr.totem + '图腾', cx, 72, 12, accent, 'center', 110, true)
+
         }
     })
     // 白鸭吉祥物：海峡游泳，偶尔振翅
@@ -237,6 +351,7 @@ function art() {
         }
         label('渡海朝圣', 180, 176, 13, accent, 'center', 120, true)
     }
+    coastMarkers()
     gDrawParts()
 }
 
@@ -264,8 +379,7 @@ function council(){
     if (id === 1) earnSeal()
     S.council = false
     log('两岸合建'+s)
-    floatText('工程落成 · '+s.split(' · ')[0])
-    gBurst(180,470,accent,22)
+    gBurst(180,123,accent,10)
  }]),440)
  label('工程将写进两族共同的神话',180,566,13,dim)
 }
@@ -416,8 +530,7 @@ function age(j) {
         '\n西岸 '+a[0]+'人 林'+a[1]+' · 东岸 '+b[0]+'人 林'+b[1]+' · 知'+(a[2]+b[2])+' 信'+(a[3]+b[3]))
     G.t = Date.now(); G.type = j; G.tribe = S.k; G.cent = Date.now()
     sfx(j === 1 ? 'good' : 'click'); if (j === 1) buzz()
-    floatText(['甘霖降临', '火种点亮', '白鸭临世'][j] + ' · ' + TRIBES[S.k].short, ['#a8dcff', '#ffb37a', ink][j])
-    gBurst(S.k ? 264 : 96, 186, ['#a8dcff', '#ffb37a', ink][j], 20)
+    gBurst(S.k ? 264 : 96, 186, ['#a8dcff', '#ffb37a', ink][j], 10)
     if (S.i === 20 || !a[0] && !b[0]) finishMyth(a,b)
 }
 
