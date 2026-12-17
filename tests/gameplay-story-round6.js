@@ -238,3 +238,35 @@ function familyChoice() {
 }
 familyChoice()
 console.log('祖宗 · 救宅分路、无路可救、香火不足与具体失宅原因通过')
+
+function prayerDeadline() {
+    const g=launch('今天轮到你当神')
+    g.tap(438)
+    const [first,second]=copy(g.read('prayer()'))
+    Object.assign(g.s,{i:2,k:1-first[0],tribes:[[18,12,7,2],[18,12,7,2]]})
+    g.resume()
+    const before=copy(g.s)
+    assert(g.line(first[0]?'先切东岸':'先切西岸'),'剩两步且两愿都未完成，指向正确的岸')
+    g.redraw()
+    assert.deepEqual(copy(g.s),before)
+    g.tap(290,first[0]?260:80)
+    assert(g.line('步步必应'))
+    assert(g.line('将失约',459+55*((first[1]+1)%3)))
+    g.tap(459+55*first[1])
+    assert.equal(g.s.promised,1)
+    g.tap(290,second[0]?260:80)
+    g.tap(459+55*second[1])
+    assert.equal(g.s.kept,1)
+    Object.assign(g.s,{i:3,promised:0})
+    g.resume()
+    assert(g.line('已赶不上') && g.line('林−2'))
+    Object.assign(g.s,{i:2,promised:2})
+    g.resume()
+    assert(g.line('已应齐'))
+    g.s.promised=0
+    g.s.tribes[first[0]][0]=0
+    g.resume()
+    assert(g.line('本轮无法守约') && !g.line('先切'),'不能引导玩家切到已经消亡的一岸')
+}
+prayerDeadline()
+console.log('当神 · 切岸、限步、失约预警与已应齐的反馈通过')
