@@ -148,3 +148,36 @@ console.log('三卷旁路：新因果链、唯一可解、推演与卷宗回看�
         assert(rounds.every(q=>q[9].filter(t=>t.matches.filter(Boolean).length===2).length===1))
     }
 }
+
+{
+    const g=client('消失的第13层')
+    const legacy=JSON.parse(g.read('JSON.stringify(places)'))
+    g.tap(93,392)
+    assert(g.s.arrangement===1 && g.has('错位'), '错位展厅为真正不同布局，有独立入口')
+    for(let gallery=0;gallery<3;gallery++){
+        g.s.gallery=gallery;g.s.baseMasks=[0,0,0]
+        g.tick(100)
+        const places=JSON.parse(g.read('JSON.stringify(places)'))
+        assert(places.filter(([x,y],i)=>Math.hypot(x-legacy[i][0],y-legacy[i][1])>55).length>=5)
+        const plate=g.trace('room(-1,-1,true)')
+        for(let i=0;i<8;i++){
+            const changed=g.trace('room('+i+',-1,true)')
+            assert.notEqual(changed,plate)
+            g.s.baseMasks[gallery]=1<<i
+            assert.equal(g.trace('room('+i+',-1,true)'),plate)
+            assert.equal(g.trace('room(-1,-1,true)'),changed)
+            g.s.baseMasks[gallery]=0
+            const [x,y]=places[i]
+            g.tap(x,y)
+            assert.equal(g.read('fx.studyIndex'),i)
+        }
+    }
+    const a=client('消失的第13层'), b=client('消失的第13层')
+    a.tick(86400000);b.tick(86400000)
+    a.tap(264,554);b.tap(264,554)
+    assert.equal(a.s.arrangement,b.s.arrangement)
+    assert.equal(a.s.arrangement,1)
+    assert.equal(JSON.stringify(a.s.seq),JSON.stringify(b.s.seq))
+    assert.equal(JSON.stringify(a.s.baseMasks),JSON.stringify(b.s.baseMasks))
+}
+console.log('三馆第二套布局：24 处双向定帧与触区、每日地图通过')

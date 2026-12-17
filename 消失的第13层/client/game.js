@@ -1,7 +1,7 @@
 const title = "消失的第13层"
 const accent = '#f8a483',
     intro = '请记住十二楼的样子——每一件陈设。\n下一次开门，别相信自己的记忆。',
-    help = '这栋楼没有第十三层，可电梯总在十二楼停下。每局底片不同，按本局原图记方向、形状和数量。第 5、9 站切换到海底馆和观星台，会先给你看原图。双重异常每馆从两处醒目变化逐渐转向两处细节，须都点中。普通和每日每站至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒，双重异常各加 6 秒；回看原图也计时。总额度前期 2 次，中期收紧至 1 次（含已用），后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片随站数解锁。'
+    help = '这栋楼没有第十三层，可电梯总在十二楼停下。每局底片不同，按本局原图记方向、形状和数量。第 5、9 站切换到海底馆和观星台，会先给你看原图。双重异常每馆从两处醒目变化逐渐转向两处细节，须都点中。普通和每日每站至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒，双重异常各加 6 秒；回看原图也计时。总额度前期 2 次，中期收紧至 1 次（含已用），后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片每推进两站解锁一片；回标题页的图册可重读。错位展厅使用第二套馆内布局，每日挑战两套交替。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -62,7 +62,7 @@ const legend = [
 let keepDaily = null, // 每日成绩跨 reset 保留（外壳 reset 只保留 clears/album/record）
     clockLive = false
 const objects = ['挂钟', '盆栽', '门牌', '灯罩', '画框', '行李箱', '地毯', '窗户'],
-    places = [
+    classicPlaces = [
         [61, 140, 38, 38],
         [55, 342, 42, 59],
         [184, 202, 30, 31],
@@ -73,10 +73,53 @@ const objects = ['挂钟', '盆栽', '门牌', '灯罩', '画框', '行李箱', 
         [286, 140, 42, 47]
     ]
 
+// 第二套取景不是翻图：移门、调换展架位置，再将大物件按新的展位等比缩放。
+const alternateSites=[
+    [[292,253,.92],[289,405,.88],[99,222,1],[154,111,1],[203,320,1],[78,395,.81],[185,451,.64],[284,135,.95]],
+    [[284,242,.94],[66,370,.90],[183,142,1],[291,111,.83],[63,252,.84],[282,371,.94],[179,448,.80],[68,138,.88]],
+    [[283,228,.92],[265,366,.88],[84,197,.92],[182,146,1],[186,269,.9],[76,372,.9],[183,447,.82],[281,128,.94]]
+]
+const alternatePlaces=alternateSites.map(gallery=>gallery.map(([x,y,scale],i)=>[
+    x,y,classicPlaces[i][2]*scale,classicPlaces[i][3]*scale
+]))
+let places=classicPlaces
+function exhibitPositions(){
+    return S.arrangement===1?alternatePlaces[S.gallery||0]:classicPlaces
+}
+function exhibitAt(id,paint){
+    if(S.arrangement!==1){paint();return}
+    const [x,y,k]=alternateSites[S.gallery||0][id], [px,py]=classicPlaces[id]
+    c.save();c.translate(x,y);c.scale(k,k);c.translate(-px,-py)
+    paint()
+    c.restore()
+}
+const loreKey='floor-legend-fragments'
+function loreCount(){
+    return Math.min(6,Math.max(0,Number(wx.getStorageSync?.(loreKey))||0))
+}
+function saveLore(){
+    const n=Math.min(6,Math.floor(S.i/2))
+    if(n>loreCount())wx.setStorageSync?.(loreKey,n)
+}
+function loreAlbum(){
+    const n=loreCount()
+    heading('第13层 · 传说图册',85)
+    label('已拾到 '+n+'/6 · 每过两站解锁一片',180,120,14,accent)
+    legend.forEach((text,i)=>{
+        const y=150+i*63
+        box(18,y,324,55,'#28263b',6)
+        label('0'+(i+1),43,y+28,14,accent,'center',37,true)
+        if(i<n)wrap(text.split('：')[1],238,14).forEach((line,j)=>label(line,70,y+20+j*18,14,ink,'left',245))
+        else label('未拾到 · 完成第 '+((i+1)*2)+' 站',70,y+28,14,dim,'left',246)
+    })
+    btn('返回标题页',553,()=>{delete S.loreOpen;S.active=false;S.paused=false},18,324,true)
+}
+
+
 function exhibitHits(f) {
     places.forEach(([x, y, w, h], i) => {
         // 摆锤摆到面盘下方，整个挂钟都能响应触摸。
-        const bottom = !S.gallery && i === 0 ? 30 : 0
+        const bottom = !S.gallery && i === 0 ? 30*(S.arrangement===1?alternateSites[0][0][2]:1) : 0
         hit(x - w, y - h, w * 2, h * 2 + bottom, () => f(i))
     })
 }
@@ -284,85 +327,121 @@ function gallery(changed){
     c.fillStyle=grad;c.fillRect(14,62,332,424)
     for(let i=0;i<68;i++)dot(20+(i*71)%315,73+(i*i*19)%380,i%4===0?2:1,'rgba(223,252,255,.32)')
     backdrop(sea)
+    if(S.arrangement===1)for(const x of [112,245]){
+        line(x,83,x,472,sea?'rgba(98,188,195,.26)':'rgba(168,135,207,.25)',4)
+        for(const y of [192,325])line(x-67,y,x+67,y,sea?'#144455':'#414165',2)
+    }
     if(sea){
         for(let i=0;i<6;i++)poly([44+i*61,62,74+i*61,62,14+i*50,292],'rgba(160,255,254,.055)')
         for(let i=0;i<16;i++)dot(28+i*20,472,14+i%3*2,'#163850')
-        dot(61,140,33,'#a88261');dot(61,140,27,'#17546a')
-        ring(61,140,35,'#564451',2)
-        for (let i=0;i<8;i++) dot(61+30*Math.cos(i*.7854),140+30*Math.sin(i*.7854),1.5,gold)
-        poly([37,129,74,117,81,122,34,139],'rgba(195,246,255,.19)')
-        if(changed(0))line(61,113,61,167,gold,5)
-        else line(34,140,88,140,gold,5)
-        for(let i=-2;i<=2;i++){
-            let x=55+i*15,y=300+Math.abs(i)*11
-            line(55,384,x,y,coral,6)
-            if (changed(1)) poly([x,y-10,x+8,y,x,y+10,x-8,y],ice)
-            else dot(x,y,7,coral)
-        }
-        dot(184,202,27,gold);dot(184,202,22,'#264259')
-        for(let j=-3;j<=3;j++) {
-            const a=j*Math.PI/7
-            line(184+15*Math.sin(a),202-15*Math.cos(a),184+20*Math.sin(a),202-20*Math.cos(a),ice,1.6)
-        }
-        dot(184,211,4,gold)
-        line(184,211,changed(2)?166:202,195,coral,4)
-        line(182,62,182,113,gold,3)
-        if (changed(3)) poly([182,100,202,120,182,141,162,120],coral)
-        else dot(182,120,17,gold)
-        box(163,97,38,16,'#25435a',7)
-        for(let i=0;i<3;i++){
-            const x=279+i%2*21,y=224+i*25,d=changed(4)?-1:1
-            dot(x,y,11,gold);dot(x+4*d,y-2,2,dark)
-            poly([x-8*d,y,x-21*d,y-8,x-21*d,y+8],coral)
-        }
-        box(227,338,90,62,'#a45a48',11);line(227,362,317,362,gold,5)
-        for(const x of [235,307]){
-            box(x,341,4,58,'#713f44')
-            for(const y of [347,392])dot(x+2,y,2,gold)
-        }
-        const lock=changed(5)?297:272
-        box(lock-8,353,16,22,gold,4)
-        dot(lock,362,3,dark);line(lock,362,lock,368,dark,2.5)
-        for(let i=0;i<(changed(6)?4:5);i++){
-            const x=92+i*35
-            dot(x,446,13,coral);dot(x,446,8,gold);dot(x,446,4,coral)
-        }
-        for(let i=0;i<(changed(7)?3:5);i++)line(263+i*11,132,269+i*11,176-i%2*9,ice,3)
-        dot(286,124,25,'#95cbee');box(255,130,62,10,ice,5)
-        dot(277,110,4,'#d0f6ff');dot(270,117,2,'#d0f6ff')
-        for(const x of [280,293]) dot(x,122,2.5,'#214965')
+        exhibitAt(0,()=>{
+            dot(61,140,33,'#a88261');dot(61,140,27,'#17546a')
+            ring(61,140,35,'#564451',2)
+            for (let i=0;i<8;i++) dot(61+30*Math.cos(i*.7854),140+30*Math.sin(i*.7854),1.5,gold)
+            poly([37,129,74,117,81,122,34,139],'rgba(195,246,255,.19)')
+            if(changed(0))line(61,113,61,167,gold,5)
+            else line(34,140,88,140,gold,5)
+        })
+        exhibitAt(1,()=>{
+            for(let i=-2;i<=2;i++){
+                let x=55+i*15,y=300+Math.abs(i)*11
+                line(55,384,x,y,coral,6)
+                if (changed(1)) poly([x,y-10,x+8,y,x,y+10,x-8,y],ice)
+                else dot(x,y,7,coral)
+            }
+        })
+        exhibitAt(2,()=>{
+            dot(184,202,27,gold);dot(184,202,22,'#264259')
+            for(let j=-3;j<=3;j++) {
+                const a=j*Math.PI/7
+                line(184+15*Math.sin(a),202-15*Math.cos(a),184+20*Math.sin(a),202-20*Math.cos(a),ice,1.6)
+            }
+            dot(184,211,4,gold)
+            line(184,211,changed(2)?166:202,195,coral,4)
+        })
+        exhibitAt(3,()=>{
+            line(182,62,182,113,gold,3)
+            if (changed(3)) poly([182,100,202,120,182,141,162,120],coral)
+            else dot(182,120,17,gold)
+            box(163,97,38,16,'#25435a',7)
+        })
+        exhibitAt(4,()=>{
+            for(let i=0;i<3;i++){
+                const x=279+i%2*21,y=224+i*25,d=changed(4)?-1:1
+                dot(x,y,11,gold);dot(x+4*d,y-2,2,dark)
+                poly([x-8*d,y,x-21*d,y-8,x-21*d,y+8],coral)
+            }
+        })
+        exhibitAt(5,()=>{
+            box(227,338,90,62,'#a45a48',11);line(227,362,317,362,gold,5)
+            for(const x of [235,307]){
+                box(x,341,4,58,'#713f44')
+                for(const y of [347,392])dot(x+2,y,2,gold)
+            }
+            const lock=changed(5)?297:272
+            box(lock-8,353,16,22,gold,4)
+            dot(lock,362,3,dark);line(lock,362,lock,368,dark,2.5)
+        })
+        exhibitAt(6,()=>{
+            for(let i=0;i<(changed(6)?4:5);i++){
+                const x=92+i*35
+                dot(x,446,13,coral);dot(x,446,8,gold);dot(x,446,4,coral)
+            }
+        })
+        exhibitAt(7,()=>{
+            for(let i=0;i<(changed(7)?3:5);i++)line(263+i*11,132,269+i*11,176-i%2*9,ice,3)
+            dot(286,124,25,'#95cbee');box(255,130,62,10,ice,5)
+            dot(277,110,4,'#d0f6ff');dot(270,117,2,'#d0f6ff')
+            for(const x of [280,293]) dot(x,122,2.5,'#214965')
+        })
     }else{
         poly([14,379,109,244,225,405,346,312,346,486,14,486],'#272846')
-        dot(61,140,29,gold);dot(changed(0)?48:74,135,26,'#232044')
         for(let i=0;i<6;i++){
             const x=7+i*65, y=347+(i*37)%53
             poly([x-68,410,x,y-17,x+64,410],'#1e223e')
         }
-        line(55,338,30,391,gold,4);line(55,338,80,391,gold,4)
-        line(30,changed(1)?316:360,84,changed(1)?360:316,ice,17)
-        const rim=changed(1)?360:316, sign=changed(1)?1:-1
-        line(75,rim+10*sign,93,rim-10*sign,gold,6)
-        dot(55,338,6,'#4d446d');dot(55,338,3,gold)
-        ring(184,202,24,ice,2)
-        ring(184,202,16,'rgba(157,230,241,.26)',1)
-        dot(changed(2)?160:208,202,7,gold)
-        const stars=[[151,106],[160,122],[176,122],[182,106],[190,126],[203,129],[214,140]]
-        stars.slice(0,changed(3)?6:7).forEach(([x,y],i)=>{
-            if(i)line(...stars[i-1],x,y,ice,1)
-            dot(x,y,4,gold)
+        exhibitAt(0,()=>{
+            dot(61,140,29,gold);dot(changed(0)?48:74,135,26,'#232044')
         })
-        line(289,250,changed(4)?260:319,220,gold,4);dot(289,250,8,gold)
-        box(240,329,64,79,gold,5)
-        box(236,325,72,9,'#cf9d69',4)
-        box(236,402,72,9,'#cf9d69',4)
-        for(let i=0;i<(changed(5)?6:4);i++)line(250,342+i*10,294,342+i*10,'#885666',2)
-        for(let i=changed(6)?1:0;i<4;i++)box(110-i*13,422+i*14,104+i*26,12,'#9594b9',3)
-        dot(286,140,24,coral)
-        c.beginPath();c.arc(286,140,21,.1,2.3)
-        c.strokeStyle='#bd6259';c.lineWidth=5;c.stroke()
-        dot(277,128,4,'#ffd99f')
-        const slope=changed(7)?15:-15
-        line(251,140-slope,321,140+slope,gold,6)
+        exhibitAt(1,()=>{
+            line(55,338,30,391,gold,4);line(55,338,80,391,gold,4)
+            line(30,changed(1)?316:360,84,changed(1)?360:316,ice,17)
+            const rim=changed(1)?360:316, sign=changed(1)?1:-1
+            line(75,rim+10*sign,93,rim-10*sign,gold,6)
+            dot(55,338,6,'#4d446d');dot(55,338,3,gold)
+        })
+        exhibitAt(2,()=>{
+            ring(184,202,24,ice,2)
+            ring(184,202,16,'rgba(157,230,241,.26)',1)
+            dot(changed(2)?160:208,202,7,gold)
+        })
+        exhibitAt(3,()=>{
+            const stars=[[151,106],[160,122],[176,122],[182,106],[190,126],[203,129],[214,140]]
+            stars.slice(0,changed(3)?6:7).forEach(([x,y],i)=>{
+                if(i)line(...stars[i-1],x,y,ice,1)
+                dot(x,y,4,gold)
+            })
+        })
+        exhibitAt(4,()=>{
+            line(289,250,changed(4)?260:319,220,gold,4);dot(289,250,8,gold)
+        })
+        exhibitAt(5,()=>{
+            box(240,329,64,79,gold,5)
+            box(236,325,72,9,'#cf9d69',4)
+            box(236,402,72,9,'#cf9d69',4)
+            for(let i=0;i<(changed(5)?6:4);i++)line(250,342+i*10,294,342+i*10,'#885666',2)
+        })
+        exhibitAt(6,()=>{
+            for(let i=changed(6)?1:0;i<4;i++)box(110-i*13,422+i*14,104+i*26,12,'#9594b9',3)
+        })
+        exhibitAt(7,()=>{
+            dot(286,140,24,coral)
+            c.beginPath();c.arc(286,140,21,.1,2.3)
+            c.strokeStyle='#bd6259';c.lineWidth=5;c.stroke()
+            dot(277,128,4,'#ffd99f')
+            const slope=changed(7)?15:-15
+            line(251,140-slope,321,140+slope,gold,6)
+        })
     }
 }
 function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1, still = false) {
@@ -397,117 +476,133 @@ function drawPlate(b,other,still) {
     ;[388, 410, 436, 464].forEach(y => line(15, y, 345, y, 'rgba(0,0,0,.30)', 2))
     poly([258, 372, 322, 372, 306, 486, 196, 486], 'rgba(190,215,255,.06)')
     line(15, 370, 345, 370, '#171625', 4)
-    // —— 门：门框/木纹/嵌板/猫眼/把手/门缝光 + 门牌(2) ——
-    box(118, 152, 128, 218, '#191827', 8)
-    let dg = c.createLinearGradient(128, 0, 236, 0)
-    dg.addColorStop(0, '#7c4741'); dg.addColorStop(.5, '#9a5a52'); dg.addColorStop(1, '#74413c')
-    box(128, 160, 108, 210, dg, 5)
-    for (let x = 140; x < 232; x += 13) line(x, 164, x, 366, 'rgba(60,25,20,.18)', 2)
-    box(140, 226, 84, 58, 'rgba(0,0,0,.14)', 6); box(146, 232, 72, 46, 'rgba(255,220,190,.07)', 5)
-    box(140, 298, 84, 56, 'rgba(0,0,0,.14)', 6); box(146, 304, 72, 44, 'rgba(255,220,190,.07)', 5)
-    dot(182, 176, 4.5, '#2b2118'); dot(180.5, 174.5, 1.6, '#ffe9b0') // 猫眼
-    box(159, 187, 47, 27, dark, 6)
-    ring(182, 200, 15, 'rgba(248,164,131,.35)', 1.5)
-    ;[[164, 192], [200, 192], [164, 209], [200, 209]].forEach(p => dot(p[0], p[1], 1.6, '#8c8578'))
-    label(changed(2) ? '13' : '12', 182, 201, 17, accent, 'center', 40, true)
-    dot(216, 285, 6, '#d8b36a'); line(216, 285, 202, 289, '#d8b36a', 4); dot(216, 298, 2.4, '#2b2118')
-    c.save(); c.globalAlpha = .45 + .3 * Math.sin(phase * 3.1)
-    box(132, 365, 100, 3.4, '#ffca7a', 2); c.restore() // 门缝光呼吸
-    // —— 吊灯(3)：摇摆吊线 + 光晕闪烁 + 灯罩颜色为异常特征 ——
-    const sway = Math.sin(phase * 1.35) * 3
-    let lg = c.createRadialGradient(182 + sway, 122, 4, 182 + sway, 122, 96)
-    lg.addColorStop(0, 'rgba(255,226,150,' + (.34 * flick) + ')'); lg.addColorStop(1, 'rgba(255,226,150,0)')
-    dot(182 + sway, 122, 96, lg)
-    line(182, 65, 182 + sway, 94, ink, 2)
-    dot(182 + sway, 122, 13, '#fff2ab')
-    poly([150 + sway, 123, 165 + sway, 92, 199 + sway, 92, 214 + sway, 123], changed(3) ? '#86d4cb' : accent)
-    line(165 + sway, 92, 199 + sway, 92, 'rgba(0,0,0,.25)', 3)
-    for (let i = -1; i <= 1; i++) line(182 + sway + i * 12, 94, 182 + sway + i * 19, 121, 'rgba(0,0,0,.16)', 2)
-    if (changed(3)) line(159 + sway, 115, 205 + sway, 115, '#24515c', 5)
-    for (let i = 0; i < 4; i++) dot(206 + sway, 126 + i * 6, 1.7, '#cbb8a0') // 拉绳
-    // —— 挂钟(0)：刻度/数字/摆锤摆动，分针方向为异常特征 ——
-    line(61, 166, 61 + Math.sin(phase * 2.3) * 13, 196, '#8c8578', 2.4)
-    dot(61 + Math.sin(phase * 2.3) * 13, 199, 7, '#c8a855'); dot(61 + Math.sin(phase * 2.3) * 13, 199, 3, '#8a6a2a')
-    dot(64, 143, 32, 'rgba(0,0,0,.35)')
-    dot(61, 140, 32, '#3a2e28'); dot(61, 140, 28, '#f3ead2')
-    for (let i = 0; i < 12; i++) {
-        const a = i * Math.PI / 6
-        line(61 + Math.sin(a) * 23, 140 - Math.cos(a) * 23, 61 + Math.sin(a) * 26.5, 140 - Math.cos(a) * 26.5, '#6b5a48', i % 3 ? 1.4 : 2.6)
-    }
-    label('12', 61, 124, 9, '#6b5a48'); label('6', 61, 157, 9, '#6b5a48')
-    line(61, 140, 61, 118, dark, 3)
-    line(61, 140, changed(0) ? 44 : 78, 140, dark, 4)
-    dot(61, 140, 3.4, accent)
-    // —— 窗户(7)：夜空/星/屋顶剪影/窗帘，月亮位置为异常特征 ——
-    box(249, 93, 73, 90, '#241f33', 4)
-    let ng = c.createLinearGradient(0, 100, 0, 176)
-    ng.addColorStop(0, '#2c4470'); ng.addColorStop(1, '#557495')
-    box(256, 100, 59, 76, ng)
-    for (let i = 0; i < 12; i++) {
-        c.save(); c.globalAlpha = .35 + .55 * Math.abs(Math.sin(phase * 1.8 + i * 1.7))
-        dot(261 + (i * 37) % 50, 106 + (i * 23) % 52, i % 3 ? 1 : 1.7, ink); c.restore()
-    }
-    poly([256, 176, 272, 158, 288, 176, 300, 162, 315, 176], '#22304a') // 远处屋顶
-    const mx = changed(7) ? 269 : 303
-    let mg = c.createRadialGradient(mx, 120, 2, mx, 120, 26)
-    mg.addColorStop(0, 'rgba(255,244,194,.55)'); mg.addColorStop(1, 'rgba(255,244,194,0)')
-    dot(mx, 120, 26, mg)
-    dot(mx, 120, 9, '#fff4c2'); dot(mx - 3, 117, 2.2, '#e3d29a'); dot(mx + 3.5, 123, 1.7, '#e3d29a')
-    line(285, 96, 285, 178, dark, 5); line(254, 140, 318, 140, dark, 5)
-    const cw = Math.sin(phase * 1.6) * 2
-    poly([246, 93, 256, 93, 253 + cw, 150, 246, 168], '#6e4a5d')
-    poly([325, 93, 315, 93, 318 - cw, 150, 325, 168], '#6e4a5d')
-    box(246, 181, 79, 6, '#4a4560', 3) // 窗台
-    poly([262, 184, 314, 184, 300, 470, 198, 470], 'rgba(190,215,255,.055)') // 月光束
-    // —— 画框(4)：金框/山景/飞鸟，山峰位置为异常特征 ——
-    box(256, 222, 68, 61, 'rgba(0,0,0,.35)', 3)
-    box(253, 219, 68, 61, '#8a6a42', 3); box(257, 223, 60, 53, '#e8c49a')
-    let pg = c.createLinearGradient(0, 226, 0, 274)
-    pg.addColorStop(0, '#7d86b8'); pg.addColorStop(1, '#594971')
-    box(260, 226, 54, 48, pg)
-    dot(298, 239, 8, accent); dot(298, 239, 11, 'rgba(248,164,131,.25)')
-    poly([260, 274, 282, 248, 314, 274], '#5d7d8c')
-    const peak = changed(4) ? 298 : 276
-    poly([260, 274, peak, 236, 314, 274], '#89c4c6')
-    poly([peak - 5, 243, peak, 236, peak + 5, 243, peak, 246], ink) // 雪顶
-    for (let i = 0; i < 3; i++) { // 飞鸟
-        const bx = 268 + i * 13 + Math.sin(phase * .9 + i) * 2, by = 234 + (i % 2) * 5
-        line(bx - 3.4, by, bx, by - 2.2, dark, 1.4); line(bx, by - 2.2, bx + 3.4, by, dark, 1.4)
-    }
-    // —— 盆栽(1)：叶簇轻摇，缺叶为异常特征 ——
-    c.save(); c.globalAlpha = .3; c.beginPath(); c.ellipse(56, 388, 30, 6, 0, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.restore()
-    for (let i = -1; i <= 1; i++) {
-        if (changed(1) && i === 1) continue
-        const lx = 56 + i * 19, ly = 309 + Math.abs(i) * 12
-        line(56, 360, lx, ly + 4, '#6e9a5e', 3.4)
-        c.save(); c.translate(lx, ly); c.rotate(i * .55 + Math.sin(phase * 1.7 + i * 2) * .07); c.scale(1, .58)
-        dot(0, 0, 13, '#79af84'); dot(-5, -4, 7, '#a2cf8b'); c.restore()
-        c.save(); c.translate(lx + 6, ly + 9); c.rotate(i * .8 + .5 + Math.sin(phase * 2 + i) * .08); c.scale(1, .5)
-        dot(0, 0, 8.5, '#5d9468'); c.restore()
-    }
-    poly([32, 344, 80, 344, 73, 384, 39, 384], '#c97e52')
-    box(29, 338, 54, 11, '#e19765', 4)
-    line(38, 362, 74, 362, 'rgba(90,45,25,.4)', 3); line(41, 374, 71, 374, 'rgba(90,45,25,.3)', 2.4)
-    // —— 行李箱(5)：拉杆/绑带/贴纸/滚轮，颜色为异常特征 ——
-    c.save(); c.globalAlpha = .3; c.beginPath(); c.ellipse(272, 404, 44, 6, 0, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.restore()
-    line(264, 330, 264, 348, '#b9c8d5', 3.4); line(281, 330, 281, 348, '#b9c8d5', 3.4)
-    box(257, 324, 31, 8, ink, 4)
-    box(232, 345, 81, 54, changed(5) ? '#c8a855' : '#68979a', 9)
-    for (let x = 240; x < 310; x += 10) line(x, 349, x, 395, 'rgba(0,0,0,.13)', 2.4)
-    for (let x of [247, 298]) { box(x, 345, 5, 54, dark); dot(x + 2, 401, 4.4, dark) }
-    box(266, 366, 13, 10, '#d8b36a', 2); dot(272, 371, 2.2, dark) // 锁扣
-    dot(258, 358, 4.6, '#ff8fab'); label('✈', 258, 358, 7, ink) // 旅行贴纸
-    if (changed(5)) poly([286,351,295,359,286,367,277,359], '#fff2ab')
-    box(284, 382, 15, 9, '#fff2ab', 2); line(287, 386, 296, 386, '#b03a2e', 1.6)
-    // —— 地毯(6)：双层边框/流苏，圆点个数为异常特征 ——
-    box(65, 425, 195, 49, '#a34a4e', 24)
-    box(72, 431, 181, 37, '#c25e5a', 18)
-    box(80, 436, 165, 27, '#ecaa77', 13)
-    for (let i = 0; i < 9; i++) { dot(88 + i * 18.5, 434.5, 1.8, '#ffd9a0'); dot(88 + i * 18.5, 464.5, 1.8, '#ffd9a0') }
-    for (let i = 0; i < (changed(6) ? 4 : 5); i++) {
-        dot(98 + i * 32, 449, 8, '#984650'); ring(98 + i * 32, 449, 8, 'rgba(255,217,160,.5)', 1.4)
-    }
-    for (let i = 0; i < 5; i++) { line(63, 432 + i * 9, 55, 434 + i * 9, '#c98a6a', 2); line(262, 432 + i * 9, 270, 434 + i * 9, '#c98a6a', 2) }
+    exhibitAt(2,()=>{
+        // —— 门：门框/木纹/嵌板/猫眼/把手/门缝光 + 门牌(2) ——
+        box(118, 152, 128, 218, '#191827', 8)
+        let dg = c.createLinearGradient(128, 0, 236, 0)
+        dg.addColorStop(0, '#7c4741'); dg.addColorStop(.5, '#9a5a52'); dg.addColorStop(1, '#74413c')
+        box(128, 160, 108, 210, dg, 5)
+        for (let x = 140; x < 232; x += 13) line(x, 164, x, 366, 'rgba(60,25,20,.18)', 2)
+        box(140, 226, 84, 58, 'rgba(0,0,0,.14)', 6); box(146, 232, 72, 46, 'rgba(255,220,190,.07)', 5)
+        box(140, 298, 84, 56, 'rgba(0,0,0,.14)', 6); box(146, 304, 72, 44, 'rgba(255,220,190,.07)', 5)
+        dot(182, 176, 4.5, '#2b2118'); dot(180.5, 174.5, 1.6, '#ffe9b0') // 猫眼
+        box(159, 187, 47, 27, dark, 6)
+        ring(182, 200, 15, 'rgba(248,164,131,.35)', 1.5)
+        ;[[164, 192], [200, 192], [164, 209], [200, 209]].forEach(p => dot(p[0], p[1], 1.6, '#8c8578'))
+        label(changed(2) ? '13' : '12', 182, 201, 17, accent, 'center', 40, true)
+        dot(216, 285, 6, '#d8b36a'); line(216, 285, 202, 289, '#d8b36a', 4); dot(216, 298, 2.4, '#2b2118')
+        c.save(); c.globalAlpha = .45 + .3 * Math.sin(phase * 3.1)
+        box(132, 365, 100, 3.4, '#ffca7a', 2); c.restore() // 门缝光呼吸
+    })
+    exhibitAt(3,()=>{
+        // —— 吊灯(3)：摇摆吊线 + 光晕闪烁 + 灯罩颜色为异常特征 ——
+        const sway = Math.sin(phase * 1.35) * 3
+        let lg = c.createRadialGradient(182 + sway, 122, 4, 182 + sway, 122, 96)
+        lg.addColorStop(0, 'rgba(255,226,150,' + (.34 * flick) + ')'); lg.addColorStop(1, 'rgba(255,226,150,0)')
+        dot(182 + sway, 122, 96, lg)
+        line(182, 65, 182 + sway, 94, ink, 2)
+        dot(182 + sway, 122, 13, '#fff2ab')
+        poly([150 + sway, 123, 165 + sway, 92, 199 + sway, 92, 214 + sway, 123], changed(3) ? '#86d4cb' : accent)
+        line(165 + sway, 92, 199 + sway, 92, 'rgba(0,0,0,.25)', 3)
+        for (let i = -1; i <= 1; i++) line(182 + sway + i * 12, 94, 182 + sway + i * 19, 121, 'rgba(0,0,0,.16)', 2)
+        if (changed(3)) line(159 + sway, 115, 205 + sway, 115, '#24515c', 5)
+        for (let i = 0; i < 4; i++) dot(206 + sway, 126 + i * 6, 1.7, '#cbb8a0') // 拉绳
+    })
+    exhibitAt(0,()=>{
+        // —— 挂钟(0)：刻度/数字/摆锤摆动，分针方向为异常特征 ——
+        line(61, 166, 61 + Math.sin(phase * 2.3) * 13, 196, '#8c8578', 2.4)
+        dot(61 + Math.sin(phase * 2.3) * 13, 199, 7, '#c8a855'); dot(61 + Math.sin(phase * 2.3) * 13, 199, 3, '#8a6a2a')
+        dot(64, 143, 32, 'rgba(0,0,0,.35)')
+        dot(61, 140, 32, '#3a2e28'); dot(61, 140, 28, '#f3ead2')
+        for (let i = 0; i < 12; i++) {
+            const a = i * Math.PI / 6
+            line(61 + Math.sin(a) * 23, 140 - Math.cos(a) * 23, 61 + Math.sin(a) * 26.5, 140 - Math.cos(a) * 26.5, '#6b5a48', i % 3 ? 1.4 : 2.6)
+        }
+        label('12', 61, 124, 9, '#6b5a48'); label('6', 61, 157, 9, '#6b5a48')
+        line(61, 140, 61, 118, dark, 3)
+        line(61, 140, changed(0) ? 44 : 78, 140, dark, 4)
+        dot(61, 140, 3.4, accent)
+    })
+    exhibitAt(7,()=>{
+        // —— 窗户(7)：夜空/星/屋顶剪影/窗帘，月亮位置为异常特征 ——
+        box(249, 93, 73, 90, '#241f33', 4)
+        let ng = c.createLinearGradient(0, 100, 0, 176)
+        ng.addColorStop(0, '#2c4470'); ng.addColorStop(1, '#557495')
+        box(256, 100, 59, 76, ng)
+        for (let i = 0; i < 12; i++) {
+            c.save(); c.globalAlpha = .35 + .55 * Math.abs(Math.sin(phase * 1.8 + i * 1.7))
+            dot(261 + (i * 37) % 50, 106 + (i * 23) % 52, i % 3 ? 1 : 1.7, ink); c.restore()
+        }
+        poly([256, 176, 272, 158, 288, 176, 300, 162, 315, 176], '#22304a') // 远处屋顶
+        const mx = changed(7) ? 269 : 303
+        let mg = c.createRadialGradient(mx, 120, 2, mx, 120, 26)
+        mg.addColorStop(0, 'rgba(255,244,194,.55)'); mg.addColorStop(1, 'rgba(255,244,194,0)')
+        dot(mx, 120, 26, mg)
+        dot(mx, 120, 9, '#fff4c2'); dot(mx - 3, 117, 2.2, '#e3d29a'); dot(mx + 3.5, 123, 1.7, '#e3d29a')
+        line(285, 96, 285, 178, dark, 5); line(254, 140, 318, 140, dark, 5)
+        const cw = Math.sin(phase * 1.6) * 2
+        poly([246, 93, 256, 93, 253 + cw, 150, 246, 168], '#6e4a5d')
+        poly([325, 93, 315, 93, 318 - cw, 150, 325, 168], '#6e4a5d')
+        box(246, 181, 79, 6, '#4a4560', 3) // 窗台
+        poly([262, 184, 314, 184, 300, 470, 198, 470], 'rgba(190,215,255,.055)') // 月光束
+    })
+    exhibitAt(4,()=>{
+        // —— 画框(4)：金框/山景/飞鸟，山峰位置为异常特征 ——
+        box(256, 222, 68, 61, 'rgba(0,0,0,.35)', 3)
+        box(253, 219, 68, 61, '#8a6a42', 3); box(257, 223, 60, 53, '#e8c49a')
+        let pg = c.createLinearGradient(0, 226, 0, 274)
+        pg.addColorStop(0, '#7d86b8'); pg.addColorStop(1, '#594971')
+        box(260, 226, 54, 48, pg)
+        dot(298, 239, 8, accent); dot(298, 239, 11, 'rgba(248,164,131,.25)')
+        poly([260, 274, 282, 248, 314, 274], '#5d7d8c')
+        const peak = changed(4) ? 298 : 276
+        poly([260, 274, peak, 236, 314, 274], '#89c4c6')
+        poly([peak - 5, 243, peak, 236, peak + 5, 243, peak, 246], ink) // 雪顶
+        for (let i = 0; i < 3; i++) { // 飞鸟
+            const bx = 268 + i * 13 + Math.sin(phase * .9 + i) * 2, by = 234 + (i % 2) * 5
+            line(bx - 3.4, by, bx, by - 2.2, dark, 1.4); line(bx, by - 2.2, bx + 3.4, by, dark, 1.4)
+        }
+    })
+    exhibitAt(1,()=>{
+        // —— 盆栽(1)：叶簇轻摇，缺叶为异常特征 ——
+        c.save(); c.globalAlpha = .3; c.beginPath(); c.ellipse(56, 388, 30, 6, 0, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.restore()
+        for (let i = -1; i <= 1; i++) {
+            if (changed(1) && i === 1) continue
+            const lx = 56 + i * 19, ly = 309 + Math.abs(i) * 12
+            line(56, 360, lx, ly + 4, '#6e9a5e', 3.4)
+            c.save(); c.translate(lx, ly); c.rotate(i * .55 + Math.sin(phase * 1.7 + i * 2) * .07); c.scale(1, .58)
+            dot(0, 0, 13, '#79af84'); dot(-5, -4, 7, '#a2cf8b'); c.restore()
+            c.save(); c.translate(lx + 6, ly + 9); c.rotate(i * .8 + .5 + Math.sin(phase * 2 + i) * .08); c.scale(1, .5)
+            dot(0, 0, 8.5, '#5d9468'); c.restore()
+        }
+        poly([32, 344, 80, 344, 73, 384, 39, 384], '#c97e52')
+        box(29, 338, 54, 11, '#e19765', 4)
+        line(38, 362, 74, 362, 'rgba(90,45,25,.4)', 3); line(41, 374, 71, 374, 'rgba(90,45,25,.3)', 2.4)
+    })
+    exhibitAt(5,()=>{
+        // —— 行李箱(5)：拉杆/绑带/贴纸/滚轮，颜色为异常特征 ——
+        c.save(); c.globalAlpha = .3; c.beginPath(); c.ellipse(272, 404, 44, 6, 0, 0, Math.PI * 2); c.fillStyle = '#000'; c.fill(); c.restore()
+        line(264, 330, 264, 348, '#b9c8d5', 3.4); line(281, 330, 281, 348, '#b9c8d5', 3.4)
+        box(257, 324, 31, 8, ink, 4)
+        box(232, 345, 81, 54, changed(5) ? '#c8a855' : '#68979a', 9)
+        for (let x = 240; x < 310; x += 10) line(x, 349, x, 395, 'rgba(0,0,0,.13)', 2.4)
+        for (let x of [247, 298]) { box(x, 345, 5, 54, dark); dot(x + 2, 401, 4.4, dark) }
+        box(266, 366, 13, 10, '#d8b36a', 2); dot(272, 371, 2.2, dark) // 锁扣
+        dot(258, 358, 4.6, '#ff8fab'); label('✈', 258, 358, 7, ink) // 旅行贴纸
+        if (changed(5)) poly([286,351,295,359,286,367,277,359], '#fff2ab')
+        box(284, 382, 15, 9, '#fff2ab', 2); line(287, 386, 296, 386, '#b03a2e', 1.6)
+    })
+    exhibitAt(6,()=>{
+        // —— 地毯(6)：双层边框/流苏，圆点个数为异常特征 ——
+        box(65, 425, 195, 49, '#a34a4e', 24)
+        box(72, 431, 181, 37, '#c25e5a', 18)
+        box(80, 436, 165, 27, '#ecaa77', 13)
+        for (let i = 0; i < 9; i++) { dot(88 + i * 18.5, 434.5, 1.8, '#ffd9a0'); dot(88 + i * 18.5, 464.5, 1.8, '#ffd9a0') }
+        for (let i = 0; i < (changed(6) ? 4 : 5); i++) {
+            dot(98 + i * 32, 449, 8, '#984650'); ring(98 + i * 32, 449, 8, 'rgba(255,217,160,.5)', 1.4)
+        }
+        for (let i = 0; i < 5; i++) { line(63, 432 + i * 9, 55, 434 + i * 9, '#c98a6a', 2); line(262, 432 + i * 9, 270, 434 + i * 9, '#c98a6a', 2) }
+    })
     // —— 浮尘 + 扫描线 + 暗角 ——
     for (let i = 0; i < 15; i++) {
         c.save(); c.globalAlpha = .16 + .14 * Math.sin(phase * 1.4 + i * 2.1)
@@ -571,7 +666,7 @@ function liftOverlay() {
 // 取景器与灯号不读取 bad/second，原图和现场上沿等高，永远避开吊灯与星座。
 function monitor(status) {
     const tint=['#ffbd94','#96e6e0','#dcc4ff'][S.gallery||0]
-    const area=['原始房间','海底馆','观星台'][S.gallery||0]
+    const area=(S.arrangement===1?['错位房间','深潜侧舱','观星侧台']:['原始房间','海底馆','观星台'])[S.gallery||0]
     box(13,51,334,30,'#0d1020',6)
     label(area,25,66,14,tint,'left',68,true)
     label(status,180,66,14,ink,'center',158,true)
@@ -615,9 +710,16 @@ function peekLeft() {
 
 function extras() {
     let t = todayInfo(), db = S.dailyBest
+    btn('错位展厅 · 双异常',374,()=>{
+        startMode({twin:true,arrangement:1,last:'错位展厅 · 请重记八件物件'})
+        log('错位展厅：三馆更换取景布局，两处变化都要找出。')
+        fxTrack('start',{mode:'alternate'})
+    },18,159,false,34)
+    btn('传说图册 '+loreCount()+'/6',374,()=>{S.loreOpen=true;S.active=true},183,159,false,34)
+    const arrangement=Math.floor((Date.now()+28800000)/86400000)%2===0?1:0
     row([
         ['双重异常 · 两处在动', () => { startMode({ twin: true, last: '两处变化都要找出' }); log('双重异常模式：它这次模仿了两处。'); fxTrack('start', { mode: 'twin' }) }],
-        ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { const rng = dailyRandom('底片' + t.key); startMode({ daily: t.key, seq: dailySeq(t.key), baseMasks: negatives(n => Math.floor(rng() * n)), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key + '：全员同题，同一部电梯。'); fxTrack('start', { mode: 'daily' }) }]
+        ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { const rng = dailyRandom('底片' + t.key); startMode({ daily: t.key, arrangement, seq: dailySeq(t.key), baseMasks: negatives(n => Math.floor(rng() * n)), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key + '：全员同题，同一部电梯。'); fxTrack('start', { mode: 'daily' }) }]
     ], 538)
 }
 
@@ -689,7 +791,7 @@ function endGame() {
     if (!S.hp) fxBuzz(); else vBurst(180, 240, accent, 26)
     fxTrack('finish', { score: S.score, correct, mode: S.daily ? 'daily' : S.twin ? 'twin' : 'normal' })
     fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 答对 ' + correct + '/12', '最高连对 ' + (S.bestStreak || 0) + ' · 灯油剩 ' + S.hp, S.daily ? '每日挑战 ' + S.daily : S.twin ? '双重异常模式' : '普通模式'])
-    const frags = Math.min(6, Math.ceil(S.i / 2)),
+    const frags = Math.min(6, Math.floor(S.i / 2)),
         story = S.hp
             ? '第十二次开门，门牌是 12，走廊尽头有天光。守夜人在身后数着灯油，说：“下次，它会模仿得更像。”'
             : '最后一格灯油熄灭时，房间安静下来。下一位住户推门进来，会看见八件陈设——其中一件，是你。'
@@ -724,6 +826,7 @@ function resolve(ok, timedOut, picked = -2) {
     S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') +
         (ids.length ? ids.map(id => exhibits[gallery][id]).join('和') + '变了' : '房间如常') + '——' + clues.join(' / ');
     log('第' + (++S.i) + '站 ' + S.last);
+    if(S.i%2===0)saveLore();
     S.deadline = 0;
     S.clockLeft = 0;
     S.doorUntil = 0;
@@ -794,6 +897,7 @@ function guess(i) {
 }
 
 function tick() {
+    if(S.loreOpen)return
     const now = Date.now();
     if (S.review) return;
     resumeClock(now);
@@ -809,6 +913,8 @@ function tick() {
 }
 
 function play() {
+    if (S.loreOpen)return loreAlbum()
+    places=exhibitPositions()
     if (S.review) return reviewRound();
     resumeClock();
     const opening = doorLeft() > 0;
