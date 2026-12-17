@@ -88,3 +88,52 @@ function diary() {
 diary()
 console.log('日记 · 双页净变化、两篇回响、寄信换页与旧档通过')
 
+function lineage() {
+    const result = (s) => '产'+s.g+' 丁'+s.p+' 望'+s.r+' 香'+s.f
+    let yes = 0, no = 0
+    for (let seed=0; seed<48; seed++) {
+        const g = launch('我死后成了祖宗',seed)
+        g.tap(439)
+        const s = g.s, k = s.kids[0]
+        k.skill = seed % 6
+        k.t = seed % 3
+        Object.assign(s,{i:6,w:seed%4,legacy:seed%3+1,ally:seed%3,trade:0,chain:3,
+            g:17,p:6,r:8,f:4,work:{job:0,name:'河港商号'},books:seed%2?[Math.floor(k.skill/2)]:[],
+            mentor:{name:'上一代',skill:k.skill^1},wishes:[{job:k.t,name:'旧愿',due:6}]})
+        g.resume()
+        const natural = g.line(' 丁',402)
+        g.tap(402)
+        const roll = g.seed, before = copy(g.s)
+        g.redraw();g.redraw()
+        assert.equal(g.seed,roll,'预览不可偷掷听劝骰')
+        assert.deepEqual(copy(g.s),before,'预览不可先兑现投资、合著或心愿')
+        const free = seed%4===0
+        const y = free ? 568 : seed%2 ? 402 : 457
+        const accepted = g.line(free?'顺志后':'听劝后',y)
+        const refused = g.line('没听劝')
+        assert(accepted && refused && natural,'选人、听劝与拒绝三处应有明账')
+        g.tap(y)
+        const followedOwnWish = g.s.trade === k.t
+        if (free) {
+            assert(natural.includes('产'+g.s.g+' 丁'+g.s.p))
+            assert.equal(g.s.halls[k.t],'旧愿')
+        } else if (followedOwnWish) no++
+        else yes++
+        const shown = !free && followedOwnWish ? refused : accepted
+        assert(shown.includes(result(g.s)),shown+' 应匹配 '+result(g.s))
+    }
+    assert(yes && no)
+    const g = launch('我死后成了祖宗')
+    g.tap(439)
+    Object.assign(g.s,{g:1,p:2,w:1,f:0,sel:0})
+    g.s.kids[0]={name:'沈长川',t:1} // 旧档没有手艺
+    g.resume()
+    assert(g.line('失宅',568) && g.line('香火不足',402))
+    g.tap(402)
+    assert.equal(g.s.i,0)
+    g.tap(568)
+    assert.equal(g.s.end[0],'旧宅易主')
+}
+lineage()
+console.log('祖宗 · 顺志、听劝和拒绝逐项对账，失宅预警、旧档与预览无副作用通过')
+
