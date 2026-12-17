@@ -37,6 +37,10 @@ try{
  run('tests/play-browser-resize.js')
  run('tests/play-native-audio.js')
  run('tests/cloud-races.js')
+ run('tests/craft-round3.js')
+ run('tests/mystery-round3.js')
+ run('tests/story-round3.js')
+ run('tests/social-round3.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})

@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。'
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -27,6 +27,7 @@ const dreamLines = [
 const obeyLines = ['孩儿记下了，祖宗放心。', '醒来便照梦里说的去做。', '对着牌位磕了个头：听祖宗的。']
 const disobeyLines = ['祖宗，时代变了。', '梦是好梦，可我有我的路。', '您那套，搁现在行不通啦。', '先斩后奏，回来再烧纸赔罪。']
 const endingNotes = {
+    '三堂同春':'商会出资，义塾开门，义仓的米煮成了入学饭。那些没走成的路，晚辈都走到了。',
     '三卷传世':'水渠、书坊与医车都留了下来。三卷家书，已经传到了沈家门外。',
     '旧宅易主': '族谱批注：田契易手那日，牌位被请进祠堂角落。香火未断，只是换了人家。',
     '百年世家': '族谱批注：十二代人，一块祖田。族谱合上时，满堂儿孙齐声喊了一声祖宗。',
@@ -82,6 +83,69 @@ function talent(k,job){
     }
     S.mentor={name:k.name,skill:s}
 }
+// 托梦改变的是职业，不是志向。往后两代里，只有后人自愿择业才能接下心愿。
+const halls = ['商会','义塾','义仓']
+function hallBonus(id, ally = S.ally) {
+    const value = [4,3,2][id] + (ally === id ? [2,2,1][id] : 0)
+    return {value, label: ['求学家产','务农声望','旱年人丁'][id] + '+' + value}
+}
+function patronage(job) {
+    for (const id of [0,1,2]) {
+        if (!S.halls?.[id] || ![job === 1, job === 2, S.w === 1][id]) continue
+        const bonus = hallBonus(id)
+        S[['g','r','p'][id]] += bonus.value
+        log(halls[id] + (S.ally === id ? '与' + houses[id] : '') + ' · ' + bonus.label)
+    }
+}
+function promiseFor(job) {
+    return S.wishes?.find(w => w.job === job)
+}
+function inheritWish(k, job, cost) {
+    const wishes = []
+    for (const w of S.wishes || []) {
+        if (!cost && job === w.job) {
+            S.halls = S.halls || {}
+            S.halls[job] = w.name
+            S.g += 3
+            log(k.name + '替' + w.name + '圆愿，立' + halls[job] + ' · 家产+3，往后' + hallBonus(job).label)
+            floatText('圆愿 · ' + halls[job] + '落成')
+        } else if (S.i >= w.due) log(w.name + '未竟的心愿 · ' + jobs[w.job])
+        else wishes.push(w)
+    }
+    if (job !== k.t && S.i < 11 && !S.halls?.[k.t] && !wishes.some(w => w.job === k.t)) {
+        const due = Math.min(S.i + 2, 11)
+        wishes.push({name:k.name, job:k.t, due})
+        log(k.name + '仍盼' + jobs[k.t] + '。最晚第' + (due + 1) + '代，后人顺其自然可立' + halls[k.t] + '。')
+    }
+    S.wishes = wishes
+}
+function grantLastChance(kids, i) {
+    const due = (S.wishes || []).filter(w => w.due === i).map(w => w.job)
+    for (const job of due) {
+        if (kids.some(k => k.t === job)) continue
+        // 只在最后一代补缺；保留其他到期志向和所有手艺/合著搭档。
+        const spare = kids.find((k, j) => !due.includes(k.t) || kids.some((b, n) => j !== n && k.t === b.t))
+        if (spare) spare.t = job
+    }
+    return kids
+}
+function familyLedger() {
+    box(14, 546, 332, 76, 'rgba(24,16,18,.72)', 14)
+    const legacy = S.legacy ? decreeRows[S.legacy - 1][0] : '祖训未立'
+    const trade = S.trade == null ? '同行三代得传家宝' : jobs[S.trade] + '传' + (S.chain || 1) + '代' +
+        (S.chain >= 3 ? '·再传−14' : S.work ? '·转行兑现' : '')
+    label(legacy + ' · ' + trade + (S.relics ? ' · 宝物' + S.relics + '件' : ''), 180, 560, 12.5, ink)
+    const wishes = S.wishes || []
+    wishes.forEach((w, i) => {
+        label(w.name + '盼' + jobs[w.job] + ' · 选「愿」顺其自然立' + halls[w.job] + ' · 剩' + (w.due + 1 - S.i) + '代',
+            180, 582 + i * 22, 13, accent, 'center', 318, true)
+    })
+    if (!wishes.length) label(S.i === 11 ? '最后一代 · 家产和人丁都要保住' : '听劝改行后，子孙有两代机会替长辈圆愿', 180, 582, 12.5, dim)
+    if (wishes.length < 2) {
+        const built = halls.map((h,i) => S.halls?.[i] ? h + '·' + hallBonus(i).label : '').filter(Boolean)
+        label(built.length ? built.join('  ') : '圆愿可立商会、义塾或义仓，世代受益', 180, 604, 12, dim)
+    }
+}
 function heirs(i, t) {
     const bag=[0,1,2,3,4,5]
     for(let j=5;j>0;j--){const k=rnd(j+1);[bag[j],bag[k]]=[bag[k],bag[j]]}
@@ -91,10 +155,11 @@ function heirs(i, t) {
         bag.splice(bag.indexOf(needed),1);bag.splice(pos,0,needed)
 
     }
-    return [0, 1, 2].map((_, j) => ({
+    const kids = [0, 1, 2].map((_, j) => ({
         name: '沈' + '长安明月照松山春风又一年' [i] + pick(['禾宁川', '秋棠溪', '远舟白'][j]),
         skill:bag[j],t: rnd(3) ? rnd(3) : t
     }))
+    return i ? grantLastChance(kids,i) : kids
 }
 
 function fresh() {
@@ -458,7 +523,8 @@ function drawHeirCard(k, i, y) {
     dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
     avatar(50, y + 23 + Math.sin(T * 2.4 + i * 2) * 1.4, 16.5, heirSeed(k, S.i), i === 1 ? 1 : 0);
     const match=S.mentor&&k.skill===(S.mentor.skill^1)
-    label(k.name+(k.skill==null?'':' · '+crafts[k.skill][0])+(match?' ★':''),76,y+15,15,match?accent:ink,'left',143,true);
+    const wish = promiseFor(k.t)
+    label(k.name+(k.skill==null?'':' · '+crafts[k.skill][0])+(match?' ★':'')+(wish?' 愿':''),76,y+15,15,match||wish?accent:ink,'left',143,true);
     label(k.skill==null?traits[k.t]:crafts[k.skill][1], 76, y + 33, 12, dim, 'left', 148);
     jobIcon(238, y + 23, 13, k.t);
     bubble(297, y + 23, 78, wishLines[k.t], false);
@@ -478,7 +544,10 @@ function drawDreamRow(j, y) {
         line(40, y + 30, 60, y + 16, '#4a6e3a', 2)
     } else jobIcon(50, y + 23, 14, j);
     label(last ? '顺其自然 · ' + jobs[S.kids[S.sel].t] : '托梦 · ' + jobs[j], 76, y + 15, 16, ink, 'left', 178, true);
-    label(last ? '按本人志向择业，不花香火' : dreamLines[j][S.i % 3], 76, y + 33, 12, dim, 'left', 180);
+    const t = S.kids[S.sel].t
+    const wish = promiseFor(t)
+    const benefit = wish ? '立' + halls[t] + ' · 往后' + hallBonus(t).label : '按本人志向择业，不花香火'
+    label(last ? benefit : dreamLines[j][S.i % 3], 76, y + 33, 12, last && wish ? accent : dim, 'left', 180);
     box(262, y + 11, 68, 24, afford ? 'rgba(248,206,120,.22)' : 'rgba(201,74,58,.3)', 12);
     label(last ? '免费' : afford ? '听劝 ' + obedience() * 10 + '%' : '香火不足', 296, y + 24, 11, afford ? accent : '#ffb0a0', 'center', 64, true)
 }
@@ -517,7 +586,7 @@ function kinship() {
         setFx('cards');
         log('第' + (S.i + 1) + '代 · 与' + houses[k] + '结亲，' + row[1] + '（' + row[2] + '）');
         toast('红线系定：' + houses[k])
-    }, y => drawInfoRow(row, k, y, (x, yy) => {
+    }, y => drawInfoRow(S.halls?.[k] ? [row[0], halls[k]+'加强 · '+hallBonus(k,k).label, row[2]] : row, k, y, (x, yy) => {
         if (k === 0) { // 船队
             poly([x - 14, yy + 8, x + 14, yy + 8, x + 8, yy + 15, x - 8, yy + 15], '#8a5a33');
             line(x, yy + 8, x, yy - 14, '#6e5136', 2.4);
@@ -541,6 +610,8 @@ function dream(j) {
     let job = cost && rnd(10) < obedience() ? j : k.t,
         obeyed = !cost || job === j;
     talent(k,job)
+    patronage(job)
+    inheritWish(k,job,cost)
     if (S.ally === 0 && job === 0) S.g += 5
     if (S.ally === 1) S.p += 2
     if (S.ally === 2 && S.w === 1) S.g += 6
@@ -589,7 +660,15 @@ function dream(j) {
     floatText(jobs[job] + ' · 家产' + S.g + ' 人丁' + S.p, accent);
     log('第' + (S.i + 1) + '代 · ' + weather[S.w] + '年。' + weatherStory[S.w][S.i % 3] + k.name + '（' + traits[k.t] + '）' + (cost ? (obeyed ? '听了托梦' : '没听劝：「' + line + '」') : '顺其自然') + '，选择了' + jobs[job] + '。家产' + S.g + '，人丁' + S.p + '，声望' + S.r + '，香火' + S.f + '。');
     toast(result + '「' + line + '」')
-    if (++S.i === 12 || S.g <= 0 || S.p <= 0) return finish(S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.books?.length===3?'三卷传世':S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家', endingNotes[S.g <= 0 || S.p <= 0 ? '旧宅易主' : S.books?.length===3?'三卷传世':S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p + ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') + '\n翻开本局记录，读一读沈氏族谱。')
+    if (++S.i === 12 || S.g <= 0 || S.p <= 0) {
+        const end = S.g <= 0 || S.p <= 0 ? '旧宅易主' :
+            halls.every((_, i) => S.halls?.[i]) ? '三堂同春' : S.books?.length === 3 ? '三卷传世' :
+            S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'
+        const built = halls.filter((h,i) => S.halls?.[i])
+        return finish(end, endingNotes[end] + '\n传承 ' + S.i + ' 代 · 家产 ' + S.g + ' · 人丁 ' + S.p +
+            ' · 声望 ' + S.r + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') +
+            (built.length ? '\n圆愿立业 · ' + built.join('、') : '') + '\n翻开本局记录，读一读沈氏族谱。')
+    }
     if (S.i % 3 === 0) S.decree = true;
     if(S.i%3===2&&!S.work)S.offer=true
     S.sel = -1;
@@ -653,12 +732,7 @@ function play() {
             setFx('sel');
             buzz()
         }, y => drawHeirCard(k, i, y)));
-        // 底部族谱信息条
-        box(14, 548, 332, 62, 'rgba(24,16,18,.72)', 14);
-        label(S.legacy ? '祖训 · ' + decreeRows[S.legacy - 1][0] : '祖训未立 · 每三代修订一次', 96, 568, 12.5, ink, 'center', 160, true);
-        label(S.trade != null ? jobs[S.trade] + '已传 ' + (S.chain || 1) + ' 代'+(S.chain>=3?' · 再传−14':S.work?' · 转行兑现':'') + (S.relics ? ' · 传家宝 ' + S.relics + ' 件' : '') : '行当未定 · 连传三代得传家宝', 96, 590, 12, dim, 'center', 170);
-        incense(292, 598, 7);
-        label('香火 ' + S.f, 292, 562, 12, '#ff9a5e', 'center', 80, true)
+        familyLedger()
     } else {
         let k = S.kids[S.sel];
         label(k.name + ' 正在梦中 · ' + traits[k.t] + '，' + wishLines[k.t], 180, 334, 13.5, dim, 'center', 330);
@@ -667,7 +741,9 @@ function play() {
         alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y)))
         btn('重选继承人', 490, () => { S.sel = -1; setFx('cards') })
         cardRow(545, () => dream(3), y => drawDreamRow(3, y))
-        if (S.ally != null) label(houses[S.ally] + '照拂中 · ' + jobs[S.trade] + '已传 ' + S.chain + ' 代', 180, 606, 12, dim)
+        const wish = promiseFor(k.t)
+        if (wish) label('顺志替' + wish.name + '圆愿 · 家产+3', 180, 606, 13, accent)
+        else if (S.ally != null) label(houses[S.ally] + '照拂中 · ' + jobs[S.trade] + '已传 ' + S.chain + ' 代', 180, 606, 12, dim)
     }
 }
 
@@ -860,7 +936,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])

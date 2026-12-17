@@ -2,7 +2,7 @@ const title = "全群只有一个正常人"
 const accent = '#d5b6ff',
     seats = 4,
     intro = '五轮匿名投票，人人揣着秘密任务。\n到底谁在装正常，谁是真·显眼包？',
-    help = '同机四人轮流传递，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓会公布票数、翻开全员任务，并点名本轮「最像正常人」的席位。\n揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
+    help = '同机四人轮流传递，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓会公布票数、翻开全员任务，并点名本轮「最像正常人」的席位。\n投票时可看其他人的历史牌位；默契派看下家，镜像派看上家。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
 
 function fresh() {
     return {}
@@ -217,6 +217,75 @@ function hostQuip(r, counts, rows) {
     return ['主持人：有人装得很像，有人已经露馅了。', '主持人：这一票投得，比剧本杀还刺激。', '主持人：正常人的面具，正在悄悄松动。'][r.round % 3]
 }
 
+// 以 A/B/C 三个固定牌位重现旧票；换牌或换席后重新选取参照对象。
+function voteTips(r) {
+    if (fx.clueView !== r || fx.clueRole !== r.role) {
+        fx.clueView = r
+        fx.clueRole = r.role
+        fx.clueData = rules.clues(r)
+    }
+    const {target,counts,lastChoice} = fx.clueData
+    const who = target>=0 ? (target+1)+'号' : '其他人'
+    const total = counts.reduce((sum,v)=>sum+v,0)
+    const key = (r.role||'').slice(0,3)
+    const goal = {
+        '孤胆派':'避开其他人', '双生派':'找一个搭子', '随大流':'猜唯一热门',
+        '冷门派':'找有人选的冷门', '均衡派':'估一估哪边人数适中',
+        '逆流派':'避开最高票', '默契派':'和'+who+'同选', '镜像派':'和'+who+'错开'
+    }[key] || '按任务投票'
+    return {
+        tip: lastChoice ? who+'上次选「'+lastChoice+'」 · '+goal : goal+' · '+(total?'只统计已揭晓的旧票':'先听听大家的理由'),
+        options: counts.map((c,i)=> 'ABC'[i]+' 位 · '+(total ? who+'旧票中有 '+c+'/'+total+' 投在这里' : r.round?'暂无可参考的旧票':'首轮 · '+goal))
+    }
+}
+
+// 只在公开揭晓后演算；其余人的投票不动，但联动得分也按同一规则重算。
+function trialVotes(r, rows, seat) {
+    const options = r.q[1], votes = rows.map(row=>options.indexOf(row.choice))
+    const shortList = ids => ids.slice(0,3).join('、')+'号'+(ids.length>3?'等'+ids.length+'人':'')
+    return options.map((o,i)=>{
+        const sim = votes.slice()
+        sim[seat] = i
+        const results = rows.map((row,j)=>rules.judge(row.task,j,sim))
+        const gain = [], loss = []
+        results.forEach(({scored},j)=>{
+            if (seat!==j && scored!==rows[j].scored) (scored?gain:loss).push(j+1)
+        })
+        const change = []
+        if (gain.length) change.push(shortList(gain)+'改得分')
+        if (loss.length) change.push(shortList(loss)+'不再得分')
+        return {...results[seat], original:votes[seat]===i, swing:change.join(' · ') || '其余席得分不变'}
+    })
+}
+
+function reviewVotes(r, rows) {
+    const i = fx.trialSeat, n = rows.length
+    const turn = d => {fx.trialSeat = (i+n+d)%n}
+    sky('#2e2145',54,165)
+    heading('换票试算',78)
+    label('只换一人的票，看看谁跟着翻盘 · 不改实分',180,105,13,dim)
+    btn('上一席',122,()=>turn(-1),18,84)
+    btn('下一席',122,()=>turn(1),258,84)
+    label((r.names?.[i] || (i+1)+'号')+' · '+rows[i].task,180,145,14,accent,'center',148,true)
+    label(qPolish[r.q[0]] || r.q[0],180,190,16,ink,'center',320,true)
+    label('原票 · '+rows[i].choice+'   '+(rows[i].scored?'+1':'未得分'),180,214,13,dim)
+    if (fx.trialFor!==r || fx.trialAt!==i) {
+        fx.trialFor=r
+        fx.trialAt=i
+        fx.trials=trialVotes(r,rows,i)
+    }
+    fx.trials.forEach(({scored,reason,original,swing},k)=>{
+        const y=231+k*82, col=optCols[k]
+        box(18,y,324,76,shade,12)
+        box(18,y,6,76,col,3)
+        label('ABC'[k]+' · '+r.q[1][k]+(original?'  ✓ 原票':''),34,y+16,15,col,'left',245,true)
+        label(scored?'+1':'未得分',328,y+16,14,scored?'#57d977':dim,'right',54,true)
+        label(reason,34,y+39,13,ink,'left',294)
+        label(swing,34,y+60,12,dim,'left',294)
+    })
+    btn('返回揭晓',488,()=>{fx.revealPage=Math.floor(i/4); delete fx.trialSeat})
+}
+
 function panel(r) {
     if (S.cover) return curtain()
     if (r.phase === 'lobby') {
@@ -237,12 +306,17 @@ function panel(r) {
     if (r.phase === 'reveal' || r.phase === 'end') {
         const finalRound = r.phase === 'end'
         let n = r.scores.length, data = revealData(r), counts = data.counts, rows = data.rows
+        const key = 'rev' + r.round + '-' + (r.deadline || 0) + '-' + (S.room || '')
+        if (fx.revealKey !== key) {
+            fx.revealKey = key; fx.revealPage = 0
+            delete fx.trialSeat
+            setFx(key)
+        }
+        if (fx.trialSeat != null) return reviewVotes(r, rows)
         sky('#2e2145', 54, 264)
         topBar(r)
         heading(finalRound ? '终轮揭晓' : '本轮揭晓', 104)
         label(hostQuip(r, counts, rows), 180, 128, 13, '#ffd166', 'center', 324)
-        const key = 'rev' + r.round + '-' + (r.deadline || 0)
-        if (fx.revealKey !== key) { fx.revealKey = key; fx.revealPage = 0; setFx(key) }
         let rp = anim(key, 1900)
         r.q[1].forEach((o, i) => {
             let y = 146 + i * 27, p = easeOut(clamp(rp * 1.7 - i * .14, 0, 1))
@@ -283,7 +357,10 @@ function panel(r) {
             const wait = Math.max(0, Math.ceil((r.handoff - Date.now() - (S.offset || 0)) / 1000))
             box(18, 431, 324, 46, shade, 14); label(wait + ' 秒后全员可推进下一轮', 180, 454, 14, dim)
         }
-        btn('查看全员记录', 488, () => openPage('本局记录'))
+        row([
+            ['换票试算', () => {fx.trialSeat = r.i>=start && r.i<start+4 ? r.i : start}],
+            ['查看全员记录', () => openPage('本局记录')]
+        ],488)
         return
     }
     // 投票阶段：圆桌 + 秘密任务翻牌 + 三张选项大卡
@@ -291,7 +368,7 @@ function panel(r) {
     topBar(r)
     let votedFn = i => S.local ? i < r.total : (i === r.i && r.voted)
     tableScene(r, 140, r.i, votedFn, 0)
-    let tkey = 'task' + (r.deadline || 0) + '-' + r.i
+    let tkey = 'task' + (r.deadline || 0) + '-' + r.i + '-' + r.role
     if (!fx[tkey]) setFx(tkey)
     let tp = easeOut(anim(tkey, 680))
     let roleName = (r.role || '').slice(0, 3), flavor = taskFlavor[roleName] || ['大桌专属', (r.role || '').split(' · ').pop()]
@@ -309,7 +386,8 @@ function panel(r) {
     fullRing(306, 300, 15, 'rgba(255,249,236,.2)', 4)
     ringArc(306, 300, 15, left / 180, left <= 30 ? '#ff5a76' : accent, 4)
     label(String(left), 306, 300, 11, left <= 30 ? '#ff5a76' : ink, 'center', 28, true)
-    label(r.total >= n ? '票齐了，马上开奖' : '还差 ' + (n - r.total) + ' 票，主持人已经在嗑瓜子了', 180, 324, 12, dim)
+    const tips = voteTips(r)
+    label(r.voted ? '还差 ' + (n-r.total) + ' 票揭晓' : tips.tip, 180, 324, 12, dim)
     if (!left) {
         label('时间到，没投票的自动缺席', 180, 360, 13, '#ff5a76')
         btn('结算本轮', 380, () => send('timeout'), 18, 324, true)
@@ -327,7 +405,7 @@ function panel(r) {
         paragraph('票已进箱，想反悔？门都没有。\n等其他人投完，马上翻牌揭晓。', 516)
     } else {
         if(r.redraw)btn('换一次秘密任务 · 整场仅一次',515,()=>send('redraw'))
-        r.q[1].forEach((s, i) => bigCard(s, ['选它的人，通常有点故事', '这一票，投的是态度', '别犹豫，犹豫就露馅'][i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
+        r.q[1].forEach((s, i) => bigCard(s, tips.options[i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
     }
 }
 
@@ -684,7 +762,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])

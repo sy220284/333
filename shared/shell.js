@@ -186,7 +186,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])

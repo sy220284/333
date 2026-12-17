@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。消耗两枚齿轮追查一次，集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。居民每季消耗粮食；每四季钟楼失窃一份库存。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，限两次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -27,6 +27,7 @@ function fresh() {
         clue: 0, culprit:rnd(3),keyOwner:rnd(3),reverse:!!rnd(2),excluded:[],
         pins: 3, // 拨针：点钟面推进消耗，每 20 秒恢复 1 枚
         pinAt: Date.now(),
+        factIds: [], interceptAt: 0, verified: null,
         thefts: 0, // 已发生的失窃次数，追查门控依据
         best: Math.max(keepBest, oldBest())
     }
@@ -49,6 +50,7 @@ function startMode(patch) {
 function regenPins() {
     if (S.pins === undefined) { S.pins = 3; S.pinAt = Date.now() } // 旧存档兼容
     if (S.thefts === undefined) S.thefts = S.clue || 0
+    if (!Array.isArray(S.factIds) || S.factIds.length !== S.clue) S.factIds = [0,1,2].slice(0,S.clue)
     if (S.best) keepBest = Math.max(keepBest, S.best)
     let add = Math.floor((Date.now() - (S.pinAt || Date.now())) / 20000)
     if (add > 0) {
@@ -68,10 +70,91 @@ const SUSPECTS = [
     { name: '老温', role: '钟表匠', col: '#c9a7eb', seed: 7, trait: '沉默寡言，袖口有机油香' }
 ]
 const confessions = ['阿穗给荒年藏下了种粮，地窖长出了第一株麦苗。','阿澈把粮送往城外，失散的巡夜队跟着灯火回来了。','老温把居民遗失的回忆存进了停摆的钟里。']
+function keyFacts() {
+    const a = S.keyOwner ?? 0, dir = S.reverse ? 2 : 1
+    return {owners:[a,(a+dir)%3,(a+2*dir)%3], metal: (((S.culprit ?? 2)-a+3)*dir)%3}
+}
 function evidence(){
-    const k=S.culprit??2, a=S.keyOwner??0, names=SUSPECTS.map(s=>s.name)
-    const keys=['铜','银','铁'], dir=S.reverse?2:1
-    return [names[a]+'保管铜钥匙',names[(a+dir)%3]+'拿的是银钥匙','锁孔里留下了'+keys[((k-a+3)*dir)%3]+'屑']
+    const {owners,metal} = keyFacts()
+    return [SUSPECTS[owners[0]].name+'保管铜钥匙', SUSPECTS[owners[1]].name+'拿的是银钥匙',
+        '锁孔里留下了'+['铜','银','铁'][metal]+'屑']
+}
+function canIntercept() {
+    return S.q > 0 && S.q % 4 === 0 && S.q !== S.interceptAt && S.thefts > S.clue && S.clue < 3
+}
+function collect(intercept) {
+    // 触摸与自动换季可能在同一帧：先结算，不能按旧画面扣资源。
+    const q = S.q
+    tick()
+    if (S.end || q !== S.q || S.caseOpen) return
+    if (S.clue === 3) return toast('已经查清，粮仓已经封好')
+    if (S.thefts <= S.clue) return toast('尚无新痕迹，每四季失窃一次')
+    if (intercept) {
+        if (!canIntercept()) return toast('只能在失窃当季截查一次，旧案可用齿轮')
+        if (S.pins < 2) return toast('还需 ' + (2-S.pins) + ' 枚拨针，可等恢复或改用齿轮')
+        if (S.pins === 3) S.pinAt = Date.now()
+        S.pins -= 2
+        S.interceptAt = q
+    } else {
+        if (S.g < 2) return toast('需要两枚齿轮开地窖锁')
+        S.g -= 2
+        if (S.clue === 0) S.food += 2
+        if (S.clue === 1) S.g += 2
+    }
+    const id = (intercept ? [2,0,1] : [0,1,2]).find(id => !S.factIds.includes(id))
+    S.factIds.push(id)
+    S.clue++
+    if (S.clue === 1 && S.q === 4) S.time = Date.now()
+    if (S.clue === 3) {S.caseOpen=true;S.excluded=[];S.culprit=S.culprit??2}
+    const s = evidence()[id]
+    log('第' + q + '季 · ' + (intercept ? '截查' : '追查') + '：' + s)
+    V.clueAt = Date.now(); V.clueIdx = S.clue - 1
+    vBurst(180,112,'#ffd166',24)
+    toast(s)
+    fxSfx('good'); fxFloat('线索 ' + S.clue + '/3')
+    fxTrack('clue', {clue:S.clue, q, intercept:Number(intercept)})
+}
+function canInfer() {
+    return S.clue === 2 && S.factIds.includes(2) && !S.verified
+}
+function clearWitness(person) {
+    tick()
+    if (S.end || !canInfer()) return
+    // 仅用两条已公开事实推理；钥匙不匹配时，另两人的身份均未知。
+    const known = S.factIds.find(id => id !== 2), {owners,metal} = keyFacts()
+    const sameKey = known === metal
+    const ok = sameKey ? person !== owners[known] : person === owners[known]
+    let result = '未获奖励'
+    if (ok) {
+        if (S.pins < 3) {S.pins++; result = '拨针 +1'}
+        else {S.g++; result = '齿轮 +1'}
+    }
+    S.verified = {ok, result, reason:sameKey ? '钥匙与锁屑相符，另两人都可排除。' : '钥匙与锁屑不同，只能排除已知的持钥人。'}
+    log('推理：' + SUSPECTS[person].name + ' · ' + S.verified.reason + ' ' + result)
+    fxSfx(ok ? 'good':'bad')
+}
+function caseBook() {
+    heading('钟楼线索簿 · ' + S.clue + '/3',104)
+    const lines = evidence()
+    for (let i=0;i<3;i++) {
+        const id = S.factIds[i], y = 136 + i*48
+        box(18,y,324,42,shade,11)
+        label(id === undefined ? '未取得' : lines[id],180,y+21,16,id===undefined ? dim : ink)
+    }
+    if (canInfer()) {
+        label('铜、银、铁各一把。谁一定没开过锁？',180,306,16,ink,'center',320,true)
+        label('选一位，仅一次 · 正确补 1 针，满针换 1 齿轮',180,340,14,accent)
+        choices(SUSPECTS.map((s,i) => ['排除 ' + s.name, () => clearWitness(i)]),372)
+    } else if (S.verified) {
+        heading((S.verified.ok ? '推理成立' : '推理未成立') + ' · ' + S.verified.result,337)
+        paragraph(S.verified.reason,392)
+    } else if (S.clue === 3) {
+        paragraph(confessions[S.culprit ?? 2],343)
+    } else {
+        paragraph('追查 · 花 2 齿轮，优先查钥匙。第一条找回 2 粮，第二条退 2 齿轮。\n截查 · 失窃当季花 2 拨针，先查锁孔，无返还。\n若前两条里有锁屑，可在这里排除一人，答对补针。',310,300,15)
+    }
+    label(firstTheftPending() ? '首次失窃 · 时钟暂停' : '查阅期间小镇照常计时',180,540,13,dim)
+    btn('返回小镇',558,() => { S.caseBook = false },18,324,true)
 }
 function trial(){
     sky('#453d61')
@@ -105,7 +188,7 @@ const BUILD_TXT = [
 const V = { buildAt: [0, 0, 0], theftAt: 0, clueAt: 0, clueIdx: -1, seasonAt: 0, rewindAt: 0, parts: [] }
 const vProg = (t, dur) => t ? clamp((Date.now() - t) / dur, 0, 1) : 1
 const vEase = p => 1 - Math.pow(1 - p, 3)
-const vBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+const vBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function vBurst(x, y, col, n = 16) {
     for (let i = 0; i < n; i++) V.parts.push({ x, y, vx: (Math.random() - .5) * 180, vy: -Math.random() * 160 - 30, t: Date.now(), col })
     V.parts = V.parts.slice(-140)
@@ -429,7 +512,7 @@ function suspectBoard() {
     // 嫌疑人头像 + 线索板（底部空白带，只画不设点击区）
     box(14, 594, 332, 32, 'rgba(0,0,0,.34)', 10)
     if (!(S.thefts > 0)) { // 首局减负：失窃前嫌疑人不现形，先立预期
-        label('钟楼尚安 · 每四季会有一次失窃——留两枚齿轮，届时追查真凶', 180, 611, 12, dim, 'center', 316, true);
+        label('每四季失窃 · 留 2 齿轮追查或 2 拨针截查', 180, 611, 12, dim, 'center', 316, true);
         return
     }
     SUSPECTS.forEach((su, i) => {
@@ -449,8 +532,8 @@ function suspectBoard() {
         box(cx + (cw - sw) / 2, cy, sw, ch, open ? '#fff3d9' : shade, 5)
         if (sw > 18) {
             if (!open) label('?', cx + cw / 2, cy + ch / 2, 15, accent, 'center', 30, true)
-            else if (i === 0) { box(cx + 9, cy + 6, 20, 13, '#e8dcc0', 2); poly([cx + 9, cy + 6, cx + 19, cy + 14, cx + 29, cy + 6], '#c9b18c') }
-            else if (i === 1) { dot(cx + 19, cy + 12, 8, dark); line(cx + 19, cy + 12, cx + 19, cy + 17, ink, 2.4); line(cx + 19, cy + 12, cx + 24, cy + 15, accent, 2) }
+            else if (S.factIds[i] === 0) { box(cx + 9, cy + 6, 20, 13, '#e8dcc0', 2); poly([cx + 9, cy + 6, cx + 19, cy + 14, cx + 29, cy + 6], '#c9b18c') }
+            else if (S.factIds[i] === 1) { dot(cx + 19, cy + 12, 8, dark); line(cx + 19, cy + 12, cx + 19, cy + 17, ink, 2.4); line(cx + 19, cy + 12, cx + 24, cy + 15, accent, 2) }
             else vGear(cx + 19, cy + 12, 7, T * 2, '#b8862e')
         }
     }
@@ -459,13 +542,17 @@ function suspectBoard() {
     if (V.clueIdx >= 0 && cp < 1 && S.clue > V.clueIdx) {
         const e = vBack(clamp(cp * 3, 0, 1)), r = 30 * e
         c.globalAlpha = cp > .82 ? (1 - cp) / .18 : 1
+        c.save(); c.translate(0, 78)
         dot(56, 116, r + 5, 'rgba(0,0,0,.45)')
         c.strokeStyle = '#ffd166'; c.lineWidth = 3; c.beginPath(); c.arc(56, 116, r + 4, 0, Math.PI * 2); c.stroke()
-        vFace(56, 116, r, V.clueIdx, 1)
+        const id = S.factIds[V.clueIdx]
+        if (id === 2) vGear(56,116,Math.max(1, r*.85),T,'#ffd166')
+        else vFace(56,116,r,keyFacts().owners[id],1)
         box(96, 88, 168, 56, 'rgba(10,16,26,.88)', 12)
         poly([96, 108, 84, 116, 96, 124], 'rgba(10,16,26,.88)')
         label('证词 '+(V.clueIdx+1), 180, 104, 15, '#ffd166', 'center', 158, true)
-        label(evidence()[V.clueIdx], 180, 126, 12.5, ink, 'center', 158)
+        label(evidence()[id], 180, 126, 12.5, ink, 'center', 158)
+        c.restore()
         c.globalAlpha = 1
     }
 }
@@ -473,6 +560,7 @@ function suspectBoard() {
 function play() {
     if(S.caseOpen)return trial()
     regenPins()
+    if (S.caseBook) return caseBook()
     if(S.winding&&S.pins<3)return windClock()
     S.winding=false
     sky(SEASON_ART[S.q % 4].sky);
@@ -499,6 +587,7 @@ function play() {
     heading('第 ' + S.q + ' / 24 季 · ' + seasons[S.q % 4]);
     if (S.best) label('最佳评分 ' + S.best, 180, 326, 13, dim)
     btn('集市',100,()=>{S.market=true;fxSfx('click')},249,80,false,42)
+    if (!S.market) btn(canInfer() ? '推理奖针' : '线索簿 '+S.clue+'/3',100,() => {S.caseBook=true},14,89,canInfer(),42)
     if(S.market){
       box(8,252,344,356,dark)
       for (let j = 0; j < 10; j++) box(8 + j * 35, 252, 18, 16, j % 2 ? accent : '#e07f3a', 3)
@@ -517,7 +606,7 @@ function play() {
     if(S.winter){box(12,140,168,24,'rgba(10,16,26,.72)',10);label('漫长冬季 · 下一季 '+['春汛 +3粮','晒谷','商会 工坊加产','严冬 −6粮'][S.q%4],96,152,12,accent,'center',162,true)}
     function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
     if (firstTheftPending()) {
-        label(S.g >= 2 ? '钟已停 · 花 2 齿轮追查，或点钟稍后查' : '钟已停 · 点钟攒齿轮，或到集市换取',
+        label('钟已停 · 现有 ' + S.pins + ' 针 · 查案或点钟继续',
             180, 343, 14, '#ffd166', 'center', 322, true)
     } else label((S.pins?'点钟面推进 · 拨针 ':'点钟面上发条 · ') + '●'.repeat(S.pins) + '○'.repeat(3 - S.pins) + (S.pins < 3 ? ' · ' + pinWait() + ' 秒恢复' : '') + ' · 自动 ' + clamp(Math.ceil((S.time + 60000 - Date.now()) / 1000), 0, 60) + ' 秒', 180, 343, 14, dim)
     choices(['麦田', '工坊', '书院'].map((n, i) => [n + ' × ' + S.b[i] + '     扩建需 ' + (3 + S.b[i]) + ' 齿轮', () => {
@@ -537,48 +626,22 @@ function play() {
         else { box(38, cy - 10, 11, 20, '#33526e', 2); box(50, cy - 10, 11, 20, '#7a4a5e', 2); line(49, cy - 10, 49, cy + 10, ink, 2) }
         for (let j = 0; j < Math.min(6, S.b[i]); j++) dot(300 + j * 7, cy, 2.6, accent)
     })
+    const pending = S.clue < 3 && S.thefts > S.clue
+    if (canInfer()) label('左上线索簿可推理补针 · 第三条前有效',180,360,12,'#ffd166')
+    else if (canIntercept()) label(['追查找回 2 粮 · 截查先验锁孔，仅限本季','追查返还 2 齿轮 · 截查仅限本季','最后一次查证 · 截查仅限本季'][S.clue],180,360,12,'#ffd166')
     row([
-        [S.clue === 3 ? '真相已查清' : S.thefts > S.clue ? '追查 ' + S.clue + '/3 · 有新痕迹' : '追查 ' + S.clue + '/3 · 等失窃', () => {
-            if (S.clue === 3) return toast('已经查清，粮仓已经封好');
-            if (S.thefts <= S.clue) {
-                toast('还没有新的失窃痕迹，每四季失窃后才能追查');
-                fxBuzz();
-                return
-            }
-            if (S.g < 2) return toast('需要两枚齿轮开地窖锁');
-            S.g -= 2;
-            let s = evidence()[S.clue];
-            log(s);
-            S.clue++;
-            if (S.clue === 1) {
-                S.food += 2
-                if (S.q === 4) S.time = Date.now()
-            }
-            if (S.clue === 2) S.g += 2
-            if (S.clue === 3) {S.caseOpen=true;S.excluded=[];S.culprit=S.culprit??2}
-            V.clueAt = Date.now(); V.clueIdx = S.clue - 1
-            vBurst(180, 112, '#ffd166', 24)
-            toast(s)
-            fxSfx('good'); fxFloat('线索 ' + S.clue + '/3')
-            fxTrack('clue', { clue: S.clue, q: S.q })
-        }],
+        [S.clue === 3 ? '真相已明' : pending ? '追查·2齿轮' : '等待失窃', () => collect(false)],
+        [canIntercept() ? '截查·2拨针' : S.clue === 3 || S.q >= 20 ? '截查结束' : '截查·第' + (Math.floor(S.q/4)*4+4) + '季', () => collect(true)],
         ['回拨 × ' + S.back, () => {
             if (!S.prev || !S.back) return toast('没有可以回拨的时间');
             let b = S.back;
-            Object.assign(S, JSON.parse(S.prev));
-            S.market=false;S.back = b - 1;
-            S.time = Date.now();
-            delete S.prev;
+            // 清掉上一季快照里没有的新字段，防止截查/推理奖励穿越回拨。
+            S = {...JSON.parse(S.prev), history:S.history, market:false, caseBook:false, time:Date.now(), back:b-1};
             V.rewindAt = Date.now()
             fxSfx('click')
             log('钟针逆转了一季，阿澈揉了揉眼睛')
         }]
     ], 544)
-    // 追查放大镜 / 回拨逆时针图标
-    c.strokeStyle = accent; c.lineWidth = 3; c.beginPath(); c.arc(44, 562, 9, 0, Math.PI * 2); c.stroke()
-    line(51, 569, 59, 577, accent, 4)
-    c.strokeStyle = dim; c.lineWidth = 3; c.beginPath(); c.arc(210, 567, 10, Math.PI * .3, Math.PI * 1.7); c.stroke()
-    poly([200, 556, 210, 554, 204, 564], dim)
     suspectBoard()
 }
 
@@ -771,7 +834,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])

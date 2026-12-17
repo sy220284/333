@@ -1,7 +1,7 @@
 const title = "消失的第13层"
 const accent = '#f8a483',
     intro = '请记住十二楼的样子——每一件陈设。\n下一次开门，别相信自己的记忆。',
-    help = '这栋楼没有第十三层，可电梯总在十二楼停下。先记住原始房间：第 5、9 站切换到海底馆和观星台，会先给你看原图。每停一站，屋里至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒；回看原图前期 2 次、中期 1 次、后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片随站数解锁。'
+    help = '这栋楼没有第十三层，可电梯总在十二楼停下。每局底片不同，按本局原图记方向、形状和数量。第 5、9 站切换到海底馆和观星台，会先给你看原图。双重异常每馆从两处醒目变化逐渐转向两处细节，须都点中。普通和每日每站至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒，双重异常各加 6 秒；回看原图前期 2 次、中期 1 次、后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片随站数解锁。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -50,18 +50,6 @@ const mood = [
     '你听见门后有呼吸声——和你的重叠。',
     '最后一站。门后的人，也在等你判断。'
 ]
-// 异常揭示的恐怖描写（下标 = 物件序号 + 1，0 为一切如常）
-const revealText = [
-    '一切如常。可“如常”本身，就是它在模仿。',
-    '挂钟的指针指向了不存在的时刻。',
-    '盆栽少了一片叶子，切口还是新的。',
-    '门牌变成了 13。这栋楼根本没有十三层。',
-    '灯罩换了颜色，影子却还是旧的。',
-    '画里的山峰长高了，峰顶多了一个人影。',
-    '行李箱换了颜色，拉杆上还带着体温。',
-    '地毯上的圆点少了一个，像被谁抠走了。',
-    '月亮挪了位置。它在看着你。'
-]
 // 楼层传说碎片：每推进两站解锁一片
 const legend = [
     '传说碎片 1/6：图纸上，十二层与十四层之间有一道夹层。',
@@ -93,6 +81,7 @@ function fresh() {
     return {
         i: 0,
         hp: 3,
+        baseMasks: negatives(rnd),
         bad: -1,
         peek: 2,
         peekUsed: 0,
@@ -138,16 +127,20 @@ function todayInfo() {
     return { key: y + '-' + m + '-' + d, label: m + '/' + d }
 }
 
-function dailySeq(ds) {
+function dailyRandom(ds) {
     let seed = 0
     for (let ch of ds) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0
-    let rng = () => { // mulberry32
+    return () => { // mulberry32
         seed = (seed + 0x6D2B79F5) >>> 0
         let t = seed
         t = Math.imul(t ^ (t >>> 15), t | 1)
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
+}
+
+function dailySeq(ds) {
+    const rng = dailyRandom(ds)
     let seq = [], old = -9
     for (let s = 0; s < 12; s++) {
         let nw = 2 + Math.floor(rng() * 3), // 如常权重浮动 2–4
@@ -176,9 +169,47 @@ const exhibits=[
     ['舷窗','珊瑚','水压表','潜水灯','鱼群','宝箱','贝壳','水母'],
     ['月亮','观测镜','星轨','北斗','流星','手稿','台阶','行星']
 ]
-const details=[revealText,
-    ['深海静悄悄','舷窗横梁竖了起来','珊瑚末梢变成了蓝色','指针转向另一侧','灯光变成了红色','鱼群掉了头','宝箱锁扣移到了右边','一枚贝壳被潮水卷走了','水母少了两条触须'],
-    ['星空没有变化','月亮缺口换了方向','镜筒朝向地面','星轨上的星星换了位置','北斗少了一颗星','流星尾迹反向','手稿多了两行字','最上层台阶消失了','行星环翻转了']]
+// 本局原图以 8 位掩码记录。每馆随机翻转 2/3/4 处，旧存档没有底片时沿用原版。
+function negatives(draw) {
+    return [0,1,2].map(g => {
+        const pool = objects.map((_, i) => i).filter(i => g !== 0 || i !== 2) // 十二楼原图门牌永远是 12
+        let mask = 0
+        for (let i=0; i<g+2; i++) mask |= 1 << pool.splice(draw(pool.length), 1)[0]
+        return mask
+    })
+}
+
+function inverted(g, id) {
+    return !!(S.baseMasks?.[g] & (1 << id))
+}
+
+const details = [
+    ['房间如常','挂钟横针','盆栽主枝','门牌','灯罩','画中雪峰','行李箱','地毯圆点','窗外月亮'],
+    ['深海静悄悄','舷窗横梁','珊瑚末梢','水压指针','潜水灯','鱼群朝向','宝箱锁扣','贝壳','水母触须'],
+    ['星空没有变化','月亮缺口','镜筒右端','星轨亮星','北斗星点','流星尾迹','手稿文字','台阶','行星环']
+]
+const facets = [
+    [['向右','向左'],['三枝','两枝'],['12','13'],['橙色素面','青色横纹'],['偏左','偏右'],['青色无菱纹','金色菱纹'],['五个','四个'],['右窗','左窗']],
+    [['横向','竖向'],['红圆点','蓝菱形'],['向右','向左'],['圆形黄灯','菱形红灯'],['向右','向左'],['居中','偏右'],['五枚','四枚'],['五条','三条']],
+    [['向右','向左'],['朝上','朝下'],['右侧','左侧'],['七颗','六颗'],['右上','左上'],['四行','六行'],['四级','三级'],['右下倾','右上倾']]
+]
+function clueText(g, id) {
+    if (id < 0) return details[g][0]
+    const pair = facets[g][id], before = inverted(g, id) ? 1 : 0
+    return details[g][id + 1] + ' · ' + pair[before] + ' → ' + pair[1-before]
+}
+
+// 每馆四站：轮廓对 → 两次一大一小 → 细节对。相邻站不重复，避免背同一个位置。
+const boldTargets = [[2,3,5,7], [0,1,3,4], [0,1,2,7]]
+function nextPair() {
+    const step = S.i % 4, bold = boldTargets[S.gallery || 0]
+    const pool = objects.map((_, i) => i).filter(i => !step || (i !== S.bad && i !== S.second))
+    const a = pick(pool.filter(i => bold.includes(i) === (step !== 3)))
+    const b = pick(pool.filter(i => i !== a && bold.includes(i) === (step === 0)))
+    S.bad = a
+    S.second = b
+}
+
 function gallery(changed){
     const sea=S.gallery===1, gold='#ffe2a1', ice='#9de6f1', coral='#fa987e'
     const grad=c.createLinearGradient(0,63,0,484)
@@ -194,12 +225,16 @@ function gallery(changed){
         else line(34,140,88,140,gold,5)
         for(let i=-2;i<=2;i++){
             let x=55+i*15,y=300+Math.abs(i)*11
-            line(55,384,x,y,coral,6);dot(x,y,7,changed(1)?ice:coral)
+            line(55,384,x,y,coral,6)
+            if (changed(1)) poly([x,y-10,x+8,y,x,y+10,x-8,y],ice)
+            else dot(x,y,7,coral)
         }
         dot(184,202,27,gold);dot(184,202,22,'#264259')
         line(184,211,changed(2)?166:202,195,coral,4)
         line(182,62,182,113,gold,3)
-        dot(182,120,17,changed(3)?coral:gold);box(163,97,38,16,'#25435a',7)
+        if (changed(3)) poly([182,100,202,120,182,141,162,120],coral)
+        else dot(182,120,17,gold)
+        box(163,97,38,16,'#25435a',7)
         for(let i=0;i<3;i++){
             const x=279+i%2*21,y=224+i*25,d=changed(4)?-1:1
             dot(x,y,11,gold);dot(x+4*d,y-2,2,dark)
@@ -235,7 +270,7 @@ function gallery(changed){
     }
 }
 function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
-    const changed = id => b === id || other === id
+    const changed = id => inverted(S.gallery || 0, id) !== (b === id || other === id)
     if(S.gallery)return gallery(changed)
     // 灯光故障：偶发短促闪烁（只压暗整体，不改变任何陈设特征）
     const glitch = Math.sin(T * 41) + Math.sin(T * 27 + 1.3) > 1.86,
@@ -286,6 +321,7 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     poly([150 + sway, 123, 165 + sway, 92, 199 + sway, 92, 214 + sway, 123], changed(3) ? '#86d4cb' : accent)
     line(165 + sway, 92, 199 + sway, 92, 'rgba(0,0,0,.25)', 3)
     for (let i = -1; i <= 1; i++) line(182 + sway + i * 12, 94, 182 + sway + i * 19, 121, 'rgba(0,0,0,.16)', 2)
+    if (changed(3)) line(159 + sway, 115, 205 + sway, 115, '#24515c', 5)
     for (let i = 0; i < 4; i++) dot(206 + sway, 126 + i * 6, 1.7, '#cbb8a0') // 拉绳
     // —— 挂钟(0)：刻度/数字/摆锤摆动，分针方向为异常特征 ——
     line(61, 166, 61 + Math.sin(T * 2.3) * 13, 196, '#8c8578', 2.4)
@@ -359,6 +395,7 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     for (let x of [247, 298]) { box(x, 345, 5, 54, dark); dot(x + 2, 401, 4.4, dark) }
     box(266, 366, 13, 10, '#d8b36a', 2); dot(272, 371, 2.2, dark) // 锁扣
     dot(258, 358, 4.6, '#ff8fab'); label('✈', 258, 358, 7, ink) // 旅行贴纸
+    if (changed(5)) poly([286,351,295,359,286,367,277,359], '#fff2ab')
     box(284, 382, 15, 9, '#fff2ab', 2); line(287, 386, 296, 386, '#b03a2e', 1.6)
     // —— 地毯(6)：双层边框/流苏，圆点个数为异常特征 ——
     box(65, 425, 195, 49, '#a34a4e', 24)
@@ -455,7 +492,7 @@ function extras() {
     let t = todayInfo(), db = S.dailyBest
     row([
         ['双重异常 · 两处在动', () => { startMode({ twin: true, last: '两处变化都要找出' }); log('双重异常模式：它这次模仿了两处。'); fxTrack('start', { mode: 'twin' }) }],
-        ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { startMode({ daily: t.key, seq: dailySeq(t.key), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key + '：全员同题，同一部电梯。'); fxTrack('start', { mode: 'daily' }) }]
+        ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { const rng = dailyRandom('底片' + t.key); startMode({ daily: t.key, seq: dailySeq(t.key), baseMasks: negatives(n => Math.floor(rng() * n)), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key + '：全员同题，同一部电梯。'); fxTrack('start', { mode: 'daily' }) }]
     ], 538)
 }
 
@@ -492,7 +529,7 @@ function gamePauseClock() {
 }
 function next() {
     if (S.daily && S.seq) S.bad = S.seq[Math.min(S.i, 11)]
-    else if (S.twin) { S.bad = rnd(8); S.second = (S.bad + 1 + rnd(7)) % 8 }
+    else if (S.twin) nextPair()
     else {
         // 如常权重每站浮动 2–4；只禁止同一异常连出，如常可连出、第一站也可如常
         let nw = 2 + rnd(3),
@@ -562,7 +599,7 @@ function resolve(ok, timedOut, picked = -2) {
         }
     }
     const gallery = S.gallery || 0, ids = S.bad < 0 ? [] : S.twin ? [S.bad, S.second] : [S.bad];
-    const clues = ids.length ? ids.map(id => details[gallery][id + 1]) : [details[gallery][0]];
+    const clues = ids.length ? ids.map(id => clueText(gallery, id)) : [details[gallery][0]];
     S.last = (timedOut ? '超时 · ' : ok ? '正确 · ' : '误判 · ') +
         (ids.length ? ids.map(id => exhibits[gallery][id]).join('和') + '变了' : '房间如常') + '——' + clues.join(' / ');
     log('第' + (++S.i) + '站 ' + S.last);
@@ -617,6 +654,7 @@ function reviewRound() {
 
 function guess(i) {
     if (doorLeft() || S.review || S.view) return;
+    if (S.deadline && clockLive && Date.now() >= S.deadline) return resolve(false, true);
     if (S.twin && i === S.first) return toast('请找出另一处')
     let ok = i === S.bad || (S.twin && S.second === i)
     if (S.twin && ok && S.first === -1) { S.first = i; S.last = '已揪出' + exhibits[S.gallery||0][i] + '，还有一处在模仿你'; fxSfx('click'); fxFloat('还差一处'); vFx('found'); vBurst(places[i][0], places[i][1], accent, 12); return }
@@ -683,7 +721,7 @@ function play() {
         c.restore()
         hud()
         heading(S.last.split('——')[0], 539)
-        label(details[S.gallery||0][S.reveal + 1], 180, 568, 13.5, '#ffb59d')
+        label(clueText(S.gallery||0, S.reveal), 180, 568, 13.5, '#ffb59d')
         label(legend[Math.min(5, Math.floor((S.i - 1) / 2))], 180, 594, 12, dim)
         return
     }
@@ -732,9 +770,9 @@ function play() {
         ], 533)
     }
     label(S.view
-        ? '记住八件陈设的位置与颜色' + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
+        ? '记住本局原图 · 看方向、形状和数量' + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
         : (!S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
-            mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
+            S.twin ? ['先看轮廓，两处都醒目','一处醒目，一处藏在细节里','再找一大一小两处变化','两处都藏在细节里了'][S.i%4] : mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
         180, 604, 13.5, remain && remain <= 5 ? '#ff8a7a' : dim)
 }
 
@@ -926,7 +964,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])

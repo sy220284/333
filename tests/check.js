@@ -11,6 +11,10 @@ function run(name, i, mode="经典") {
 
     function boot() {
         let context = new Proxy({
+            // Canvas 会因负半径直接中断渲染，动画首帧和提前点击时也要有效。
+            arc(x,y,radius) {
+                assert(Number.isFinite(radius) && radius >= 0, name + ' 圆弧半径无效：' + radius)
+            },
             createRadialGradient: () => ({ addColorStop() {} }),
             createLinearGradient: () => ({
                 addColorStop() {}

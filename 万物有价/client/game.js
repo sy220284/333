@@ -1,7 +1,7 @@
 const title = "万物有价"
 const accent = '#eec888',
     intro = '槌声一落，余生易主。\n今晚十件拍品，件件拿命来换——你敢为哪一件，多付几年？',
-    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看气泡再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。拍品每局洗牌抽取，下方清单可看剩余拍品。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
+    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看气泡再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。拍品每局洗牌抽取，下方清单可看剩余拍品。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
 const lots = [
     ['一次久别重逢', 9, 0, 1],
     ['过目不忘', 0, 2, 8],
@@ -22,12 +22,12 @@ const lore={'一次久别重逢':'站台上等了十年的人，终于回头','�
 const attrs=[{n:'爱情',c:'#ef8e86'},{n:'创造',c:'#79ccca'},{n:'见识',c:'#a8b8ff'}]
 // 两位常客对手：顾长风儒雅克制，钱多多咋咋呼呼
 const rivalsInfo=[
- {name:'顾长风',seed:3,suit:'#33526e',low:'不急，慢慢来。',mid:'这位朋友，有眼光。',high:'命，要省着花。',won:'承让，承让。',lost:'恭喜，好眼力。',skip:'明智之举。'},
- {name:'钱多多',seed:5,suit:'#7a3a4d',low:'就这？加钱啊！',mid:'哼，我志在必得！',high:'跟不起，跟不起！',won:'哈哈，归我啦！',lost:'可恶，被截胡了！',skip:'没劲儿，下一件！'}
+ {name:'顾长风',reaction:'让价',shift:-3,seed:3,suit:'#33526e',low:'不急，慢慢来。',mid:'这位朋友，有眼光。',high:'命，要省着花。',won:'承让，承让。',lost:'恭喜，好眼力。',skip:'明智之举。'},
+ {name:'钱多多',reaction:'追价',shift:3,seed:5,suit:'#7a3a4d',low:'就这？加钱啊！',mid:'哼，我志在必得！',high:'跟不起，跟不起！',won:'哈哈，归我啦！',lost:'可恶，被截胡了！',skip:'没劲儿，下一件！'}
 ]
 const gavelLines={
  win:['成交！槌爷都替你心疼这几年。','落槌无悔，这件归你了！','好气魄！全场都看了你一眼。'],
- lose:['流拍……对手席一阵窃笑。','差一口气，槌爷替你可惜。','这件，今晚跟别人回家了。'],
+ lose:['慢了一步，对手先举了牌。','差一口气，槌爷替你可惜。','这件，今晚跟别人回家了。'],
  skip:['放弃。槌爷点头：命比东西金贵。','收手也是一种本事。','槌爷：下一件，或许更值得。']
 }
 function drawDeck(src){let a=src.map((_,i)=>i);for(let i=a.length-1;i>0;i--){let j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,10)}
@@ -73,7 +73,10 @@ function art() {
 function extras(){btn('午夜拍场 · 68年 / 探价3次',538,()=>{S.night=true;S.active=true;S.life=68;S.deck=drawDeck(midnight);S.looks=-1;log('午夜拍场开槌：68年、探价3次。连续两次放弃，返还3年。')})}
 function purse(){return S.cash||(S.cash=[49,55])}
 function offer(q, i, extra) {
-    return Math.min(purse()[i], 3 + extra + Math.floor(q[S.rivals[i] + 1] * .85));
+    // 贴底截拍只改变下一件的竞价意愿。估价、探价和盲拍都经由同一条报价路径。
+    const shift = S.counterBidder === i ? rivalsInfo[i].shift : 0
+    const amount = 3 + extra + Math.floor(q[S.rivals[i] + 1] * .85) + shift
+    return Math.min(purse()[i], Math.max(1, amount));
 }
 function bidRange(q) {
     return [0, 7].map(extra => Math.max(offer(q, 0, extra), offer(q, 1, extra)));
@@ -84,10 +87,21 @@ function priceFor(q){
     return Math.max(...offers)
 }
 function seal(){return deck()[S.i]%4}
+
+function counterHint() {
+    if (S.i === 9) return '最后一拍 · 圆满需留 10 年'
+    if (S.price == null) return '贴底成交 · 顾让 3 / 钱追 3'
+    const rival = rivalsInfo[S.buyer]
+    if (!rival || !S.price) return '对手不再加价'
+    if (S.bid > S.price + 1) return '高于底价 · 不触发' + rival.reaction
+    if (S.bid === S.price + 1 && rival.shift > 0) return rival.name + '下轮追价 3 · 加 1 可避'
+    return '贴底：' + rival.name + '下轮' + rival.reaction + ' 3 年'
+}
 function bid(b) {
     let q = cur(),
         price=S.price??priceFor(q)
     delete S.price
+    delete S.counterBidder
     S.skips=b?0:(S.skips||0)+1
     if(S.night&&S.skips===2){S.life+=3;S.skips=0;log('守夜契约生效，槌爷返还三年')}
     let res = b > price ? 'win' : b ? 'lose' : 'skip'
@@ -99,6 +113,11 @@ function bid(b) {
         S.wins.push(S.i);
         q.slice(1).forEach((v, i) => S.a[i] += v);
         S.last = gavelLines.win[S.i % 3] + '「' + q[0] + '」−' + b + ' 年';sfx('good');buzz();floatText('-'+b+' 年','#e98c77')
+        if (S.i < 9 && price > 0 && b === price + 1 && rivalsInfo[S.buyer]) {
+            S.counterBidder = S.buyer
+            const rival = rivalsInfo[S.buyer]
+            S.last = '贴底成交 ' + b + ' 年 · ' + rival.name + '下轮' + rival.reaction + ' 3 年。'
+        }
         if (S.wins.includes(S.i - 3)) {
             S.a = S.a.map(v => v + 2);
             S.last += ' 回响共鸣，全项 +2！'
@@ -107,7 +126,9 @@ function bid(b) {
         const buyer=S.buyer??0
         purse()[buyer]=Math.max(0,purse()[buyer]-price)
         S.rivals[buyer]=(S.rivals[buyer]+1)%3
-        S.last = gavelLines[res][S.i % 3];if(b)sfx('bad')}
+        S.last = rivalsInfo[buyer].name + '拍下了。' + gavelLines[res][S.i % 3]
+        if (b) sfx('bad')
+    }
     const gap = price + 1 - b;
     S.auctionTip = res === 'lose' && S.i < 2
         ? '上件少 ' + gap + ' 年。先看偏好和预算，缺项拍品值得探价。'
@@ -116,6 +137,7 @@ function bid(b) {
     if (S.i === 4) S.last += ' 槌爷：「下半场，拍品更烫手。」'
     log(q[0] + ' · ' + S.last);
     // 落槌动画与粒子（纯视觉）
+    fx.winner = res === 'win' ? -1 : (S.buyer ?? 0)
     fx.result = res; fx.stamp = res === 'win' ? '成 交' : res === 'lose' ? '易 主' : '放 弃'; setFx('gavel')
     if (res === 'win') burst(146, 212, '#ffd166', 26)
     else if (res === 'lose') burst(146, 212, '#9aa7bd', 10)
@@ -153,7 +175,7 @@ function stage(q) {
     let gp = anim('gavel', 1000), peekP = anim('peek', 800)
     rivalsInfo.forEach((r, i) => {
         let x = i ? 308 : 52, pref = S.rivals[i]
-        let mood = gp < 1 ? (fx.result === 'win' ? -1 : fx.result === 'lose' ? 1 : 0)
+        let mood = gp < 1 ? (i === fx.winner ? 1 : -1)
             : peekP < 1 ? -1 : S.bid >= 11 ? -1 : S.bid <= 3 ? 1 : 0
         box(x - 27, 164, 54, 52, r.suit, 14)
         poly([x - 9, 164, x + 9, 164, x, 186], ink)
@@ -163,9 +185,10 @@ function stage(q) {
         poly([x - 5, 123, x + 7, 123, x, 131], ink)
         attrIcon(pref, x - 24, 98, 8)
         label('偏爱' + attrs[pref].n, x + 8, 99, 12, dark, 'center', 58, true)
-        box(x - 27, 163, 54, 17, 'rgba(0,0,0,.38)', 8)
-        label(r.name, x, 172, 11.5, ink, 'center', 52, true)
-        let lineTxt = gp < 1 ? r[fx.result === 'win' ? 'lost' : fx.result === 'lose' ? 'won' : 'skip']
+        const reacting = S.counterBidder === i
+        box(x - 37, 163, 74, 17, reacting ? (r.shift > 0 ? '#ffad84' : '#8fdbcd') : 'rgba(0,0,0,.52)', 8)
+        label(r.name + (reacting ? ' ' + r.reaction : ''), x, 172, 11.5, reacting ? dark : ink, 'center', 72, true)
+        let lineTxt = gp < 1 ? r[i === fx.winner ? 'won' : 'lost']
             : peekP < 1 ? '他探了底价？！' : S.bid >= 11 ? r.high : S.bid <= 3 ? r.low : r.mid
         label(gp<1?lineTxt:"余 "+purse()[i]+" 年", x, 115, 10.5, '#7a5a3a', 'center', 88)
     })
@@ -287,7 +310,8 @@ function play() {
     })
     label(lore[q[0]] || '', 180, 361, 13, ink, 'center', 330);
     label(['回春 · 成交返还 3 年','明镜 · 成交多一次探价','补缺 · 成交前最低项 +2','无印 · 普通拍品'][seal()], 180, 378, 12, accent);
-    label('出价 ' + S.bid + ' 年', 180, 399, 19, accent, 'center', 322, true);
+    label('出价 ' + S.bid + ' 年', 74, 399, 17, accent, 'center', 109, true);
+    label(counterHint(), 235, 399, 12, ink, 'center', 208, true);
     // 寿命条：扣减时白色残影滑落，低寿变红脉冲
     iconHeart(46, 419, 10, S.life <= 15 ? '#ff8a7a' : '#ef8e86')
     label('余寿', 76, 419, 12.5, dim, 'center', 40, true)
@@ -504,7 +528,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])

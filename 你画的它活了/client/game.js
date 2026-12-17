@@ -1,7 +1,7 @@
 const title = "你画的它活了"
 const accent = '#f9d262',
     intro = '你随手画的那团线条，睁开眼睛了。\n它说：「带我去赛跑吧，我跑得可快了！」',
-    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。撞红栏会减速。\n画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
+    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。\n画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
 
 function fresh() {
     return {
@@ -36,6 +36,23 @@ function art() {
     for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) box(330 + q * 8, 150 + r * 8, 8, 8, (r + q) % 2 ? ink : dark)
 }
 
+// 最后一截按实际笔长回溯，避免触摸事件疏密和最后几像素抖动改变动作。
+function tailMove(points, size) {
+    const length = clamp(size * .15, 8, 34)
+    const end = points[points.length - 1]
+    let remaining = length
+    for (let i = points.length - 1; i > 0; i--) {
+        const [x, y] = points[i], [a, b] = points[i - 1]
+        const d = Math.hypot(x - a, y - b)
+        if (d >= remaining) {
+            const startY = y + (b - y) * remaining / d
+            return end[1] - startY > length * .12 ? 'dive' : 'glide'
+        }
+        remaining -= d
+    }
+    return 'glide'
+}
+
 function shape(p=S.pts) {
     let 
         xs = p.map(q => q[0]),
@@ -49,12 +66,24 @@ function shape(p=S.pts) {
     if (w < 14 || h < 14 || p.length < 6) return null
     let sum = 0,
         mass = 0,
-        feet = new Set()
+        feet = new Map()
+    const floor = b - h * .16, bucket = x => clamp(Math.floor(5 * (x - l) / w), 0, 4)
     for (let i = 1; i < p.length; i++) {
         let [x, y] = p[i], len = Math.hypot(p[i - 1][0] - x, p[i - 1][1] - y);
         sum += len;
         mass += len * (x + p[i - 1][0]) / 2;
-        if (y > b - h * .16) feet.add(Math.floor(5 * (x - l) / w))
+        // 裁出笔迹落在底部 16% 的线段，按它实际踩过的格子计足点。
+        const [x0, y0] = p[i - 1]
+        if (Math.max(y, y0) <= floor) continue
+        const left = y0 <= floor ? x0 + (x - x0) * (floor - y0) / (y - y0) : x0
+        const right = y <= floor ? x + (x0 - x) * (floor - y) / (y0 - y) : x
+        const min = Math.min(left, right), max = Math.max(left, right)
+        for (let slot = bucket(min); slot <= bucket(max); slot++) {
+            const center = l + (slot + .5) * w / 5, px = clamp(center, min, max)
+            const py = x === x0 ? Math.max(y, y0) : y0 + (px - x0) * (y - y0) / (x - x0)
+            if (!feet.has(slot) || Math.abs(px - center) < Math.abs(feet.get(slot)[0] - center))
+                feet.set(slot, [px, py])
+        }
     }
     let balance = 1 - Math.abs((mass / sum - l) / w - .5) * 2;
     const ratio = h / w;
@@ -64,6 +93,8 @@ function shape(p=S.pts) {
         w,
         h,
         feet: feet.size,
+        contacts: Array.from(feet.values()),
+        tail: tailMove(p, Math.max(w, h)),
         balance,
         ratio,
         speed: 55 + balance * 21 + Math.min(5, feet.size) * 4 - Math.min(3, sum / (w + h) / 4),
@@ -222,7 +253,7 @@ function start() {
         race: true,
         retry: false,
         slow: 0,
-        passed: 0, stars: 0, double: 2, rush: 0, collisions: 0, lastRace: null
+        passed: 0, stars: 0, double: 2, glide: 0, dive: 0, rush: 0, collisions: 0, lastRace: null
     })
     setFx('go'); fx.prevH = 0
 }
@@ -239,6 +270,22 @@ function ground(x) {
 }
 
 function gravity() { return 530 - S.stage * 40; }
+function tailReady() {
+    return S.double > 0 && S.h > 8 && !S.dive && !S.glide && !S.slow
+}
+function useTail() {
+    if (!tailReady()) return
+    S.double--
+    if (S.m.tail === 'dive') {
+        S.dive = .56
+        S.vy = -245
+    } else {
+        S.glide = .38
+        S.h += 12
+        S.vy = 0
+    }
+    burst(82, ground(S.x) - S.h, S.dive ? '#ff9164' : '#79e9df', 8)
+}
 function stride() {
     return racePace(S.m, S.stage) + (S.rush ? 30 : 0) - (S.slow ? 49 : 0)
         - Math.max(0, -Math.cos(S.x / 65)) * S.stage * (4 - Math.min(5, S.m.feet) * .45);
@@ -257,18 +304,21 @@ function tick(dt) {
     if (S.m.ratio == null) S.m = shape() || S.m; // 兼容升级前的竞速存档
     const before = S.x, heightBefore = S.h;
     S.time += dt;S.rush=Math.max(0,(S.rush||0)-dt);
-    S.vy -= gravity() * dt;
-    S.h = Math.max(0, S.h + dt * S.vy);
+    const fall = dt - Math.min(dt, S.glide || 0)
+    S.glide = Math.max(0, (S.glide || 0) - dt)
+    S.vy -= gravity() * fall;
+    S.h = Math.max(0, S.h + fall * S.vy);
     if (!S.h) S.vy = 0
     S.slow = Math.max(0, S.slow - dt);
-    S.x += dt * stride();
+    S.x += dt * stride() + 32 * Math.min(dt, S.dive || 0);
+    S.dive = Math.max(0, (S.dive || 0) - dt)
     const gate = hurdle(S.passed);
     if (S.x >= gate) {
         const at = clamp((gate - before) / Math.max(.001, S.x - before), 0, 1);
         const clearance = heightBefore + (S.h - heightBefore) * at;
         if (clearance < fence(S.passed)) {
             S.collisions = (S.collisions || 0) + 1;
-            S.slow = 1.15; S.x -= 34; S.rush = 0;
+            S.slow = 1.15; S.x -= 34; S.rush = S.glide = S.dive = 0;
             setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz();
         }
         if (clearance >= 35 + S.stage * 3) {
@@ -341,6 +391,7 @@ function play() {
             c.beginPath(); c.arc(180, 252 + Math.sin(T * 2.4) * 5, 54, 0, Math.PI * 2); c.stroke(); c.setLineDash && c.setLineDash([])
             dot(198, 238 + Math.sin(T * 2.4) * 5, 8, '#b39b6d'); dot(201, 238 + Math.sin(T * 2.4) * 5, 3.6, '#f7ead2')
             label('按住画一笔，它就活了', 180, 340, 16, '#8a6d3b', 'center', 300, true)
+            label('收笔上挑可滑翔，下压可俯冲', 180, 368, 13, '#78562e')
             c.save(); c.translate(272 + Math.sin(T * 2) * 14, 168 + Math.cos(T * 2.7) * 9); c.rotate(.8)
             box(-5, -34, 10, 44, '#ef8e86', 4); poly([-5, 10, 5, 10, 0, 24], '#f6cfa5'); dot(0, 19, 2.4, dark); c.restore()
         }
@@ -370,13 +421,16 @@ function play() {
             if (Math.sin(T * 2.6) > .96) line(cx - 7 * pop, ey, cx + 7 * pop, ey, dark, 3)
             else { dot(cx, ey, 8 * pop, ink); dot(cx + 2.6 * pop, ey, 3.8 * pop, dark) }
             c.globalAlpha = .55; dot(cx - m.w * .28, ey + 13, 5, '#ff9d9d'); dot(cx + m.w * .28, ey + 13, 5, '#ff9d9d'); c.globalAlpha = 1
-            let seen = new Set()
-            S.pts.forEach(p => {
-                if (p[1] > m.u + m.h * .84) {
-                    let bk = Math.floor(5 * (p[0] - m.l) / m.w)
-                    if (!seen.has(bk)) { seen.add(bk); c.globalAlpha = .6 + .4 * Math.sin(T * 5 + bk); dot(p[0], p[1], 5.5, '#e07b39'); c.globalAlpha = 1 }
-                }
+            m.contacts.forEach(([x,y], index) => {
+                c.globalAlpha = .6 + .4 * Math.sin(T * 5 + index)
+                dot(x, y, 5.5, '#e07b39')
             })
+            c.globalAlpha = 1
+            const [tx, ty] = S.pts[S.pts.length - 1], down = m.tail === 'dive'
+            const dir = down ? 1 : -1, color = down ? '#b63e20' : '#14705e'
+            const ax = clamp(tx + (tx > 314 ? -15 : 15), 34, 326), ay = clamp(ty, 159, 406)
+            line(ax, ay - dir * 8, ax, ay + dir * 4, color, 3)
+            poly([ax - 7, ay + dir, ax + 7, ay + dir, ax, ay + dir * 10], color)
             box(28, 122, 138, 24, shade, 12)
             label('它叫「' + petName(m) + '」', 97, 134, 12.5, accent, 'center', 130, true)
         }
@@ -406,12 +460,15 @@ function play() {
             ? (S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 跟着起跳提示再试' :
                 '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速','试试多足点','可用集星冲刺'][S.stage])
             : '';
-        label(raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
+        const trick = m && (m.tail === 'dive' ? '下压收笔 · 过栏后俯冲提速' : '平收或上挑 · 滑翔抬高接星')
+        label(raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
         return
     }
     // —— 竞速：视差背景 / 观众席 / 路障 / 终点彩带 ——
+    // 旧档在赛道中恢复时保留原来的配速和跳力，只补算收笔。
+    if (!S.m.tail) S.m.tail = tailMove(S.pts, Math.max(S.m.w, S.m.h))
     let cam = S.x - 82, st = S.stage
     let skyCols = [['#7ec8e3', '#dff3e4'], ['#f2a56b', '#f7d9b0'], ['#1c2340', '#3a3f6e']][st]
     let g = c.createLinearGradient(0, 104, 0, 404)
@@ -515,6 +572,12 @@ function play() {
         c.globalAlpha = .34 * (1 - ph); dot(58 - ph * 34, ground(S.x) - 3 - ph * 13, 3 + ph * 6, st === 2 ? '#c7cfda' : '#e6d7ae'); c.globalAlpha = 1
     }
     if (ahead && S.x > 60) for (let i = 0; i < 4; i++) line(30 - (T * 160 + i * 37) % 26, py - 44 + i * 15, 52 - (T * 160 + i * 37) % 26, py - 44 + i * 15, 'rgba(255,255,255,.65)', 3)
+    if (S.glide || S.dive) {
+        for (let i = 0; i < 3; i++) {
+            const tx = 53 - (T * 94 + i * 8) % 22, ty = py - 7 - i * 7
+            line(tx, ty, tx - 20, ty - (S.dive && S.h ? 14 : 0), S.dive ? '#ff9164' : '#79e9df', 3)
+        }
+    }
     pet(82, py + (S.h ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
     box(30, py - 75, 104, 18, 'rgba(0,0,0,.35)', 9)
     label('「' + petName(S.m) + '」', 82, py - 66, 11.5, ink, 'center', 100, true)
@@ -527,22 +590,32 @@ function play() {
     label('🏁', 340, 428, 14, ink)
     label(S.time.toFixed(1) + ' 秒', 52, 452, 13, dim, 'center', 90, true)
     label(Math.floor(S.x) + ' / 1020 米', 308, 452, 13, dim, 'center', 110, true)
-    label('★ '+(S.stars||0)+'/5   '+(S.rush?'冲刺中':'二段跳 × '+(S.double||0)),180,451,12,accent);let live = S.slow ? '解说员：撞上路障啦！晃晃脑袋，继续冲！'
+    label('★ '+(S.stars||0)+'/5   '+(S.rush?'冲刺中':'空中 × '+(S.double||0)),180,451,12,accent);let live = S.slow ? '解说员：撞上路障啦！晃晃脑袋，继续冲！'
         : nearEnd ? '解说员：终点就在眼前，观众全站起来了！'
         : S.h > 30 ? '解说员：飞起来了——这滞空，绝了！'
         : ahead ? '解说员：领先！它跑得像一阵风！'
         : '解说员：落后啦，跳过路障追回来！'
-    label(live, 180, 480, 14, accent, 'center', 338, true)
+    label(live, 180, 472, 14, accent, 'center', 338, true)
 
     function jump() {
         if (S.h === 0) {
             S.vy = S.m.leap;
             S.h = .1
             burst(82, ground(S.x), '#e6d7ae', 5)
-        }else if(S.double>0&&S.h>8&&S.h<66){S.vy=S.m.leap*.72;S.double--}
+        } else if (S.double > 0 && S.h > 8 && S.h < 66 && !S.glide && !S.dive) {
+            S.vy = S.m.leap * .72
+            S.double--
+        }
     }
-    hit(0, 58, 360, 555, jump);
+    hit(0, 58, 360, 515, jump);
     btn('跳 跃', 506, jump, 18, 324, true, 64)
+    const trick = S.m.tail === 'dive' ? '俯冲提速' : '滑翔抬高'
+    const ready = tailReady()
+    const hint = S.dive || S.glide ? '发动中' : !S.double ? '次数用完' :
+        S.slow ? '减速中' : ready ? '与二段跳共用 × ' + S.double : '起跳后可用 × ' + S.double
+    box(18, 579, 324, 45, ready ? (S.m.tail === 'dive' ? '#ffad84' : '#79e9df') : shade, 14)
+    label(trick + ' · ' + hint, 180, 601, 14, ready ? dark : dim, 'center', 308, true)
+    if (ready) hit(18, 579, 324, 45, useTail)
     // 路障临近时按钮上方弹跳箭头提示起跳时机
     const cue = jumpCue().kind;
     if (cue === 'jump') label('⬆ 现在跳！', 180, 493, 14, '#ffbf79', 'center', 170, true);
@@ -739,7 +812,8 @@ const fx = {}
 function setFx(k) { fx[k] = Date.now() }
 function anim(k, dur = 600) { return fx[k] ? clamp((Date.now() - fx[k]) / dur, 0, 1) : 1 }
 const easeOut = p => 1 - Math.pow(1 - p, 3)
-const easeBack = p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
+// 首帧显式归零，避免浮点尾差令头像半径为负，保留后续回弹。
+const easeBack = p => p <= 0 ? 0 : 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)
 function avatar(x, y, r, seed = 0, mood = 0) {
     const skins = ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'], hairs = ['#2b2118', '#5a3a22', '#8c8c8c', '#b03a2e', '#33526e', '#3a6e4f']
     dot(x, y, r, skins[seed % 4])
