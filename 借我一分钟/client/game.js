@@ -1,9 +1,98 @@
 const title = "借我一分钟"
-const accent = '#ff9a88',
+const accent = '#e7a37b',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
     help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
 
+const kraft='#e9d6af', pale='#f7e6c7', paperInk='#302a23', postDark='#233433',
+    postEdge='#857256', postGold='#d9a667', oxblood='#8e4c43', postMetal='#a9c3a9'
+const grain=Array.from({length:68},(_,i)=>[i*113%313,i*89%251,i%3])
+function postPaper(x,y,w,h,color=kraft,r=5) {
+    box(x,y+3,w,h,'rgba(17,19,17,.32)',r)
+    box(x,y,w,h,color,r)
+    line(x+7,y+.7,x+w-7,y+.7,color===postDark?'#536953':'#ffeece',1.3)
+    line(x+8,y+h-2,x+w-8,y+h-2,'rgba(91,61,37,.29)',1)
+}
+function postButton(str,y,fn,x=18,w=324,primary=false,h=46) {
+    postPaper(x,y,w,h,primary?accent:postDark,7)
+    label(str,x+w/2,y+h/2,16,primary?paperInk:pale,'center',w-14,true)
+    hit(x,y,w,h,fn)
+    if(pulse && Date.now()-pulse.t<150 && pulse.x>=x && pulse.x<=x+w && pulse.y>=y && pulse.y<=y+h)
+        box(x,y,w,h,'rgba(252,231,189,.14)',7)
+}
+function postRow(items,y) {
+    const w=332/items.length
+    items.forEach(([s,fn],i)=>postButton(s,y,fn,18+i*w,w-8))
+}
+function stamp(x,y,size,paper,icon,fg) {
+    box(x-size/2,y-size/2,size,size,paper,2)
+    for(let u=-size/2+3;u<size/2-1;u+=6) {
+        dot(x+u,y-size/2,1.4,postDark);dot(x+u,y+size/2,1.4,postDark)
+        dot(x-size/2,y+u,1.4,postDark);dot(x+size/2,y+u,1.4,postDark)
+    }
+    glyph(icon,x,y,size*.25,fg)
+}
+function waxEnvelope(x,y,w,h,sealed=true) {
+    postPaper(x,y,w,h,kraft,5)
+    line(x+1,y+2,x+w/2,y+h*.65,'#b79873',1)
+    line(x+w-1,y+2,x+w/2,y+h*.65,'#b79873',1)
+    poly([x+2,y+1,x+w-2,y+1,x+w/2,y+h*.61],'#f2dfb7')
+    line(x+1,y+h-1,x+w*.4,y+h*.57,'#b79873',1)
+    line(x+w-1,y+h-1,x+w*.6,y+h*.57,'#b79873',1)
+    if(sealed) {
+        const xx=x+w/2,yy=y+h*.57,r=h*.18
+        dot(xx,yy+2,r,'#714139');dot(xx,yy,r,oxblood)
+        fullRing(xx,yy,r*.75,'#bf7a60',1)
+        glyph('heart',xx,yy,r*.45,'#f4bd94')
+    }
+}
+function postcardScene(x,y,w,h,k,tint='#d1b080') {
+    postPaper(x,y,w,h,pale,5)
+    const ix=x+7,iy=y+7,iw=w-14,ih=h-15
+    const g=c.createLinearGradient(0,iy,0,iy+ih)
+    g.addColorStop(0,['#53766c','#5d746f','#536367'][k%3])
+    g.addColorStop(1,tint)
+    box(ix,iy,iw,ih,g,3)
+    dot(ix+iw*.73,iy+ih*.27,ih*.1,'#f5c987')
+    poly([ix,iy+ih,ix,iy+ih*.59,ix+iw*.22,iy+ih*.41,ix+iw*.43,iy+ih*.6,ix+iw*.66,iy+ih*.44,
+        ix+iw,iy+ih*.65,ix+iw,iy+ih],'#456457')
+    poly([ix,iy+ih,ix,iy+ih*.78,ix+iw*.3,iy+ih*.64,ix+iw*.5,iy+ih*.79,ix+iw*.82,iy+ih*.63,
+        ix+iw,iy+ih*.71,ix+iw,iy+ih],'#2e4b42')
+    for(let j=0;j<5;j++) {
+        const xx=ix+iw*(.13+j*.074), yy=iy+ih*(.72+(j%3)*.07)
+        line(xx,yy-ih*.2,xx,yy,'#2b4637',1)
+        poly([xx,yy-ih*.24,xx-ih*.07,yy-ih*.04,xx+ih*.07,yy-ih*.04],'#345143')
+    }
+    const end=x+w*.8
+    poly([x+w*.42,iy+ih,x+w*.59,iy+ih,x+w*.58,iy+ih*.81,end,iy+ih*.7,end-3,iy+ih*.69,x+w*.54,iy+ih*.78],'#b68b60')
+}
+function paintGameArt(part,{y,h}) {
+    if(part==='resultBody') {
+        postPaper(14,254,332,207,'#253935',6)
+        for (const [x,z] of grain) {
+            if(z>200)continue
+            line(23+(x%308),258+z,24+(x%308),258+z,'rgba(232,211,163,.14)',1)
+        }
+        return true
+    }
+    if(part!=='home'&&part!=='scene'&&part!=='result')return false
+    const yc=y+h*.48
+    ell(182,yc+63,122,21,'rgba(12,20,18,.38)')
+    c.save();c.translate(177,yc);c.rotate(-.13)
+    postcardScene(-113,-53,195,104,part==='result'?2:0)
+    stamp(57,-26,30,'#db966e',part==='result'?'letter':'train',paperInk)
+    c.restore()
+    c.save();c.translate(142,yc+24);c.rotate(.14)
+    waxEnvelope(-56,-30,160,86,part!=='result')
+    if(part==='result') {
+        const result=S.end?.[1] || ''
+        const address=result.includes('最后一封信写给家人')?'家人收':result.includes('最后一封信写给世界')?'世界收':'已归档'
+        label(address,22,12,17,paperInk,'center',110,true)
+    }
+    label(part==='result'?'八十岁 · 投递回执':'邮路 · 6 至 80 岁',24,41,12,'#654a37','center',132,true)
+    c.restore()
+    return true
+}
 function fresh() {
     return {}
 }
@@ -134,20 +223,18 @@ function person(x, ground, age, coat) {
     if (age <= 18) box(x - h * .3, shY + 2, h * .2, h * .3, '#e8b64c', 4)
 }
 function filmStrip(r, es) {
-    box(0, 54, 360, 44, 'rgba(8,8,14,.88)')
-    for (let k = 0; k < 13; k++) {
-        let x = ((k * 30 - es * 38) % 390 + 390) % 390 - 15
-        box(x, 58, 15, 7, 'rgba(255,249,236,.85)', 2); box(x, 87, 15, 7, 'rgba(255,249,236,.85)', 2)
-    }
-    line(14, 76, 346, 76, 'rgba(255,154,136,.45)', 2)
+    box(0,54,360,44,'#293b36')
+    line(10,60,350,60,'rgba(238,207,164,.34)',1)
+    line(10,92,350,92,'rgba(238,207,164,.34)',1)
+    for(let x=14;x<349;x+=9)line(x,76,x+5,76,'#a79b77',1.3)
     for (let k = 0; k < 15; k++) {
         let x = 180 + (k - es) * 38
         if (x < 8 || x > 352) continue
         let cur = k === r.step, past = k < r.step
         let rad = cur ? 13 + Math.sin(T * 4) * 1.2 : 8
         if (cur) { c.globalAlpha = .35; dot(x, 76, rad + 7, accent); c.globalAlpha = 1 }
-        dot(x, 76, rad, cur ? accent : past ? '#57d977' : 'rgba(255,249,236,.25)')
-        label(cur ? ages[k] + '岁' : String(ages[k]), x, 76, cur ? 10 : 8, cur || past ? dark : dim, 'center', 30, true)
+        dot(x,76,rad,cur?accent:past?postMetal:'#485b51')
+        label(cur?ages[k]+'岁':String(ages[k]),x,76,cur?12:10,cur||past?paperInk:pale,'center',33,true)
     }
 }
 function lifeScene(r) {
@@ -158,30 +245,22 @@ function lifeScene(r) {
         burst(180, 76, accent, 12)
     }
     let es = fx.fromStep + (r.step - fx.fromStep) * easeOut(anim('stepAnim', 760))
-    sky(sea.sky, 54, 198)
-    // 远景：村庄随年龄长成城市
-    let city = step / 14
-    for (let k = 0; k < 7; k++) {
-        let bx = 18 + k * 50, bh = 22 + city * (34 + (k * 37) % 44)
-        box(bx, 216 - bh, 34, bh, 'rgba(30,34,52,.55)')
-        for (let wy = 0; wy < 3; wy++) for (let wx2 = 0; wx2 < 2; wx2++)
-            if ((k + wy + wx2) % 2) box(bx + 6 + wx2 * 15, 222 - bh + wy * 16, 7, 9, 'rgba(255,209,102,.8)')
+    // 明信片的边框/远山为纸画底，天气只影响同一场景的光，不抢故事文字。
+    const tint=['#b8b68a','#dbc190','#d5a779','#b2bec0'][step%4]
+    postcardScene(10,101,340,153,step,tint)
+    const city=step/14
+    if(step<5)house(59,213,16,'#ab7255')
+    else for(let k=0;k<4;k++) {
+        const y=213-city*(17+k*6),x=35+k*18
+        box(x,y,13,213-y,k%2?'#435747':'#4a5141',1)
+        box(x+4,y+4,3,5,'#c9ad71',1)
     }
-    if (step <= 3) { house(52, 218, 17, '#b03a2e'); house(306, 218, 14, '#5d6e8c') }
-    dot(316, 118, 17, sea.name === '冬' ? ink : '#ffd166')
-    for (let k = 0; k < 3; k++) {
-        let cx = ((k * 137 + T * (7 + k * 3)) % 400) - 20
-        ell(cx, 112 + k * 17, 26, 8, 'rgba(255,249,236,.75)'); ell(cx + 16, 108 + k * 17, 17, 7, 'rgba(255,249,236,.75)')
-    }
-    ell(180, 268, 250, 58, sea.ground)
-    poly([150, 252, 210, 252, 196, 216, 170, 216], 'rgba(255,249,236,.35)')
-    tree(46, 232, 34 + step, sea.tree)
-    if (sea.name === '冬') for (let k = 0; k < 16; k++) dot((k * 67 + T * 14) % 360, 100 + ((k * 43 + T * 22) % 130), 2, ink)
-    if (sea.name === '秋') for (let k = 0; k < 10; k++) dot((k * 83 + T * 18) % 360, 120 + ((k * 51 + T * 16) % 110), 2.6, '#d97b3f')
+    if(sea.name==='冬')for(let k=0;k<14;k++)dot(18+(k*67+T*13)%326,112+(k*43+T*17)%107,1.3,pale)
     filmStrip(r, es)
     let coat = ['#e86a5e', '#5aa7c7', '#3a6e8c', '#33526e', '#4a5d8c', '#8c4a6e', '#5d8a5a', '#6e5a3a', '#3a3a4d', '#5a4a6e', '#7d6a4a', '#4a6e5d', '#8c8c8c', '#6e6e7d', '#5a5a6e'][step]
     person(142, 226, age, coat)
-    label(age + ' 岁 · ' + sea.name, 142, 120, 12, ink, 'center', 90, true)
+    box(124,115,64,18,'#243b32',3)
+    label(age+' 岁 · '+sea.name,156,124,11,pale,'center',61,true)
     // 回响/主题物品图标，发光呼吸
     let cp = copyOf(r), echo = !!cp[4]
     let ix = 258, iy = 172 + Math.sin(T * 2.6) * 4
@@ -192,7 +271,7 @@ function lifeScene(r) {
         fullRing(ix, iy, 30, '#ffd166', 2.5)
         box(ix - 24, iy - 52, 48, 18, '#ffd166', 9); label('回 响', ix, iy - 43, 11, dark, 'center', 44, true)
     }
-    glyph(iconFor(r.q[0] + cp[0]), ix, iy, 21, echo ? '#ffd166' : ink)
+    stamp(ix,iy,echo?54:46,echo?'#eab877':'#e7cd9f',iconFor(r.q[0]+cp[0]),paperInk)
     // 60 秒倒计时环（持棒时）
     if (r.owner >= 0) {
         let left = remaining(), frac = left / 60
@@ -251,24 +330,23 @@ function relayRow(r) {
     let to = r.owner >= 0 ? [seatX(r.owner, n), cy - 17] : [180, cy - 10 + Math.sin(T * 3.2) * 4]
     let p = easeOut(anim('batonFly', 780))
     let bx = fx.batonFrom[0] + (to[0] - fx.batonFrom[0]) * p
-    let by = fx.batonFrom[1] + (to[1] - fx.batonFrom[1]) * p - Math.sin(p * Math.PI) * 34
+    let by = Math.max(357,fx.batonFrom[1]+(to[1]-fx.batonFrom[1])*p-Math.sin(p*Math.PI)*9)
     for (let k = 1; k <= 3; k++) { c.globalAlpha = .35 / k; dot(bx - (to[0] - fx.batonFrom[0]) * .05 * k, by + k * 3, 4, accent) }
     c.globalAlpha = 1
     c.save(); c.translate(bx, by); c.rotate(-.7 + Math.sin(T * 3) * .12)
     box(-19, -4.5, 38, 9, '#e8b64c', 4.5); box(-19, -4.5, 10, 9, accent, 4); box(9, -4.5, 10, 9, accent, 4); c.restore()
 }
 function bigCard(text, sub, y, fn, icon, color, idx) {
-    btn('', y, fn, 18, 324)
+    hit(18,y,324,46,fn)
     let p = clamp(anim('opt' + fx.stepSeen + '-' + (fx.batonKey || ''), 900) * 1.5 - (idx || 0) * .16, 0, 1)
     if (!fx['opt' + fx.stepSeen + '-' + (fx.batonKey || '')]) { setFx('opt' + fx.stepSeen + '-' + (fx.batonKey || '')); p = 0 }
     let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 12 : -12)
-    box(18 + dx, y, 324, 46, shade, 14)
-    box(18 + dx, y, 8, 46, color, 4)
-    dot(52 + dx, y + 23, 16, color)
-    glyph(icon, 52 + dx, y + 23, 10, dark)
-    label(text, 80 + dx, sub ? y + 16 : y + 23, 16, ink, 'left', 238, true)
-    if (sub) label(sub, 80 + dx, y + 34, 11, dim, 'left', 238)
-    label('›', 326 + dx, y + 23, 22, color, 'center', 20, true)
+    postPaper(18+dx,y,324,46,idx?'#e6d8b7':'#f3dfb9',5)
+    stamp(46+dx,y+23,31,color,icon,paperInk)
+    line(68+dx,y+7,68+dx,y+39,'#b39773',1)
+    label(text,80+dx,sub?y+16:y+23,17,paperInk,'left',235,true)
+    if(sub) label(sub,80+dx,y+34,12,'#574637','left',240)
+    label('›',326+dx,y+23,20,'#684732','center',18,true)
 }
 function statCards(r) {
     let joined = r.a.join(',')
@@ -281,7 +359,7 @@ function statCards(r) {
     let pop = 1 + .22 * (1 - anim('statPop', 480)) * (fx.statPop ? 1 : 0)
     statMeta.forEach((m, k) => {
         let x = 18 + k * 110
-        box(x, 260, 104, 40, shade, 12)
+        postPaper(x,260,104,40,postDark,5)
         glyph(m[1], x + 20, 276, 10, m[2])
         label(m[0], x + 36, 274, 12, dim, 'left', 40)
         label(String(r.a[k]), x + 88, 275, 17 * pop, m[2], 'center', 36, true)
@@ -310,6 +388,7 @@ function passed(op) {
             :r.fulfilled===4?'下次试试托付两次，都由下一棒接下。'
             :r.sent?'下次托付至少两次，全部接下。':'下次交棒时，留 2 积蓄托付给队友。'
         const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
+        floats.length=0
         burst(180,150,accent,26)
         return finish(title2,'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+tip)
     }
@@ -330,7 +409,7 @@ function optionEffects(r, choice, fallback) {
 function busyAI(r) {
     const bot = r.owner < 0 ? (S.nextBot === 2 ? 2 : 1) : r.owner
     paragraph(playerName(r, bot) + ' 正在接棒，完成这一棒后轮到你。', 420)
-    btn('快进到我接棒', 487, () => {
+    postButton('快进到我接棒', 487, () => {
         // 一次认领 + 至多三次行动；仍走真实游戏规则，记录也会保留。
         for (let i = 0; i < 4 && aiTurn(true); i++) {}
     }, 70, 220, false, 44)
@@ -340,18 +419,21 @@ function busyAI(r) {
 function fundingCard(r,letter,offer) {
     const {choice,axis,cash} = offer
     const on = !!letter.fund, target = r.upcoming[1+choice]
-    sky('#322235',54,252)
+    postPaper(12,101,336,150,'#263a36',6)
     filmStrip(r,r.step)
     label('你选了「'+r.q[1+letter.v]+'」 · 结算后积蓄 '+cash,180,116,14,ink,'center',320,true)
     label('托付后选「'+target+'」，另加 '+statMeta[axis][0]+' 3',180,143,15,'#ffd166','center',320,true)
     label('另选退回 1 积蓄 · 托付公开，预测保密',180,165,13,dim)
-    if (cash<2) {
-        box(18,184,324,44,shade,12)
-        label('积蓄不足 2 · 本次可直接交棒',180,206,15,dim)
-    } else {
-        btn(on?'已选托付 · 将剩 '+(cash-2)+' 积蓄，点此取消':'托付 2 积蓄给下一棒',184,()=>{
-            if (!busy) letter.fund=!letter.fund
-        },18,324,on,44)
+    const slip=on?'#e2ab76':'#e5d0a7'
+    postPaper(18,184,324,44,cash<2?'#45554a':slip,4)
+    dot(18,206,3,postDark);dot(342,206,3,postDark)
+    if (cash<2) label('积蓄不足 2 · 本次可直接交棒',180,206,15,pale)
+    else {
+        glyph('coin',42,206,11,'#543c2c')
+        line(61,190,61,222,'#9d7951',1)
+        label(on?'已选托付 · 将剩 '+(cash-2)+' 积蓄，点此取消':'托付 2 积蓄给下一棒',
+              198,206,16,paperInk,'center',264,true)
+        hit(18,184,324,44,()=>{if(!busy)letter.fund=!letter.fund})
     }
     label(S.solo?'开启后，AI 交棒时积蓄≥5 就会回赠':'封存或直接交棒才会结算',180,243,12,dim)
 }
@@ -382,21 +464,28 @@ function panel(r) {
         heading('猜猜下一位怎么选',317)
         if (S.solo) {
             const bot=letter.bot || S.nextBot || 1
-            for (const j of [1,2]) btn((bot===j?'✓ ':'')+aiNames[j].slice(0,3),332,()=>{
+            for (const j of [1,2]) postButton((bot===j?'✓ ':'')+aiNames[j].slice(0,3),332,()=>{
                 letter.bot=j
             },j===1?16:258,86,bot===j,44)
             label(next[0],180,354,14,accent,'center',150,true)
         } else label(next[0],180,354,16,accent)
         label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,391,13)
-        choices([0,1].map(j=>['封存预测 · '+next[j+1],()=>send('move',letter.v,j,fund)]),405)
-        btn('不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
-        btn('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
-        if (S.room) btn('刷新进度', 573, () => send('read'), 222, 120, false, 40)
+        for(const j of [0,1]) {
+            const y=405+j*55
+            postPaper(18,y,324,46,j?'#e4d8ba':'#f0dcbc',6)
+            waxEnvelope(30,y+11,39,24,false)
+            dot(49.5,y+26,4,oxblood)
+            label('封存预测 · '+next[j+1],83,y+23,16,paperInk,'left',237,true)
+            hit(18,y,324,46,()=>send('move',letter.v,j,fund))
+        }
+        postButton('不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
+        postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
+        if (S.room) postButton('刷新进度', 573, () => send('read'), 222, 120, false, 40)
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
     // 雪地和浅色场景可伸到标题区，保留故事画面同时给标题独立的深底。
-    box(18, 304, 324, 44, '#241d2d', 12)
+    postPaper(18,304,324,44,'#263a36',6)
     label(cp[0], 180, 316, 21, ink, 'center', 302, true)
     const message = r.fund ? playerName(r,r.fund.seat)+'托付给「'+r.q[1+r.fund.choice]+'」 · '+statMeta[r.fund.axis][0]+' +3'
         : r.step%3===1 && r.receipt
@@ -406,19 +495,19 @@ function panel(r) {
     else if (r.owner < 0) {
         if (r.last === r.i&&r.active!==1) paragraph('棒已交出。看着别人替你过日子，也是一种修行。', 426);
         else {
-            btn('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
+            postButton('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
             glyph('key', 52, 426, 12, dark)
             label(['这一站，轮到你替他做决定了', '六十秒，三次选择，手别抖', '人生不等人，顶多等你一分钟'][r.step % 3], 180, 472, 12, dim)
         }
     } else if (!remaining()) {
         label('一分钟到，胶片先停在这里', 180, 400, 12, '#ff5a4e')
-        btn('时间到，交棒', 414, () => send('read'))
+        postButton('时间到，交棒', 414, () => send('read'))
         glyph('moon', 52, 437, 12, accent)
     } else if (r.owner === r.i) {
         ;[0, 1].forEach(j => bigCard(choiceTitle(r,cp,j), optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
         label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · ' + (r.waiting ? '选完揭晓预测' : r.upcoming ? '本题选完可预测下一棒' : '本棒还剩 ' + (3-r.step%3) + ' 次选择'), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
-    if(!S.room)btn('返回首页 · 保留进度',560,()=>{lockSeat();S.active=false;S.paused=true},70,220,false,40)
+    if(!S.room)postButton('返回首页 · 保留进度',560,()=>{lockSeat();S.active=false;S.paused=true},70,220,false,40)
     
 }
 
@@ -602,6 +691,7 @@ function send(op,v,guess,fund) {
 function enter() {
     illustration();
     heading('选择玩法',271)
+    label('邮路编号 01—15 · 共同写完一生',180,294,12,postMetal,'center',324,true)
     if (S.invitation) {
         bigCard('接受邀请并替换本局', '接过这根棒，续写他的人生', 380, () => {
             let id = S.invitation;
@@ -613,8 +703,8 @@ function enter() {
         return
     }
     const n=S.tableSize||seats
-    btn('－',306,()=>{S.tableSize=n===2?6:n-1},18,58)
-    btn('＋',306,()=>{S.tableSize=n===6?2:n+1},284,58)
+    postButton('－',306,()=>{S.tableSize=n===2?6:n-1},18,58)
+    postButton('＋',306,()=>{S.tableSize=n===6?2:n+1},284,58)
     label('同机人数   '+n+' 人',180,329,17,'#ffd166','center',184,true)
     bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
     bigCard('同机传递 · ' + n + ' 人', '轮流拿手机，交棒时可选下一位', 435, () => local(n), 'phone', '#ffd166', 1)
@@ -631,21 +721,21 @@ function play() {
     if (S.roomExpired) {
         heading('房间已过期',255)
         paragraph('可以查看本机已同步的记录。',302)
-        btn('本局记录',358,()=>openPage('本局记录'))
-        btn('结束本局，返回首页',418,reset,18,324,true)
+        postButton('本局记录',358,()=>openPage('本局记录'))
+        postButton('结束本局，返回首页',418,reset,18,324,true)
         return
     }
     if (S.syncDue) {
         heading('正在核对房间进度',248)
         paragraph('以房间已收到的操作为准，\n不会重复提交。',303)
         if (busy) label('等待房间回应…',180,416,16,accent)
-        else btn('重新核对',393,()=>send('read'),18,324,true)
+        else postButton('重新核对',393,()=>send('read'),18,324,true)
         return
     }
     if (S.room && leaveRoomConfirm === S.room) {
         heading('确认离开房间', 278)
         paragraph('如果你正持有接力棒，离开后会释放给其他人。房间内的人生进度会保留。', 334)
-        row([
+        postRow([
             ['留在房间', () => { leaveRoomConfirm = null }],
             ['确认离开', () => {
                 if (busy) return toast('房间正在同步，请稍等再离开')
@@ -656,7 +746,7 @@ function play() {
         return
     }
     const ownsBottom = panel(S.state)
-    if (S.room && !S.end && !ownsBottom) row([
+    if (S.room && !S.end && !ownsBottom) postRow([
         ['邀请好友', share],
         ['刷新进度', () => send('read')],
         ['离开房间', () => { leaveRoomConfirm = S.room }]
@@ -672,27 +762,21 @@ function switchUser(i) {
 }
 
 function curtain() {
-    let p = easeOut(anim(fx.curtainKey || 'cur', 620))
-    ell(180, 196, 118, 96, 'rgba(255,154,136,.13)')
-    for (let side of [-1, 1]) {
-        let w = 26 + 58 * p, x = side < 0 ? 0 : 360 - w
-        box(x, 46, w, 584, '#4a2c33')
-        for (let k = 1; k < 5; k++) line(x + w * k / 5, 46, x + w * k / 5 + side * 4, 630, 'rgba(0,0,0,.35)', 5)
-        box(side < 0 ? w - 5 : x, 46, 5, 584, '#ffd166')
+    const p=easeOut(anim(fx.curtainKey||'cur',620))
+    const r=S.state,n=playerCount(r),resume=r.owner===S.user
+    const g=c.createLinearGradient(0,48,0,598)
+    g.addColorStop(0,'#304542');g.addColorStop(1,'#1c2d2c')
+    box(10,49,340,544,g,19)
+    for(let j=0;j<13;j++) {
+        const x=20+j*24
+        line(x,59,x+8,59,j%2?accent:postMetal,2)
+        line(x,582,x+8,582,j%2?accent:postMetal,2)
     }
-    box(0, 46, 360, 30, '#4a2c33')
-    for (let k = 0; k < 12; k++) dot(15 + k * 30, 76, 9, '#4a2c33')
-    line(0, 82, 360, 82, '#ffd166', 3)
-    // 接力棒从上一人飞到下一人头像
-    let fly = easeOut(clamp(p * 1.25, 0, 1))
-    const r=S.state, n=playerCount(r), resume=r.owner===S.user
-    if (!resume) avatar(111,199,23,r.last+1,0)
-    const pop=easeBack(clamp(p*1.3-.2,0,1)), to=resume?180:249
-    avatar(to,199,29*pop,S.user+1,1)
-    fullRing(to,199,36*pop,accent,3)
-    let bx=resume?180:111+fly*138, by=150-Math.sin(fly*Math.PI)*32
-    c.save(); c.translate(bx, by); c.rotate(-.7 + fly * .5)
-    box(-20, -5, 40, 10, '#e8b64c', 5); box(-20, -5, 11, 10, accent, 4); box(9, -5, 11, 10, accent, 4); c.restore()
+    for(const [x,z] of grain) line(23+x,70+z*1.72,24+x,70+z*1.72,'rgba(241,219,187,.15)',1)
+    c.save();c.translate(180,174);c.rotate(.06*(1-p))
+    waxEnvelope(-102,-56,204,110)
+    c.restore()
+    label('原封递交 · 仅接棒者打开',180,241,14,pale,'center',270,true)
     heading((resume?'请还给 ':'请交给 ')+(S.user+1)+' 号玩家',261)
     if (!resume && n>2) {
         const pick=d=>{
@@ -700,15 +784,15 @@ function curtain() {
             if (next===r.last) next=(next+n+d)%n
             switchUser(next)
         }
-        btn('上一位',282,()=>pick(-1),14,79,false,48)
-        btn('下一位',282,()=>pick(1),267,79,false,48)
+        postButton('上一位',282,()=>pick(-1),14,79,false,48)
+        postButton('下一位',282,()=>pick(1),267,79,false,48)
     }
     // 不与预测、直接交棒或接棒热区重叠；持棒中途只能由原席位继续。
-    btn('我是 '+(S.user+1)+' 号',282,()=>{
+    postButton('我是 '+(S.user+1)+' 号',282,()=>{
         if (resume && !remaining()) return send('read')
         S.cover=false
     },101,158,true,48)
-    label(resume?'本棒剩 '+remaining()+' 秒':n>2?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,'#ffd166','center',192)
+    label(resume?'本棒剩 '+remaining()+' 秒':n>2?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
     label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',192)
 }
 

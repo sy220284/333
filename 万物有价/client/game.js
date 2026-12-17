@@ -138,7 +138,6 @@ function bid(b) {
         S.a = S.a.map((v, i) => v + plan.gain[i])
         S.last = gavelLines.win[S.i % 3] + '「' + q[0] + '」−' + b + ' 年'
         sfx('good'); buzz()
-        floatText('成交 ' + b + ' 年' + (plan.years ? ' · 返 ' + plan.years + ' 年' : ''), '#ffd379')
         if (S.i < 9 && price > 0 && b === price + 1 && rivalsInfo[S.buyer]) {
             S.counterBidder = S.buyer
             const rival = rivalsInfo[S.buyer]
@@ -166,9 +165,10 @@ function bid(b) {
     log(q[0] + ' · ' + S.last);
     // 落槌动画与粒子（纯视觉）
     fx.winner = res === 'win' ? -1 : (S.buyer ?? 0)
-    fx.result = res; fx.stamp = res === 'win' ? '成 交' : res === 'lose' ? '易 主' : '放 弃'; setFx('gavel')
-    if (res === 'win') burst(146, 212, '#ffd166', 26)
-    else if (res === 'lose') burst(146, 212, '#9aa7bd', 10)
+    fx.result = res; setFx('gavel')
+    // 动效移到收据；旧粒子在场外生成，保留它原先占用的抽样次序。
+    if (res === 'win') burst(-4096, 212, '#ffd166', 26)
+    else if (res === 'lose') burst(-4096, 212, '#9aa7bd', 10)
     delete S.buyer
     if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人',
         (Math.min(...S.a) >= 12 && S.life >= 10 ? '槌声落定，你抱着满怀的故事走出拍卖行——爱、创造与见识一样不少，余生还长。' : S.wins.length ? '没能集齐圆满，却带走了几件真正想要的东西。拍卖行关灯时，你还在笑。' : '十件拍品擦肩而过，你的寿命几乎原封不动。只是夜里偶尔会想：那件东西，现在归谁了？')
@@ -176,105 +176,121 @@ function bid(b) {
     S.bid = Math.min(S.life - 1, 7)
 }
 
-// 拍卖台场景：幕布、聚光灯、对手席、拍卖师、拍品翻牌、筹码堆
-function stage(q) {
-    let g = c.createLinearGradient(0, 57, 0, 247)
-    g.addColorStop(0, '#33242c'); g.addColorStop(1, '#171216')
-    box(0, 57, 360, 190, g)
-    for (let i = 0; i < 9; i++) { c.globalAlpha = .14; line(24 + i * 39, 57, 24 + i * 39, 214, ink, 1) }
-    c.globalAlpha = 1
-    // 聚光灯锥 + 光尘
-    poly([146, 57, 214, 57, 272, 216, 88, 216], 'rgba(255,220,150,.12)')
-    poly([162, 57, 198, 57, 238, 216, 122, 216], 'rgba(255,220,150,.10)')
-    for (let i = 0; i < 12; i++) { c.globalAlpha = .35 + .3 * Math.sin(T * 2 + i * 1.7); dot(118 + (i * 37) % 124, 74 + (i * 53 + T * 9) % 128, 1.4, '#ffe2a8') }
-    c.globalAlpha = 1
-    // 两侧幕布 + 顶部帘幔
-    for (let side = 0; side < 2; side++)
-        for (let i = 0; i < 3; i++) box(side ? 360 - 11 - i * 9 : i * 9, 57, 10, 190, i % 2 ? '#571c2a' : '#6e2434')
-    for (let i = 0; i < 13; i++) dot(14 + i * 28, 56, 15, i % 2 ? '#571c2a' : '#6e2434')
-    for (let i = 0; i < 13; i++) dot(14 + i * 28, 69, 2.2, '#e8b64c')
-    // 场次 / 余寿信息签
-    box(28, 62, 90, 21, 'rgba(0,0,0,.5)', 10)
-    label((S.night ? '🌙午夜场 ' : '日光场 ') + (S.i + 1) + '/10', 73, 73, 12, accent, 'center', 84, true)
-    box(252, 62, 78, 21, 'rgba(0,0,0,.5)', 10)
-    label('余寿 ' + S.life + ' 年', 291, 73, 12, S.life <= 15 ? '#ff8a7a' : ink, 'center', 72, true)
-    // 两名对手：头像、偏好气泡、台词、表情随出价与结果变化
-    let gp = anim('gavel', 1000), peekP = anim('peek', 800)
-    rivalsInfo.forEach((r, i) => {
-        let x = i ? 308 : 52, pref = S.rivals[i]
-        let mood = gp < 1 ? (i === fx.winner ? 1 : -1)
-            : peekP < 1 ? -1 : S.bid >= 11 ? -1 : S.bid <= 3 ? 1 : 0
-        box(x - 27, 164, 54, 52, r.suit, 14)
-        poly([x - 9, 164, x + 9, 164, x, 186], ink)
-        dot(x, 170, 3.4, '#c94f4f')
-        avatar(x, 140, 23, r.seed, mood)
-        box(x - 46, 86, 92, 38, ink, 12)
-        poly([x - 5, 123, x + 7, 123, x, 131], ink)
-        attrIcon(pref, x - 24, 98, 8)
-        label('偏爱' + attrs[pref].n, x + 8, 99, 12, dark, 'center', 58, true)
-        const reacting = S.counterBidder === i
-        box(x - 37, 163, 74, 17, reacting ? (r.shift > 0 ? '#ffad84' : '#8fdbcd') : 'rgba(0,0,0,.52)', 8)
-        label(r.name + (reacting ? ' ' + r.reaction : ''), x, 172, 11.5, reacting ? dark : ink, 'center', 72, true)
-        let lineTxt = gp < 1 ? r[i === fx.winner ? 'won' : 'lost']
-            : peekP < 1 ? '他探了底价？！' : S.bid >= 11 ? r.high : S.bid <= 3 ? r.low : r.mid
-        label(gp<1?lineTxt:"余 "+purse()[i]+" 年", x, 115, 10.5, '#7a5a3a', 'center', 88)
-    })
-    // 拍卖师槌爷（台后）+ 木槌：落槌时敲下
-    box(150, 206, 60, 34, '#3a2e3f', 14)
-    poly([171, 206, 189, 206, 180, 226], ink)
-    avatar(180, 191, 18, 7, gp < 1 && fx.result === 'win' ? 1 : 0)
-    dot(180, 210, 3.6, '#c94f4f')
-    let ang = -.55 + Math.sin(T * 2) * .09
-    if (gp < 1) ang = gp < .32 ? -.55 - 0.75 * (gp / .32) : -1.3 + 1.65 * easeOut((gp - .32) / .68)
-    line(164, 212, 147, 199, '#e8b48c', 6)
-    c.save(); c.translate(145, 197); c.scale(-1, 1); drawHammer(0, 0, ang, 1); c.restore()
-    // 拍品卡翻牌入场
-    let total = q[1] + q[2] + q[3], dom = q.slice(1).indexOf(Math.max(q[1], q[2], q[3]))
-    if (total >= 10) { c.globalAlpha = .22 + .12 * Math.sin(T * 4); box(112, 58, 136, 124, '#ffd166', 16); c.globalAlpha = 1 }
-    let p = easeOut(anim('flip', 600)), s = Math.abs(Math.cos(p * Math.PI)), front = p > .5
-    flipCard(121, 66, 118, 108, p, front ? '#f7ead2' : '#7a2f3d')
-    if (s > .04) {
-        c.strokeStyle = '#e8b64c'; c.lineWidth = 2; c.strokeRect(180 - 59 * s, 66, 118 * s, 108)
-        c.save(); c.translate(180, 120); c.scale(s, 1)
-        if (front) {
-            label('No.' + (S.i + 1), -42, -43, 10, '#a07a4a', 'center', 40, true)
-            attrIcon(dom, 0, -20, 25)
-            const step = Math.min(12, 97 / (total - 1))
-            for (let i = 0; i < total; i++) dot((i - (total - 1) / 2) * step, 16, 3, '#e8b64c')
-            label(q[0], 0, 38, 13.5, '#5d3820', 'center', 106, true)
-        } else {
-            for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) dot(-40 + i * 20, -38 + j * 25, 2.4, 'rgba(238,200,136,.55)')
-            drawHammer(0, 8, -.6, 1.4)
+// 拍卖台场景：拍品、水牌、对手各占一层，不让落槌覆盖下一件。
+const hallInk = '#221a1b', hallPaper = '#ecd8ac', hallBronze = '#b68e5d'
+function ticket(x,y,w,h,col) {
+    box(x, y + 3, w, h, '#150f16', 6)
+    box(x, y, w, h, col, 6)
+    dot(x, y+h/2, 3.8, dark)
+    dot(x+w, y+h/2, 3.8, dark)
+}
+function frameBrass(x,y,w,h) {
+    const g = c.createLinearGradient(x,y,x+w,y+h)
+    g.addColorStop(0,'#785136');g.addColorStop(.46,'#ebcb87');g.addColorStop(.54,'#a37a47');g.addColorStop(1,'#6e4b34')
+    box(x,y,w,h,g,6)
+    box(x+3,y+3,w-6,h-6,hallInk,4)
+}
+function paintGameArt(part, {x,y,w,h}) {
+    if (part !== 'home' && part !== 'result') return false
+    const result = part === 'result'
+    c.save()
+    c.globalAlpha = .82
+    for (const dx of [14, w-14]) {
+        const dir = dx === 14 ? 1 : -1
+        for (const dy of [y+14, y+h-14]) {
+            line(x+dx,dy,x+dx+18*dir,dy,hallBronze,1.4)
+            line(x+dx,dy,x+dx,dy+(dy === y+14 ? 1 : -1)*18,hallBronze,1.4)
+            dot(x+dx,dy,2.4,hallPaper)
         }
-        c.restore()
     }
-    if (S.price!=null) { // 底价吊牌
-        c.save(); c.translate(108, 190); c.rotate(-.18 + Math.sin(T * 3) * .05)
-        box(-30, -11, 60, 22, '#ffd166', 6); dot(-23, 0, 3, '#5d3820')
-        label('底价' + (S.price + 1) + '年', 3, 1, 12, '#5d3820', 'center', 52, true)
-        c.restore()
+    c.restore()
+    if (result) {
+        ticket(x+18, y+h-60, w-36, 54, hallPaper)
+        const attrText = S.a.map((v,i)=>attrs[i].n+' '+v)
+        const stat = [String(S.wins.length), String(S.life), attrText.join(' · ')]
+        for (let i=0;i<3;i++) {
+            const cx = x+[63, 142, 264][i]
+            label(['成交件数','余命 / 年','所得属性'][i], cx, y+h-46, 12, '#644228')
+            label(stat[i], cx, y+h-24, i===2?13:25, hallInk, 'center', i===2?146:70, true)
+        }
+        line(x+100,y+h-52,x+100,y+h-14,'#bd9d6e')
+        line(x+180,y+h-52,x+180,y+h-14,'#bd9d6e')
+    } else {
+        box(x+25,y+34,102,25,'rgba(41,23,25,.90)',5)
+        label('以寿换物',x+76,y+47,14,hallPaper,'center',96,true)
     }
-    // 台面 + 讲台
-    poly([16, 214, 344, 214, 358, 229, 2, 229], '#7a4a2c')
-    box(2, 229, 356, 18, '#5d3820')
-    line(2, 229, 358, 229, '#e8b64c', 2)
-    box(140, 214, 80, 33, '#6e4525', 6)
-    label('槌', 180, 231, 16, '#ffd166', 'center', 40, true)
-    // 出价筹码堆：数量随出价增减动画
-    let shown = Math.round(fx.bidShown == null ? S.bid : fx.bidShown), cols = ['#e8b64c', '#c94f4f', '#4f9d8f', '#7a6fd0']
-    for (let i = 0; i < Math.min(16, shown); i++) {
-        let cx = 40 + Math.floor(i / 8) * 38, cy = 240 - (i % 8) * 5.6
-        if (i === shown - 1) cy -= Math.sin(Math.min(1, anim('bidChg', 350)) * Math.PI) * 4
-        box(cx, cy, 32, 5, cols[i % 4], 2.5)
-        box(cx + 5, cy + 1.6, 4, 2.4, ink); box(cx + 14, cy + 1.6, 4, 2.4, ink); box(cx + 23, cy + 1.6, 4, 2.4, ink)
+    return true
+}
+function hallBidder(r,i) {
+    const x = i ? 306 : 54, pref = S.rivals[i]
+    const reacting = S.counterBidder === i, gp = anim('gavel', 1000)
+    const mood = gp < 1 ? (i === fx.winner ? 1 : -1) : S.bid >= 11 ? -1 : 0
+    box(x-43,101,86,103,'#281f2a',10)
+    box(x-39,105,78,94,'#342832',9)
+    // 贵宾席上的小肖像，帽檐和领襟组成剪影，不堆叠对话。
+    box(x-24,155,48,31,r.suit,12)
+    poly([x-8,153,x+9,153,x,174],'#d9c5a6')
+    avatar(x,143,18,r.seed,mood)
+    line(x-21,126,x+20,126,i?'#805b64':'#596d77',3)
+    attrIcon(pref,x-23,117,6)
+    label('偏爱'+attrs[pref].n,x+10,117,11,hallPaper,'center',55,true)
+    box(x-41,161,82,24,reacting?'#66503f':hallInk,5)
+    label(r.name,x,167,11.5,hallPaper,'center',76,true)
+    label(reacting ? r.reaction+' 3 年' : '余 '+purse()[i]+' 年',x,179,11,reacting?'#efd08e':'#d5bca9','center',73)
+}
+function stage(q) {
+    c.save(); c.beginPath(); c.rect(0,54,360,194);c.clip()
+    const curtain = c.createLinearGradient(0,54,360,246)
+    curtain.addColorStop(0,'#301c2c');curtain.addColorStop(.48,'#503035');curtain.addColorStop(1,'#261924')
+    box(0,54,360,194,curtain)
+    const lamp = c.createRadialGradient(182,72,8,182,140,156)
+    lamp.addColorStop(0,'rgba(247,190,119,.44)');lamp.addColorStop(1,'rgba(247,190,119,0)')
+    box(0,54,360,194,lamp)
+    for (let x=0;x<360;x+=24) {
+        poly([x,54,x+12,54,x+21,226,x+2,226],'rgba(18,11,24,.16)')
+        line(x+8,67,x+16,199,'rgba(237,147,117,.075)',2)
     }
-    // 成交/流拍印章
-    if (gp < 1 && fx.stamp) {
-        c.save(); c.translate(180, 126); c.rotate(-.16)
-        let sc = easeBack(Math.min(1, gp * 2.4)); c.scale(sc, sc); c.globalAlpha = 1 - gp * .75
-        label(fx.stamp, 0, 0, 36, fx.result === 'win' ? '#ffd166' : '#c7cfda', 'center', 160, true)
-        c.restore(); c.globalAlpha = 1
+    for (let i=0;i<7;i++)
+        dot(120+(i*47)%120,72+(i*31+T*4)%142,i%3===0?1.6:.8,'rgba(255,224,160,.44)')
+    line(15,93,345,93,'#8e6654',1)
+    label((S.night ? '午夜场' : '日光场')+'  '+(S.i+1)+'/10',62,79,12,hallPaper,'center',94,true)
+    label('余寿 '+S.life+' 年',305,79,13,S.life<=15?'#ffad95':hallPaper,'center',95,true)
+    hallBidder(rivalsInfo[0],0);hallBidder(rivalsInfo[1],1)
+    box(0,224,360,23,'#432b25')
+    line(0,225,360,225,'#ab7b48',2)
+    box(110,199,140,35,'#604031',7)
+    line(120,230,239,230,'#996847',1)
+    const lift = easeOut(anim('flip',600)), open = Math.abs(Math.cos(lift*Math.PI)), face = lift > .5
+    c.save();c.translate(180,145);c.scale(Math.max(.018,open),1)
+    frameBrass(-65,-50,130,110)
+    if (face) {
+        const m = q.slice(1).indexOf(Math.max(...q.slice(1)))
+        box(-59,-44,118,98,'#f3e2bf',4)
+        box(-55,-40,110,91,'#efd7ab',3)
+        c.strokeStyle='rgba(155,115,74,.25)';c.lineWidth=.8
+        for (let i=0;i<4;i++) c.strokeRect(-49+i*3,-34+i*3,98-i*6,65-i*6)
+        c.strokeStyle='#b18a62';c.lineWidth=1.3; c.beginPath();c.ellipse(0,-2,34,24,0,0,Math.PI*2);c.stroke()
+        dot(0,-2,21,['#f3b3a5','#8ac5bc','#b6bfdc'][m])
+        attrIcon(m,0,-3,16)
+        dot(-44,-29,1.7,'#694b38');dot(44,-29,1.7,'#694b38')
+        label('编号 '+String(S.i+1).padStart(2,'0'),0,-31,9.5,'#62432e','center',80,true)
+        label(q[0],0,39,13.5,'#3e241b','center',109,true)
+    } else {
+        box(-59,-44,118,98,'#793c40',4)
+        for(let j=-2;j<=2;j++)line(j*17-18,-33,j*17+18,42,'#ac7058',1)
+        drawHammer(0,6,-.65,1.06)
     }
+    c.restore()
+    const gp = anim('gavel',650)
+    const tilt = gp < 1 ? -.62 - .45*Math.sin(gp*Math.PI*2) : -.55
+    drawHammer(175,220,tilt,.65)
+    let shown = Math.round(fx.bidShown ?? S.bid)
+    for(let i=0;i<Math.min(shown,12);i++) {
+        let px=36+25*Math.floor(i/6),py=237-(i%6)*4
+        box(px,py,22,4,(i%3===0?'#d9aa5c':i%2?'#89594c':'#b78a6d'),1)
+        line(px+5,py+1.8,px+12,py+1.8,'#f2d6a5',1)
+    }
+    c.restore()
 }
 
 function closeCatalog() {
@@ -329,7 +345,8 @@ function lotDetail(selected) {
     btn('回到当前拍品', 570, closeCatalog, 185, 157)
 }
 function lotCatalog() {
-    box(14, 62, 332, 493, shade, 18)
+    frameBrass(14,62,332,493)
+    box(18,66,324,485,'#433130',4)
     if (Number.isInteger(S.lotFocus) && S.lotFocus >= S.i && S.lotFocus < deck().length)
         return lotDetail(S.lotFocus)
     const pages = Math.ceil((deck().length - S.i) / 5)
@@ -343,7 +360,7 @@ function lotCatalog() {
         const pledged = S.pledge === n || S.pledge === n - 3
         const missed = S.pledge === n - 3 && S.pledge < S.i && !S.wins.includes(S.pledge)
         const tag = missed ? '前件失约' : S.wins.includes(n - 3) ? '回响预备' : pledged ? '已签约' : marks[id % 4]
-        box(23, y, 314, 52, dark, 10)
+        ticket(23,y,314,52,n === S.i ? '#5a4039' : '#2d242a')
         label((n + 1) + '   ' + name, 37, y + 16, 14, n === S.i ? accent : ink, 'left', 194, true)
         label(v.join('    /    '), 37, y + 37, 13, dim, 'left', 125)
         label(tag, 312, y + 26, 13, missed ? '#ff9989' : pledged || S.wins.includes(n - 3) ? '#8fdbcd' : accent, 'right', 78, true)
@@ -412,16 +429,24 @@ function play() {
     const echo = plan.echo ? '｜含回响 +2' : ''
     const pledge = plan.promised ? '｜双收返 ' + contractYears + ' 年' : S.pledge === S.i ? '｜签约前件' : ''
     label(mark + echo + pledge, 180, 378, 13, accent, 'center', 328, true)
-    label('出价 ' + S.bid + ' 年', 74, 399, 17, accent, 'center', 109, true)
-    label(counterHint(), 235, 399, 12, ink, 'center', 208, true)
     const [lo, hi] = bidRange(q)
     const estimate = S.price != null ? '已探价 · 同价对手得手' : '对手估价 ' + lo + (lo === hi ? '' : '–' + hi) + ' 年'
-    label(estimate, 20, 420, 13, dim, 'left', 155, true)
+
     const floor = (S.price ?? lo) + 1
     const prediction = floor >= S.life ? '余寿不足 · 无法成交'
         : S.bid < floor ? (S.price != null ? '再加 ' + (floor - S.bid) + ' 年可成交' : '至少加 ' + (floor - S.bid) + ' 年才有机会')
         : '若成交余 ' + plan.life + ' 年' + (plan.life < 2 ? ' · 离场' : '')
-    label(prediction, 340, 420, 13, S.bid < floor || plan.life < 10 ? '#ff9989' : '#8fdbcd', 'right', 164, true)
+    box(18,389,324,38,'#453333',6)
+    const readings = [['本场出价',S.bid+' 年', '#f2cd8e'], [estimate, counterHint(), ink],
+        ['余命预报',prediction,S.bid < floor || plan.life < 10 ? '#ffaea0' : '#9ddad1']]
+    // 中栏显示价差关系，不把精确暗价当作公开估值。
+    const centers = [52,157,286]
+    readings.forEach(([name,value,col],i)=>{
+        label(name,centers[i],397,i===1?12:11.5,'#e9cbbb','center',i===1?130:102,true)
+        label(value,centers[i],414,i===0?18:i===1?11.5:13,col,'center',i===1?135:106,true)
+    })
+    line(86,393,86,422,'#754e4e')
+    line(229,393,229,422,'#754e4e')
     row([-5, -1, 1, 5].map(v => [(v > 0 ? '+' : '') + v, () => { S.bid = clamp(S.bid + v, 1, S.life - 1); setFx('bidChg') }]), 433)
     // 主行动线：落槌高亮放大（本局核心决策），放弃次级——视觉权重对齐行动权重
     // 签约按钮与两种不可撤销操作位置重合，切换时短暂显示签单，防止连触穿透。
@@ -434,13 +459,19 @@ function play() {
         drawHammer(48, 521 + Math.sin(T * 3) * 2, -.7, .85)
     }
     // 上一槌与签约进度分栏，不让长台词挤到触控区。
-    box(18, 556, 192, 72, shade, 13)
+    ticket(18, 556, 192, 72, '#503b38')
+    const inkDry = anim('gavel',750);
+    if(inkDry<1) {
+        c.globalAlpha=(1-inkDry)*.8;
+        line(31,559,31+166*easeOut(inkDry),559,fx.result==='win'?'#f1c17e':'#bf9699',2.4);
+        c.globalAlpha=1;
+    }
     const note = S.receipt || ['槌爷 · 今晚只收寿命', '同价对手得手', '']
-    label(note[0], 29, 570, 13, ink, 'left', 170, true)
+    label(S.receipt ? '上一槌  '+note[0] : note[0], 29, 570, 13, ink, 'left', 170, true)
     label(note[1], 29, 592, 13, accent, 'left', 170, true)
     const night = S.night ? '连放 ' + (S.skips || 0) + '/2 · 返 3 年' : ''
     label(note[2] || night || '圆满需留 10 年 · 每槌耗 1 年', 29, 614, 12, dim, 'left', 170)
-    box(217, 556, 125, 72, '#594134', 13)
+    frameBrass(217,556,125,72)
     label('待拍册  ›', 279, 578, 16, ink, 'center', 118, true)
     label(contractStatus() || (S.i < 7 ? '查看回响约' : '余 ' + (deck().length - S.i) + ' 件'), 279, 605, 13, accent, 'center', 115, true)
     hit(217, 556, 125, 72, () => { S.catalog = true })
