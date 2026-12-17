@@ -77,6 +77,72 @@ function begin(r, now) {
     r.roles = r.ids.map(() => { let s = w.reduce((a, b) => a + b, 0), x = Math.random() * s; for (let k = 0; k < 6; k++) { x -= w[k]; if (x < 0) return k } return 5 })
 }
 
+// 结算和揭晓后的假设换票共用一个判定，缺席不算投票，不能替邻座完成任务。
+function tally(votes) {
+    const counts = [0,0,0]
+    for (const v of votes) if (v >= 0) counts[v]++
+    return counts
+}
+
+function judge(name, seat, votes, counts = tally(votes)) {
+    const v = votes[seat], n = votes.length
+    if (!(v >= 0)) return {scored:false, reason:'缺席不计分'}
+    const total = counts[v], top = Math.max(...counts)
+    const result = (scored, why) => ({scored, reason:why})
+    const part = '这项 ' + total + ' 票'
+    switch (name) {
+        case '孤胆派': return result(total===1, part+'，独选才得分')
+        case '双生派': return result(total===2, part+'，恰好两票得分')
+        case '冷门派': {
+            const min = Math.min(...counts.filter(Boolean))
+            return result(total===min, part+'，有票项最低 '+min+' 票')
+        }
+        case '均衡派': {
+            const mid = Math.round(n/3)
+            return result(Math.abs(total-mid)<=1, part+'，目标 '+(mid-1)+'～'+(mid+1)+' 票')
+        }
+        case '逆流派': return result(total<top, part+'，须低于最高 '+top+' 票')
+        case '随大流': {
+            const tied = counts.filter(c=>c===top).length>1
+            return result(total===top && !tied, part+'，'+(tied?'最高票并列，无唯一热门':'唯一热门 '+top+' 票'))
+        }
+        case '默契派':
+        case '镜像派': {
+            const same = name==='默契派', j = (seat+(same?1:n-1))%n
+            const neighbor = (same?'下家 ':'上家 ')+(j+1)+' 号'
+            if (votes[j]<0) return result(false, neighbor+'缺席，无法配对')
+            return result((votes[j]===v)===same, neighbor+'投了 '+ 'ABC'[votes[j]]+'，须'+(same?'同选':'错开'))
+        }
+        default: return result(false, '没有任务记录')
+    }
+}
+
+// 只读取每席本来就能看到的历史；绝不查看当前轮的其他任务、票或本机房间。
+// 用原问题定位上轮选项顺序，跳过缺席和无法识别的旧版本记录。
+const optionsByQuestion = new Map(questions)
+function clues(view) {
+    const n = view.scores.length, self = view.i
+    const role = (view.role || '').slice(0,3)
+    const target = role==='默契派' ? (self+1)%n : role==='镜像派' ? (self+n-1)%n : -1
+    const counts = [0,0,0]
+    let options, lastChoice = ''
+    for (const line of view.history) {
+        const header = /^第(\d+)轮 (.+)$/.exec(line)
+        if (header) {
+            options = Number(header[1])<=view.round ? optionsByQuestion.get(header[2]) : null
+            continue
+        }
+        if (!options) continue
+        const old = /^(\d+)号 \S+ (.+?)(?: \+1)?$/.exec(line)
+        if (!old) continue
+        const seat = Number(old[1])-1, index = options.indexOf(old[2])
+        if (index<0 || seat===self || (target>=0 && seat!==target)) continue
+        counts[index]++
+        if (!lastChoice && target>=0) lastChoice = old[2]
+    }
+    return {target, counts, lastChoice}
+}
+
 function act(r, uid, a, now) {
     let i = r.ids.indexOf(uid)
     if (i < 0) {
@@ -103,11 +169,14 @@ function act(r, uid, a, now) {
     if (a.op === 'vote' && r.votes[i] < 0 && [0, 1, 2].includes(a.v) && now < r.deadline) r.votes[i] = a.v
     else if (!(a.op === 'timeout' && now >= r.deadline)) throw Error('本次投票无效')
     if (!r.votes.includes(-1) || now >= r.deadline) {
-        let counts = [0, 1, 2].map(v => r.votes.filter(x => x === v).length)
-        r.recap=[];let result = r.votes.map((v, j) => {
-            let ok = v >= 0 && [r.ids.length>=9?counts[v]===Math.min(...counts.filter(Boolean)):counts[v] === 1, counts.every((n, k) => v === k || n < counts[v]), v === r.votes[(j + 1) % r.ids.length],r.ids.length>=9?Math.abs(counts[v]-Math.round(r.ids.length/3))<=1:counts[v]===2,counts[v]<Math.max(...counts),r.votes[(j+r.ids.length-1)%r.ids.length]>=0&&v!==r.votes[(j+r.ids.length-1)%r.ids.length]][r.roles[j]]
-            if (ok) r.scores[j]++;r.recap.push({task:task(r,j).slice(0,3),value:v,scored:ok})
-            return (j + 1) + '号 ' + task(r,j).slice(0, 3) + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
+        const counts = tally(r.votes)
+        r.recap = []
+        const result = r.votes.map((v,j) => {
+            const name = task(r,j).slice(0,3)
+            const {scored:ok} = judge(name,j,r.votes,counts)
+            if (ok) r.scores[j]++
+            r.recap.push({task:name,value:v,scored:ok})
+            return (j + 1) + '号 ' + name + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
         })
         r.history.unshift('第' + (r.round + 1) + '轮 ' + questions[r.deck[r.round]][0], ...result)
         r.handoff=now+30000; let top=Math.max(...r.scores); r.phase = r.round >= 5 || (r.round === 4 && r.scores.filter(s=>s===top).length===1) ? 'end' : 'reveal'; if(r.round===4&&r.phase==='reveal')r.history.unshift('并列！加赛决胜轮')
@@ -132,6 +201,8 @@ function view(r, uid) {
     }
 }
 module.exports = {
+    judge,
+    clues,
     create,
     act,
     view
