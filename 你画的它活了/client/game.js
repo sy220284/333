@@ -1,7 +1,7 @@
 const title = "你画的它活了"
 const accent = '#f9d262',
     intro = '你随手画的那团线条，睁开眼睛了。\n它说：「带我去赛跑吧，我跑得可快了！」',
-    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。\n画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
+    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。成功越过第 2、4 栏能接到顺风。点借风冲刺抢时间，不点则留作护盾，下次撞栏不后退、减速缩短。护盾最多一层。\n画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
 
 function fresh() {
     return {
@@ -253,6 +253,7 @@ function start() {
         race: true,
         retry: false,
         slow: 0,
+        windWindow: 0, windDash: 0, windGuard: false,
         passed: 0, stars: 0, double: 2, glide: 0, dive: 0, rush: 0, collisions: 0, lastRace: null
     })
     setFx('go'); fx.prevH = 0
@@ -286,31 +287,47 @@ function useTail() {
     }
     burst(82, ground(S.x) - S.h, S.dive ? '#ff9164' : '#79e9df', 8)
 }
+// 风门奖励和星光冲刺、空中招式彼此独立。窗口结束自动收风，不用抢点防守。
+const windDuration = .92
+function windGate(i) { return i === 1 || i === 3 }
+function catchWind() {
+    if (!(S.windWindow > 0)) return
+    S.windWindow = 0
+    S.windDash = 1.05
+    burst(62, ground(S.x) - S.h - 17, '#68ecde', 9)
+}
 function stride() {
-    return racePace(S.m, S.stage) + (S.rush ? 30 : 0) - (S.slow ? 49 : 0)
+    return racePace(S.m, S.stage) + (S.rush ? 30 : 0) + (S.windDash ? 22 : 0) - (S.slow ? 49 : 0)
         - Math.max(0, -Math.cos(S.x / 65)) * S.stage * (4 - Math.min(5, S.m.feet) * .45);
 }
+// 沿用原来 60Hz 的抛物线。逐帧累计整帧重力会令慢机跳不高，提示与实跳应走同一条曲线。
+function rise(vy, t) { return t * (vy - .5 * gravity() * (t + 1/60)) }
 function jumpCue() {
     const gap = hurdle(S.passed) - S.x;
     if (S.h || gap <= 0 || gap > 82) return {kind: 'none'};
     const duration = gap / Math.max(8, stride()), g = gravity(), leap = S.m.leap, goal = fence(S.passed);
-    const apex = leap / g, height = leap * duration - .5 * g * duration * (duration + .022);
-    const maxHeight = leap * apex - .5 * g * apex * (apex + .022);
+    const apex = leap / g - 1/120, height = rise(leap, duration);
+    const maxHeight = rise(leap, apex);
     if (height >= Math.min(goal + 4, maxHeight - 1)) return {kind: 'jump'};
     return {kind: duration > apex ? 'wait' : 'late'};
 }
 function tick(dt) {
     if (!S.race) return;
     if (S.m.ratio == null) S.m = shape() || S.m; // 兼容升级前的竞速存档
+    if (S.windWindow > 0) {
+        S.windWindow = Math.max(0, S.windWindow - dt)
+        if (!S.windWindow) S.windGuard = true
+    }
     const before = S.x, heightBefore = S.h;
     S.time += dt;S.rush=Math.max(0,(S.rush||0)-dt);
     const fall = dt - Math.min(dt, S.glide || 0)
     S.glide = Math.max(0, (S.glide || 0) - dt)
+    S.h = Math.max(0, S.h + rise(S.vy, fall));
     S.vy -= gravity() * fall;
-    S.h = Math.max(0, S.h + fall * S.vy);
     if (!S.h) S.vy = 0
     S.slow = Math.max(0, S.slow - dt);
     S.x += dt * stride() + 32 * Math.min(dt, S.dive || 0);
+    S.windDash = Math.max(0, (S.windDash || 0) - dt)
     S.dive = Math.max(0, (S.dive || 0) - dt)
     const gate = hurdle(S.passed);
     if (S.x >= gate) {
@@ -318,8 +335,15 @@ function tick(dt) {
         const clearance = heightBefore + (S.h - heightBefore) * at;
         if (clearance < fence(S.passed)) {
             S.collisions = (S.collisions || 0) + 1;
-            S.slow = 1.15; S.x -= 34; S.rush = S.glide = S.dive = 0;
-            setFx('bonk'); burst(82, ground(S.x) - 18, '#fb7365', 12); buzz();
+            fx.blocked = !!S.windGuard
+            S.slow = S.windGuard ? .35 : 1.15
+            if (!S.windGuard) S.x -= 34
+            S.windGuard = false
+            S.rush = S.glide = S.dive = S.windDash = 0
+            setFx('bonk'); burst(82, ground(S.x) - 18, fx.blocked ? '#68ecde' : '#fb7365', 12); buzz();
+        } else if (windGate(S.passed)) {
+            S.windWindow = windDuration
+            burst(82, ground(S.x) - 40, '#68ecde', 8)
         }
         if (clearance >= 35 + S.stage * 3) {
             S.stars = (S.stars || 0) + 1; burst(82, ground(S.x) - 55, accent, 8);
@@ -452,10 +476,8 @@ function play() {
         gauge(72, 462, fx.gauge[0], '本段配速' + (m ? ' ' + Math.round(racePace(m, S.stage)) : ''), '#ef8e86')
         gauge(180, 462, fx.gauge[1], '跳跃' + (m ? ' ' + Math.round(m.leap) : ''), accent)
         gauge(288, 462, fx.gauge[2], '平衡' + (m ? ' ' + Math.round(m.balance * 100) + '%' : ''), '#79ccca')
-        row([
-            [S.retry ? '再战一次' : '起跑！', start],
-            ['擦掉重画', askRedraw]
-        ], 500)
+        btn(S.retry ? '再战一次' : '起跑！', 500, start, 18, 158, !!m)
+        btn('擦掉重画', 500, askRedraw, 184, 158)
         const raceNote = S.retry && S.lastRace && !S.lastRace.won
             ? (S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 跟着起跳提示再试' :
                 '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速','试试多足点','可用集星冲刺'][S.stage])
@@ -530,12 +552,29 @@ function play() {
     for (let i = 0; i < 5; i++) {
         let p = hurdle(i), h = fence(i), sx = p - cam
         if (sx < -30 || sx > 390) continue
+        if (i < S.passed) continue
         let gy = ground(p), near = p - S.x > 0 && p - S.x < 72 && !S.h
+        if (windGate(i)) {
+            const y = gy - h - 95 + Math.sin(T * 3) * 2
+            box(sx - 25, y - 10, 50, 21, '#0b474d', 10)
+            label('顺风', sx, y, 13, '#a8fff0', 'center', 39, true)
+            for (let j = 0; j < 3; j++) {
+                const x = sx - 13 + j * 10 + Math.sin(T * 7) * 3
+                line(x, y + 14, x + 5, y + 18, '#0b474d', 2.8)
+                line(x, y + 22, x + 5, y + 18, '#0b474d', 2.8)
+            }
+        }
         c.globalAlpha = .25; box(sx - 13, gy - 3, 26, 6, '#000', 3); c.globalAlpha = 1
         line(sx - 9, gy, sx - 9, gy - h - 12, '#8a5a33', 4); line(sx + 9, gy, sx + 9, gy - h - 12, '#8a5a33', 4)
         for (let s2 = 0; s2 < 3; s2++) box(sx - 14 + s2 * 9.5, gy - h - 21, 9.5, 10, s2 % 2 ? ink : '#fb7365', 2)
         poly([sx + 9, gy - h - 21, sx + 25, gy - h - 16 + Math.sin(T * 8 + i) * 2, sx + 9, gy - h - 11], '#fb7365')
-        if(i>=S.passed)label('★',sx,gy-h-57,20,'#ffb536');if (near) { let sc = 1 + .3 * Math.sin(T * 14); c.save(); c.translate(sx, gy - h - 36); c.scale(sc, sc); label('!', 0, 0, 20, '#fb7365', 'center', 30, true); c.restore() }
+        dot(sx, gy - h - 57, 11.5, '#714221')
+        label('★', sx, gy - h - 57, 18, '#ffe273', 'center', 22, true)
+        if (near) {
+            const color = jumpCue().kind === 'jump' ? '#06574f' : '#98372b'
+            box(sx + 14, gy - h - 47, 24, 22, color, 11)
+            label(color === '#06574f' ? '跳' : '!', sx + 26, gy - h - 36, 14, ink, 'center', 23, true)
+        }
     }
     // 终点：格纹彩带 + 双旗
     let fxX = 1020 - cam
@@ -560,7 +599,10 @@ function play() {
         for (let i = 0; i < 4; i++) dot(gx - 10 + i * 7, gy2 + 11 + Math.sin(T * 9 + i * 1.6) * 2.4, 4, '#dfe9f5')
         dot(gx + 5, gy2 - 8, 3.4, dark); dot(gx - 4, gy2 - 8, 3.4, dark)
         c.globalAlpha = 1
-        label('幽灵', gx, gy2 - 30, 10.5, dim, 'center', 50, true)
+        if (Math.abs(gx - 82) > 72) {
+            box(gx - 18, gy2 - 41, 36, 18, dark, 9)
+            label('幽灵', gx, gy2 - 32, 12, ink, 'center', 34, true)
+        }
     }
     // 落地检测 → 尘土 + 压扁动画；跑动尘土
     if (fx.prevH > 6 && S.h === 0) { setFx('land'); burst(82, ground(S.x) - 2, st === 2 ? '#c7cfda' : '#d9c9a3', 8) }
@@ -578,11 +620,23 @@ function play() {
             line(tx, ty, tx - 20, ty - (S.dive && S.h ? 14 : 0), S.dive ? '#ff9164' : '#79e9df', 3)
         }
     }
+    if (S.windGuard) {
+        c.lineWidth = 3
+        c.strokeStyle = '#86fff2'
+        c.beginPath(); c.arc(82, py - 24, 38 + 2 * Math.sin(T * 6), -.42 * Math.PI, .42 * Math.PI); c.stroke()
+    }
+    if (S.windDash) for (let i = 0; i < 5; i++)
+        line(2, py - 10 * i, 50 - (T * 210 + i * 13) % 22, py - 10 * i, '#68ecde', 3)
     pet(82, py + (S.h ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
-    box(30, py - 75, 104, 18, 'rgba(0,0,0,.35)', 9)
-    label('「' + petName(S.m) + '」', 82, py - 66, 11.5, ink, 'center', 100, true)
+    if (py > 182 && hurdle(S.passed) - S.x > 65) {
+        box(30, py - 75, 104, 18, 'rgba(0,0,0,.62)', 9)
+        label('「' + petName(S.m) + '」', 82, py - 66, 11.5, ink, 'center', 100, true)
+    }
     if (anim('go', 900) < 1) label('跑！', 180, 190, 40 + easeBack(anim('go', 900)) * 14, accent, 'center', 200, true)
-    if (anim('bonk', 700) < 1) label('💫 撞上啦！', 82, py - 88, 15, '#fb7365', 'center', 140, true)
+    if (anim('bonk', 700) < 1) {
+        box(26, py - 110, 112, 27, dark, 13)
+        label(fx.blocked ? '护盾挡下后退' : '撞栏减速', 82, py - 97, 14, fx.blocked ? '#86fff2' : '#ff9989', 'center', 110, true)
+    }
     // 进度条：怪兽与幽灵双标记 + 终点旗
     bar(23, 424, 314, 8, S.x / 1020, accent)
     dot(23 + clamp(ghost / 1020, 0, 1) * 314, 428, 6, '#dfe9f5')
@@ -590,12 +644,15 @@ function play() {
     label('🏁', 340, 428, 14, ink)
     label(S.time.toFixed(1) + ' 秒', 52, 452, 13, dim, 'center', 90, true)
     label(Math.floor(S.x) + ' / 1020 米', 308, 452, 13, dim, 'center', 110, true)
-    label('★ '+(S.stars||0)+'/5   '+(S.rush?'冲刺中':'空中 × '+(S.double||0)),180,451,12,accent);let live = S.slow ? '解说员：撞上路障啦！晃晃脑袋，继续冲！'
-        : nearEnd ? '解说员：终点就在眼前，观众全站起来了！'
-        : S.h > 30 ? '解说员：飞起来了——这滞空，绝了！'
-        : ahead ? '解说员：领先！它跑得像一阵风！'
-        : '解说员：落后啦，跳过路障追回来！'
-    label(live, 180, 472, 14, accent, 'center', 338, true)
+    label('★ ' + (S.stars || 0) + '/5  ' + (S.rush ? '冲刺中' : '空中 × ' + (S.double || 0)), 180, 451, 12, accent)
+    const distance = Math.round(Math.abs(S.x - ghost))
+    const lead = distance ? (ahead ? '领先 ' : '落后 ') + distance + ' 米' : '并驾齐驱'
+    const message = S.windWindow ? (S.windGuard ? '已有护盾 · 借风冲刺不消耗盾' : '点右侧抢速度，不点留盾挡下次后退')
+        : S.windDash ? '顺风加速！' : S.slow ? (fx.blocked ? '护盾破碎 · 没有后退' : '撞栏减速 · 看准再跳')
+        : S.windGuard ? '护盾就绪 · 撞栏不后退' : windGate(S.passed) ? '越过顺风栏 · 可冲刺或留盾'
+        : nearEnd ? '最后冲线！' : '集齐 3 星自动冲刺'
+    label(S.windWindow ? message : lead + ' · ' + message, 180, 472, 14,
+        S.windWindow || S.windGuard || S.windDash ? '#86fff2' : accent, 'center', 338, true)
 
     function jump() {
         if (S.h === 0) {
@@ -607,8 +664,20 @@ function play() {
             S.double--
         }
     }
-    hit(0, 58, 360, 515, jump);
-    btn('跳 跃', 506, jump, 18, 324, true, 64)
+    hit(0, 58, 360, 444, jump)
+    btn('跳 跃', 506, jump, 18, 202, true, 64)
+    const offered = S.windWindow > 0
+    box(229, 506, 113, 64, offered ? '#86fff2' : shade, 14)
+    label(offered ? '借风冲刺' : S.windDash ? '冲刺中' : S.windGuard ? '护盾 × 1' : '顺风',
+        285, 529, 16, offered ? dark : ink, 'center', 105, true)
+    if (offered) {
+        bar(240, 548, 91, 8, S.windWindow / windDuration, '#075653')
+        hit(229, 506, 113, 64, catchWind)
+    } else {
+        const note = S.windDash ? '速度 +22' : S.windGuard ? '自动挡后退' :
+            S.passed < 4 ? '第 ' + (S.passed < 2 ? 2 : 4) + ' 栏可得' : '本段已过'
+        label(note, 285, 552, 12, dim, 'center', 106)
+    }
     const trick = S.m.tail === 'dive' ? '俯冲提速' : '滑翔抬高'
     const ready = tailReady()
     const hint = S.dive || S.glide ? '发动中' : !S.double ? '次数用完' :

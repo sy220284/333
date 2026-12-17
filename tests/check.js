@@ -114,7 +114,7 @@ function run(name, i, mode="经典") {
                 else { now += 60000; f() }
                 break
             case 3:
-                tap(s.cover ? 405 : r.phase === 'lobby' ? 446 : (r.phase === 'reveal' || r.phase === 'end') ? 450 : 363);
+                tap(s.cover ? 304 : r.phase === 'lobby' ? 446 : (r.phase === 'reveal' || r.phase === 'end') ? 450 : 363);
                 break
             case 4:
                 tap(s.offer ? 535 : s.sel < 0 ? 399 : 567);
@@ -124,7 +124,7 @@ function run(name, i, mode="经典") {
                    assert(!s.cover&&s.user===0)
                    if(r.owner>0||r.owner<0&&r.last===0){now+=1000;f();break}
                 }
-                tap(s.cover ? 405 : r.owner < 0 ? 420 : 424);
+                tap(s.cover ? 304 : r.owner < 0 ? 420 : 424);
                 break
             case 6:
                 if (s.review) { tap(590, 264); break }

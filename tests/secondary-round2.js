@@ -122,7 +122,7 @@ async function verifyRelayChoices() {
             assert.equal(g.s.state.owner,-1)
             g.tap(425); assert.equal(g.s.state.owner,0)
         } else {
-            g.tap(405)
+            g.tap(304)
             assert.equal(g.s.user,1)
             g.tap(425)
             assert.equal(g.s.state.owner,1)

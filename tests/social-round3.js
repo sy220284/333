@@ -53,7 +53,7 @@ function partyUI() {
     g.tap(437);g.tap(400);g.tap(446)
     assert(g.s.cover)
     for (let i=0;i<4;i++) {
-        g.tap(405);g.step()
+        g.tap(304);g.step()
         assert(g.labels.some(t=>t.includes('首轮')))
         g.tap(363 + [0,0,1,2][i]*55)
     }
@@ -67,11 +67,13 @@ function partyUI() {
     g.tap(510)
     assert(g.labels.includes('本轮揭晓'))
     assert.deepEqual(clone(g.s.local),before,'试算不可修改真实房间')
-    g.tap(450);g.tap(405);g.step()
+    g.tap(450);g.tap(304);g.step()
     assert(!g.s.state.recap)
     assert(g.labels.some(t=>t.includes('旧票')))
     assert(g.labels.every(t=>!t.includes('首轮')))
     g.reload()
+    assert(g.s.cover)
+    g.tap(304);g.step()
     assert(g.labels.some(t=>t.includes('旧票')))
     g.tap(363)
     assert(g.s.cover && g.labels.every(t=>!t.includes('旧票')))
@@ -138,6 +140,7 @@ function relayUI() {
         assert(g.s.letter.fund)
         assert.equal(g.s.state.a[0],cash,'草稿不扣积蓄')
         g.reload()
+        if (!solo) {assert(g.s.cover);g.tap(304)}
         assert(g.s.letter.fund)
         g.tap(593)
         assert(!g.s.letter)
@@ -154,7 +157,7 @@ function relayUI() {
             assert.equal(g.s.state.sent,2,'单人开启后，余额充足的 AI 也回赠')
             g.tap(425)
         } else {
-            g.tap(405);g.tap(425)
+            g.tap(304);g.tap(425)
         }
         assert(g.labels.some(t=>t.includes('托付')&&t.includes('+3')))
         assert(g.labels.some(t=>t.includes('退回1积蓄')))
