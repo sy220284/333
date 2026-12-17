@@ -249,7 +249,7 @@ function topBar(r) {
         if (k < 4) line(x + 9, 72, x + 15, 72, 'rgba(255,249,236,.3)', 2)
     }
     label(r.round >= 5 ? '决胜轮' : '第 ' + (r.round + 1) + ' / 5 轮', 34, 90, 11, dim, 'left', 110)
-    if (S.local && r.phase!=='vote') label('全桌公开',299,74,14,accent,'center',90,true)
+    if (S.local && r.phase!=='vote') label('公开记分',299,74,14,accent,'center',90,true)
     else {
         dot(253,74,13,wool)
         maskStamp(253,74,9,seatCols[r.i%6],r.i)
@@ -301,6 +301,7 @@ function finishParty(r) {
     const winners = r.scores.flatMap((score, i) => score === best ? [r.names?.[i] || (i + 1) + '号'] : [])
     const summary = winners.length === 1 ? winners[0] + ' · 全群认证正常人' : winners.length + ' 人并列 · 全群认证正常人'
     S.history = r.history.slice()
+    floats.length=0
     burst(180, 150, accent, 26)
     finish(summary, '主持人宣布：' + winners.join('、') + ' 以 ' + best + ' 分封神。\n各席得分 ' + r.scores.join(' · ') + '。\n打开本局记录，复盘每一轮的任务与选择。')
 }
@@ -505,7 +506,7 @@ function panel(r) {
         if (fx.trialSeat != null) return reviewVotes(r, rows)
         if (fx.scorePage != null) return showScores(r)
         tabletop(54,322)
-        label('公开记分',313,91,12,cream,'center',70,true)
+        if (!S.local) label('公开记分',313,91,12,cream,'center',70,true)
         topBar(r)
         heading(finalRound ? '终轮揭晓' : '本轮揭晓', 104)
         label(r.round>=3?raceLine(r):hostQuip(r, counts, rows), 180, 128, 14, '#ffd166', 'center', 324)
@@ -515,7 +516,7 @@ function panel(r) {
             dot(34, y + 9, 11, optCols[i]); glyph(optIcon(o, i), 34, y + 9, 7, dark)
             label(o, 52, y + 9, 13, ink, 'left', 96, true)
             bar(152, y + 2, 138, 14, n ? counts[i] / n * p : 0, optCols[i])
-            if (p > .55) label(counts[i] + ' 票', 312, y + 9, 13 + 4 * easeBack(clamp((p - .55) / .45, 0, 1)), optCols[i], 'center', 52, true)
+            label(counts[i]+' 票',312,y+9,14,optCols[i],'center',52,true)
         })
         const top = Math.max(...counts)
         const normals = rows.map((x, j) => counts[r.q[1].indexOf(x.choice)] === top && top > 0 ? (r.names?.[j] || (j + 1) + '号') : '').filter(Boolean)

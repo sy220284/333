@@ -85,8 +85,9 @@ function paintGameArt(part,{y,h}) {
     c.save();c.translate(142,yc+24);c.rotate(.14)
     waxEnvelope(-56,-30,160,86,part!=='result')
     if(part==='result') {
-        const family=S.end?.[1]?.includes('写给家人')
-        label(family?'家人收':'世界收',22,12,17,paperInk,'center',110,true)
+        const result=S.end?.[1] || ''
+        const address=result.includes('最后一封信写给家人')?'家人收':result.includes('最后一封信写给世界')?'世界收':'已归档'
+        label(address,22,12,17,paperInk,'center',110,true)
     }
     label(part==='result'?'八十岁 · 投递回执':'邮路 · 6 至 80 岁',24,41,12,'#654a37','center',132,true)
     c.restore()
@@ -329,7 +330,7 @@ function relayRow(r) {
     let to = r.owner >= 0 ? [seatX(r.owner, n), cy - 17] : [180, cy - 10 + Math.sin(T * 3.2) * 4]
     let p = easeOut(anim('batonFly', 780))
     let bx = fx.batonFrom[0] + (to[0] - fx.batonFrom[0]) * p
-    let by = fx.batonFrom[1] + (to[1] - fx.batonFrom[1]) * p - Math.sin(p * Math.PI) * 34
+    let by = Math.max(357,fx.batonFrom[1]+(to[1]-fx.batonFrom[1])*p-Math.sin(p*Math.PI)*9)
     for (let k = 1; k <= 3; k++) { c.globalAlpha = .35 / k; dot(bx - (to[0] - fx.batonFrom[0]) * .05 * k, by + k * 3, 4, accent) }
     c.globalAlpha = 1
     c.save(); c.translate(bx, by); c.rotate(-.7 + Math.sin(T * 3) * .12)
@@ -387,6 +388,7 @@ function passed(op) {
             :r.fulfilled===4?'下次试试托付两次，都由下一棒接下。'
             :r.sent?'下次托付至少两次，全部接下。':'下次交棒时，留 2 积蓄托付给队友。'
         const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
+        floats.length=0
         burst(180,150,accent,26)
         return finish(title2,'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+tip)
     }
