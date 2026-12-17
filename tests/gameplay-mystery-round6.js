@@ -2,9 +2,9 @@
 const fs = require('node:fs')
 const vm = require('node:vm')
 const assert = require('node:assert/strict')
-function client(name) {
+function client(name, store = {}) {
     let now = 1800000000000, seed = 1217, frame, trace
-    const events = {}, text = [], store = {}
+    const events = {}, text = []
     const grad = () => ({addColorStop() {}})
     const ctx = new Proxy({
         createLinearGradient:grad, createRadialGradient:grad,
@@ -214,6 +214,37 @@ test('旁路题面、证词、选项、提示、推演、判分和卷宗使用�
             assert(g.has(q[0]) && g.has('已确认 · '+answers[q[5]]))
             g.tap(180,595)
         }
+    }
+})
+test('前两卷旁路旧档沿用已购等级、信号、排除和历史，只替换提示内容', () => {
+    const name='未来的我正在求救'
+    for (const train of [false,true]) for (const i of [2,3]) for (const lv of [1,2]) {
+        const g=client(name)
+        g.tap(180,392); g.tap(180,317+55*Number(train))
+        const storedOrder=JSON.parse(JSON.stringify(g.s.order))
+        const source=train?'station':'chapters'
+        const oldHint=g.read(lv===2?"'强信号：'+"+source+"["+i+"][6]":"weak["+Number(train)+"]["+i+"]")
+        const q=g.read((train?'alternateStation':'alternateChapters')+'['+i+']')
+        const wrong=(q[5]+1)%3
+        const old={...JSON.parse(JSON.stringify(g.s)),i,hp:3-lv,hint:oldHint,hintLv:lv,hintsUsed:lv,
+            rejected:[wrong],seen:7,k:2,order:storedOrder,history:['已记录的答题历史']}
+        const store={[name+'@1']:JSON.stringify(old)}
+        const restored=client(name,store)
+        restored.tick(100)
+        assert(restored.has(q[0]))
+        assert(restored.has(lv===2?'强信号：'+q[6]:q[7]),'续玩仍显示旧题提示：'+oldHint)
+        assert(!restored.has(oldHint))
+        assert(restored.has(q[4][wrong]+' · 已排除'))
+        const snapshot=()=>JSON.parse(JSON.stringify(restored.s))
+        assert.deepEqual(snapshot(),old,'提示刷新不得变更读档内容')
+        if(lv===2){
+            restored.tap(80,598)
+            assert.deepEqual(snapshot(),old,'禁止重复消耗强提示')
+        }
+        restored.tap(180,435+55*storedOrder[i].indexOf(q[5]))
+        assert.equal(restored.s.i,i+1)
+        assert.equal(restored.s.hp,old.hp)
+        assert.equal(restored.s.hintsUsed,old.hintsUsed)
     }
 })
 test('钟楼：支钟、线索簿、集市返回时连点不误回拨、消耗或扩建', () => {

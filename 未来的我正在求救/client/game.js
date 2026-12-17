@@ -617,11 +617,14 @@ function play() {
     label(q[0], 18, 356, 18, ink, 'left', 224, true)
     btn(S.seen === 7 ? '推演台' : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
     const hintP = vAnim('hintfx', 700)
-    if (S.hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
+    // 旧旁路档可能购买了主卷提示。按已获得的等级显示新题提示，不重扣信号或改写记录。
+    const hint = S.hint && !S.city && S.edition === 1 && (S.i === 2 || S.i === 3)
+        ? (S.hintLv === 1 ? weakHint(q) : '强信号：' + q[6]) : S.hint
+    if (hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
     const guide = S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
         q===alternateChapters[2] ? (S.seen===7 ? '点推演台，查三张底片的时间和框色' : '接通三线后，去推演台查底片细节') :
         S.seen===7 ? '可直接作答，也可免费试算' : '切换三线核对证词 · 误判扣 1 格信号'
-    label(S.hint || guide,180,395,13.5,S.hint?'#ffe9b0':S.hp<=1?'#ffab98':dim)
+    label(hint || guide,180,395,13.5,hint?'#ffe9b0':S.hp<=1?'#ffab98':dim)
     S.order[S.i].forEach((orig, d) => {
         const y = 415 + d * 55
         if ((S.rejected || []).includes(orig)) {
