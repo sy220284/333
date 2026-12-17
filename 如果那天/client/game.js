@@ -1,7 +1,7 @@
 const title = "如果那天"
 const accent = '#ffb986',
     intro = '一张车票，两种人生。\n今夜，把日记递给另一个你。',
-    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。\n三项数值是积蓄、亲密和自由，左右对照着涨落。按钮右侧是两页净变化（蓄、亲、自）。积蓄不够用自由补，结算后亲密不足 2 再扣 1 自由。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
+    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。点任一张照片可翻读因果边注：只展示已发生的后果，未写的旧事留一个站点。\n三项数值是积蓄、亲密和自由，左右对照着涨落。按钮右侧是两页净变化（蓄、亲、自）。积蓄不够用自由补，结算后亲密不足 2 再扣 1 自由。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
 // —— 双线日记文案：每站题面（日记体）+ 选项 + 选项后果短文 ——
 const years = [
     [17, '十七岁。校报只剩最后一版，编辑在等我。', '把我的小说登上去', '替同桌登寻人启事', [0, 0, 3],
@@ -600,6 +600,12 @@ function drawScene(q) {
         c.restore()
     }
     pageStamp(q)
+    for(let side=0;side<2;side++){
+        const x=17+side*171
+        hit(x,58,155,156,()=>{marginRead={run:S,side}})
+        box(x+104,84,49,18,'rgba(26,23,39,.84)',6)
+        label('边注 ›',x+128,93,11,'#ffeccc','center',45,true)
+    }
 }
 // 两条线数值条对照（动画过渡）
 function drawBars() {
@@ -726,7 +732,53 @@ function go(k) {
     }
 }
 
+// 边注由已保存的路径和题库派生；不重放随机、不新增存档字段，也不揭露未选分支。
+let marginRead = null
+const routeMotifs = [
+    ['旧校报与重逢','海边旧校与家味','毕业旧伙伴','小店与旧信','老宅与远方'],
+    ['海滩漂来的信箱','父亲的海图','旧船的去处','灯塔与海缆','台风里的船']
+]
+function marginFor(side) {
+    const path = side ? (S.path||[]).map(k=>1-k) : S.path||[]
+    const book = +!!S.island, original = book ? island : years
+    return Object.entries(echoes[book]).map(([target,[from]],index) => {
+        const to = +target, picked = path[from]
+        if (picked==null) return null
+        return {from,to,title:routeMotifs[book][index],choice:original[from][2+picked],
+            effect:to<S.i?entryAt(path,to):'', now:to===S.i}
+    }).filter(Boolean)
+}
+function drawMargins() {
+    const side = marginRead.side, notes = marginFor(side)
+    box(14,63,332,505,'#dfcbb0',13)
+    box(19,68,322,494,'#f1e2c7',9)
+    box(177,70,4,490,'rgba(129,97,80,.16)',2)
+    label('两页的因果边注',180,86,20,'#52392e','center',310,true)
+    const choose = i => {marginRead.side=i}
+    ;['这条人生','另一页人生'].forEach((name,i)=>{
+        const x=28+164*i
+        box(x,103,140,40,side===i?'#6c453a':'#d8c1a5',8)
+        label(name,x+70,123,14,side===i?'#fff2d7':'#584238','center',134,true)
+        hit(x,103,140,40,()=>choose(i))
+    })
+    const gate = [5,9].includes(S.i) && S.swap!==S.i
+    label(gate?'交换前先看：换人也会换掉这页的旧选择':'旧选择留痕，未写的后果仍然封着',180,158,12.5,'#70493b','center',306,true)
+    if (!notes.length) label('先写下一次选择，再回来看它去了哪里。',180,236,14,'#70493b','center',302)
+    notes.forEach((m,i)=>{
+        const y=170+i*75
+        box(26,y,308,69,m.now?'#ead2a5':'#e7d6b9',5)
+        box(29,y+7,3,55,m.effect?'#738270':m.now?'#a4503d':'#ae8a58',1.5)
+        label(m.title,39,y+12,13,'#503930','left',182,true)
+        label('第'+(m.from+1)+'站 → 第'+(m.to+1)+'站',325,y+12,11.5,'#744d3f','right',108)
+        label('当年：'+m.choice,39,y+31,13,'#513f35','left',284)
+        label(m.effect?'已写：'+m.effect:m.now?'此刻：旧事回来，怎么选还是你的决定。':'未写：只留站号，不提前拆开后果。',39,y+51,12,
+            m.effect?'#4c6255':'#744d3f','left',285)
+    })
+    btn('合上边注 · 继续写',576,()=>{marginRead=null},18,324,true)
+}
+
 function play() {
+    if (marginRead?.run===S) return drawMargins()
     if (!S.i && lastChoice >= 0) clearPage()
     if (!booted) {
         booted = true;
