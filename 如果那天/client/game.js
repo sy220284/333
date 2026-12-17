@@ -450,7 +450,7 @@ function halfScene(x, w, a, side, age) {
         }
     }
     ell(x + w / 2, 252, w * .62, 30, side ? 'rgba(16,16,30,.65)' : 'rgba(40,26,24,.6)');
-    label(side ? '另一个你' : '你 · 这条路', x + w / 2, 72, 12, side ? '#cfd8ec' : '#ffe9b8', 'center', 130, true)
+
 }
 function memoryIcon(x, y, i) {
     // 回响记忆物：信 / 照片 / 船票 / 书，悬在书脊上发光
@@ -483,13 +483,80 @@ function memoryIcon(x, y, i) {
     }
     c.globalAlpha = 1
 }
+// 书纸上是并排装裱的两张旧相片；两页进度与信物章都可用路径直接回读。
+function paperCover() {
+    const paper = c.createLinearGradient(10,58,350,242)
+    paper.addColorStop(0,'#e4c7a3')
+    paper.addColorStop(.43,'#f1dfbd')
+    paper.addColorStop(.51,'#a38c7c')
+    paper.addColorStop(.56,'#d7ccbe')
+    paper.addColorStop(1,'#e7dfca')
+    box(8,57,344,191,'#533c36',9)
+    box(11,58,338,185,paper,7)
+    for (let j=0;j<4;j++) {
+        line(14,239+j,173,238+j,'rgba(103,75,55,.44)',.7)
+        line(187,238+j,346,239+j,'rgba(97,81,66,.44)',.7)
+    }
+    for (let j=0;j<88;j++) {
+        const x=16+(j*83)%327,y=61+(j*137)%171
+        line(x,y,x+2+(j%3),y+.3,'rgba(102,67,38,.17)',.7)
+    }
+}
+function pageStamp(q) {
+    const [left,right] = S.island ? ['守塔日记页','另一页 · 海上'] : ['日记页','另一页 · 平行']
+    const n = String(S.i+1).padStart(2,'0')
+    label(left+' / '+n,23,71,12,'#4d332b','left',130,true)
+    label(right+' / '+n,337,71,12,'#343748','right',130,true)
+    const saved = S.letter ? gift(S.letter)[0] : ''
+    let note = q.sender!=null ? '拆封 · '+saved : S.post && envelope() ? '待寄 · '+gift(envelope())[0] :
+        S.swap===S.i && S.i>0 ? '交换日记 · 两页易手' : q.memory ? '回响 · 旧事重现' :
+        S.island ? '守塔人的笔记' : '两个人，各写一页'
+    label(q[0]+' 岁',30,227,12,'#5e3f31','left',72,true)
+    label(note,330,227,12,q.memory||S.post?'#8b392f':'#485066','right',234,true)
+    for (let j=0;j<12;j++) {
+        const y=88+j*10.6
+        box(178,y,4,j===S.i?7:3,j<=S.i?'#884736':'rgba(60,35,35,.20)',2)
+    }
+}
+function diaryTicket(x,y,w,caption,serial) {
+    box(x+2,y+4,w,40,'rgba(7,6,14,.52)',6)
+    box(x,y,w,40,'#ecdbb2',5)
+    dot(x,y+20,4,'#503733');dot(x+w,y+20,4,'#503733')
+    for (let j=0;j<5;j++) line(x+w-25,y+5+7*j,x+w-25,y+9+7*j,'#a28b67',1)
+    label(caption,x+8,y+15,13,'#57382d','left',w-35,true)
+    label(serial,x+8,y+30,9.5,'#6c5543','left',w-35)
+}
+function paintGameArt(part, r) {
+    if (part==='resultBody') {
+        box(r.x,r.y+1,r.w,r.h-14,'#30253a',14)
+        for (let j=0;j<6;j++) line(22,288+j*23,338,288+j*23,'rgba(214,171,164,.09)',.8)
+        line(22,266,22,444,'#ab7960',2)
+        return true
+    }
+    if (part!=='home' && part!=='result') return
+    const y = r.y+r.h-(part==='home'?69:47)
+    if (part==='home') {
+        diaryTicket(22,y,118,'单程车票','一张车票 / 两条岔路')
+        diaryTicket(220,y+7,118,'旧日笔记','两篇人生 / 十二站')
+    } else {
+        const joined=S.letter?.joined&&Math.min(S.a[1],S.b[1])>=10
+        diaryTicket(24,y,138,joined?'两页合订':'卷末留存','这条人生 / 第十二站')
+        diaryTicket(198,y,138,joined?'另一页已签名':'另一页留存','另一个你 / 第十二站')
+        line(166,y+20,194,y+20,'#e6c9a3',1.3)
+    }
+    return true
+}
+
 function drawScene(q) {
-    c.save();
-    c.beginPath();
-    c.rect(8, 57, 344, 190);
-    c.clip();
-    illustration();
-    c.globalAlpha = .96;
+    paperCover()
+    c.save()
+    c.beginPath()
+    c.rect(18,82,154,132)
+    c.rect(188,82,154,132)
+    c.clip()
+    c.translate(0,42)
+    c.scale(1,.70)
+    c.globalAlpha = .98;
     halfScene(8, 172, S.a, 0, q[0]);
     halfScene(180, 172, S.b, 1, q[0]);
     c.globalAlpha = 1;
@@ -508,29 +575,22 @@ function drawScene(q) {
         flipCard(120, 70, 120, 164, p, 'rgba(255,249,236,.14)');
         figure(180 - dx, 232 + dy, q[0], swapFrom[0], 0, 0, Math.sin(ang) * 16, 1);
         figure(180 + dx, 232 - dy, q[0], swapFrom[1], 1, 0, -Math.sin(ang) * 16, 1);
-        label(swapLines[S.i % 3], 180, 92, 13.5, ink, 'center', 300, true)
+
     } else {
         // 选项表示方向而非书页；两页同时向前走。
         const hop = lastChoice >= 0 && cp < 1 ? Math.sin(cp * Math.PI) * 8 : 0
         figure(94, 232 - hop, q[0], S.a, 0, hop, 0, 1);
         figure(266, 232 - hop, q[0], S.b, 1, hop, 0, 1)
     }
-    // 书脊 + 站点进度点
-    box(177, 57, 6, 190, 'rgba(14,12,26,.75)');
-    for (let k = 0; k < 12; k++) {
-        let y = 74 + k * 13.6;
-        if (k === S.i) {
-            c.globalAlpha = .5 + .3 * Math.sin(T * 4);
-            dot(180, y, 7.5, accent);
-            c.globalAlpha = 1
-        }
-        dot(180, y, k === S.i ? 4 : 2.6, k < S.i ? accent : k === S.i ? ink : 'rgba(185,200,213,.5)')
-    }
-    if (q.memory) memoryIcon(180, 128, S.i);
     c.restore();
-    // 年龄章
-    box(146, 58, 68, 24, 'rgba(20,16,32,.72)', 12);
-    label(q[0] + ' 岁', 180, 71, 13, accent, 'center', 62, true)
+    if (q.memory) {
+        c.save()
+        c.translate(322,99)
+        c.scale(.52,.52)
+        memoryIcon(0,0,S.i)
+        c.restore()
+    }
+    pageStamp(q)
 }
 // 两条线数值条对照（动画过渡）
 function drawBars() {
@@ -645,11 +705,10 @@ function go(k) {
     const theirs = entryAt(S.path.map(v=>1-v),S.i-1)
     setFx('choice');
     setFx('stats');
-    burst(94, 150, accent, 12);
-    burst(266, 150, '#cfd8ec', 12);
+    burst(94, 164, accent, 6);
+    burst(266, 164, '#cfd8ec', 6);
     log(q[0]+'岁 · '+q[2+k]+'：'+mine+'\n另一页：'+other[3-k]+'。'+theirs)
     markStop()
-    floatText('日记翻过一页', accent)
     if (S.i === years.length) {
         until = 0;
         const [endA,story]=destiny(S.a,S.path),[endB,parallel]=destiny(S.b,S.path.map(v=>1-v))
@@ -678,6 +737,7 @@ function play() {
         const y = 390 + k * 55, result = pathsFor(k,q,other)
         const gain = q[k + 4].indexOf(Math.max(...q[k + 4]))
         btn('', y, () => go(k), 18, 324, false);
+        line(218,y+6,218,y+39,'rgba(225,190,178,.33)',1)
         if (q.sender == null) statIcon(40,y+23,11,gain)
         else label(q.sender === (k===0) ? '赴约' : '告别',40,y+23,13,accent,'center',36,true)
         label(q[k+2], 61, y+14, 15, ink, 'left', 159, true)
