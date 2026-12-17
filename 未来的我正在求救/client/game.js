@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -38,7 +38,7 @@ const station = [
     ['车票上的号码是多少？', '三位数，首尾两个数字相同。', '中间的数字，比两侧各大一。', '三位数加起来，正好是十三。', ['454', '565', '445'], 0, '四加五加四。'],
     ['应该在哪站下车？', '这趟车只在偶数站停靠。', '我在第三站，听到了你的声音。', '离第三站最近的下一次停车，别错过。', ['第二站', '第五站', '第四站'], 2, '第三站之后的第一个偶数站。'],
     ['哪一件行李属于我？', '没有贴纸的箱子，不要拿。', '那张车票的号码，也印在箱子上。', '红箱的贴纸被撕了，只有蓝箱和绿箱有贴纸。', ['红箱454', '蓝箱454', '绿箱565'], 1, '看第一张票和颜色。'],
-    ['站台广播什么时候响？', '那块手表，慢了整整六分钟。', '列车员看表时，显示零点零四分。', '广播比真实的到达时刻，早三分钟。', ['00:07', '00:01', '23:55'], 0, '真实到达时刻是零点十分。'],
+    ['站台广播什么时候响？', '那块手表，慢了整整六分钟。', '列车刚到站时，列车员的慢表显示零点零四分。', '广播比真实的到达时刻，早三分钟。', ['00:07', '00:01', '23:55'], 0, '真实到达时刻是零点十分。'],
     ['谁在替我发消息？', '我的眼睛，看不见车站的灯光。', '发信的是车站的设备——它只能听。', '蓝线刚传来一段录音，只有它没传过照片。', ['灰线', '白线', '蓝线'], 2, '留意谁只传声音。']
 ]
 // 弱提示：只指核对方向，不点破答案；强提示用题面自带的 q[6]
@@ -61,7 +61,7 @@ function makeOrder() {
 
 // 午夜失城：第 0~6 格沿用旧存档的题面、证词、选项、答案和解析；第 7/8 格是提示和已知事实。
 // 各轮只对当前三份证词计算真假，上一轮确认过的事实可信。
-function lostCity(seed = rnd(0x100000000)) {
+function lostCity(seed = rnd(0x100000000), edition=0) {
     // 不受画面特效消耗的随机数影响；同一个种子生成完全相同的六份卷宗。
     function draw(n) {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -113,7 +113,12 @@ function lostCity(seed = rnd(0x100000000)) {
 
     const people = shuffle(['快递员', '店主', '钢琴师'])
     const rank = draw(3), arrival = '第' + '一二三'[rank] + '个到店'
-    const guide = add('谁' + arrival + '？', shop + '目击记录 · 三人先后到达', people, orders, [
+    const guide = edition ? add('谁拿着银色通行牌？', '铜、银、木牌 · 每人一张，各用一次', people, orders, [
+        [people[0] + '拿铜牌。', p => p[0]===0],
+        [people[1] + '不拿铜牌。', p => p[1]!==0],
+        [people[2] + '拿木牌。', p => p[2]===2]
+    ], p => p.indexOf(1), '每人一牌，若第一和第三句同时成立，会有几真？',
+        people[2]+'拿银牌', p => people.map((person,i)=>person+'拿'+['铜牌','银牌','木牌'][p[i]]).join('、')) : add('谁' + arrival + '？', shop + '目击记录 · 三人先后到达', people, orders, [
         [people[0] + '比' + people[1] + '早。', p => p[0] < p[1]],
         [people[0] + '比' + people[2] + '早。', p => p[0] < p[2]],
         [people[2] + '不是最早的。', p => p[2] !== 0]
@@ -123,7 +128,11 @@ function lostCity(seed = rnd(0x100000000)) {
 
     const items = shuffle(['蓝雨衣', '红围巾', '白手套'])
     const fakeGuide = people.filter(n => n !== guide)[draw(2)]
-    const item = add(guide + '带走哪件信物？', '已核实 · ' + guide + arrival, items, ranks, [
+    const item = edition ? add(guide+'凭银牌取了哪件信物？', '档案已核验 · '+guide+'持银牌，只从银柜取物', items, ranks, [
+        [fakeGuide+'用银牌打开了柜门。', () => fakeGuide===guide],
+        [items[2]+'在银柜。', i => i===2],
+        [items[0]+'不在银柜。', i => i!==0]
+    ], i => i, '先排掉冒用通行牌的证词，再核对银柜', '银柜里是') : add(guide + '带走哪件信物？', '已核实 · ' + guide + arrival, items, ranks, [
         [fakeGuide + arrival + '。', () => fakeGuide === guide],
         ['没带走' + items[0] + '。', i => i !== 0],
         ['没带走' + items[2] + '。', i => i !== 2]
@@ -152,20 +161,82 @@ function lostCity(seed = rnd(0x100000000)) {
 }
 
 function weakHint(q) {
+    if(q[7])return q[7]
     if (!S.city) return weak[S.train ? 1 : 0][S.i]
     return q[7] || '相反两句必有一假，核对剩下那句'
 }
-function extras(){
-    function startBook(city){
-        S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],train:!city,hp:3,active:true}
-        if (city) {
-            S.citySeed = rnd(0x100000000)
-            S.city = lostCity(S.citySeed)
-        }
-        log(city?'失城：每轮恰有一句假话。街巷、到店顺序、信物、船期，找出能让另两句成立的答案。':'第二卷：二十年前的站台录音里，出现了明天的你。蓝线这次只发声音。')
-        fxTrack('start',{mode:city?'city':'vol2'});vFx('flip');save()
+// 备选卷只替换两份中段证词。每个候选直接演算行程或物证，不打乱原题或进行中旧档。
+function branchQuestion(title,lines,options,candidates,test,describe,hint,fact,why) {
+    const trials=candidates.map((details,choice)=>({
+        choice,scene:describe(details),matches:test(details)
+    }))
+    const solutions=trials.filter(t=>t.matches.every(Boolean))
+    if(solutions.length!==1)throw Error('旁路证词不唯一：'+title)
+    return [title,...lines,options,solutions[0].choice,why,hint,fact,trials]
+}
+const alternateChapters=chapters.slice()
+alternateChapters[2]=branchQuestion('哪张是事故的原底片？',[
+    '底片旁的钟一向慢四分钟；只认画面内这个钟。',
+    '监控在真实十六点拍下事故，原底片记录了这一刻。',
+    '红框内的是事后翻拍，不能作证。'
+],['甲 · 31','乙 · 17','丙 · 29'],[[56,true],[56,false],[59,false]],
+    ([m,red])=>[m+4===60,m+4===60,!red],
+    ([m,red])=>'画内 15:'+m+'，校时后 '+(m===56?'16:00':'16:03')+'，'+(red?'红框':'非红框'),
+    '先校时，再用框色排掉翻拍件。','现场照片 · 框边仍有时间戳','乙号 17：15:56 加四分钟，且不在红框内。')
+alternateChapters[3]=branchQuestion('应递出哪只原始信封？',[
+    '乙号底片属于 17 号档案，只取它的信封。',
+    '封面印号是档案号从末尾倒着读。',
+    '原始信封的火漆完整。揭开过的不要取。'
+],['封号 17','封号 71 · 已开','封号 71 · 完整'],[['17',true],['71',false],['71',true]],
+    ([id,intact])=>[id==='71',id==='71',intact],
+    ([id,intact])=>'封号 '+id+'，还原档案号 '+[...id].reverse().join('')+'，火漆'+(intact?'完整':'已开'),
+    '把封号倒过来，再核对火漆。','交接清单 · 复核原底片编号','17 倒写是 71；拿火漆完整的那只。')
+const alternateStation=station.slice()
+alternateStation[2]=branchQuestion('哪张换乘单能离站？',[
+    '首程零点十四分到换乘台。',
+    '换乘至少留两分钟，不够就赶不上。',
+    '西线末段停运，只剩东线还通。'
+],['东线 00:15','西线 00:17','东线 00:18'],[[15,'东'],[17,'西'],[18,'东']],
+    ([minute,via])=>[minute>14,minute-14>=2,via==='东'],
+    ([minute,via])=>'零点'+minute+'离站，留 '+(minute-14)+' 分钟，走'+via+'线',
+    '用离站减到站，再排掉封线。','临时换乘 · 车票号码沿用 454','00:18 东线，换乘四分钟且未停运。')
+alternateStation[3]=branchQuestion('怎样接通东线的录音机？',[
+    '只有先松开封闩，接头才露出来。',
+    '录音机接好地线，才能接电。',
+    '闩、地、电，每项只能做一次。'
+],['闩→地→电','地→闩→电','闩→电→地'],['闩地电','地闩电','闩电地'],
+    order=>[order[0]==='闩',order.indexOf('地')<order.indexOf('电'),new Set(order).size===3],
+    order=>[...order].join(' → '),
+    '找两个必须在前的动作，把它们合起来。','东线设备 · 通电前查接地','先解闩、再接地、末尾接电，录音机才会运作。')
+function activeCases(){
+    return S.city || (S.train ? (S.edition===1?alternateStation:station) : (S.edition===1?alternateChapters:chapters))
+}
+function startBook(mode,edition=0){
+    S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],train:mode==='train',hp:mode==='photo'?4:3,active:true}
+    if(edition)S.edition=edition
+    if(mode==='city'){
+        S.citySeed=rnd(0x100000000)
+        S.city=lostCity(S.citySeed,edition)
     }
-    row([['第二卷 · 末班车',()=>startBook(false)],['随机案 · 午夜失城',()=>startBook(true)]],538)
+    if(edition)log('旁路录音接通 · 中段两份卷宗为新案')
+    log(mode==='city'?'失城：每轮恰有一句假话。街巷、信物和船期，找出能让另两句成立的答案。':
+        mode==='train'?'第二卷：二十年前的站台录音里，出现了明天的你。蓝线这次只发声音。':'第一卷：让事故发生前的证词，照亮那张合影。')
+    fxTrack('start',{mode:mode==='train'?'vol2':mode,edition});vFx('flip');save()
+}
+function extras(){
+    btn('旁路录音 · 三卷新案',374,()=>{S.branchPick=true;S.active=true},76,208,false,34)
+    row([['第二卷 · 末班车',()=>startBook('train')],['随机案 · 午夜失城',()=>startBook('city')]],538)
+}
+function branchPicker(){
+    illustration()
+    heading('旁路录音',278)
+    choices([
+        ['相片卷 · 底片与交接',()=>startBook('photo',1)],
+        ['末班车 · 换乘与接线',()=>startBook('train',1)],
+        ['失城 · 通行牌与银柜',()=>startBook('city',1)]
+    ],294)
+    paragraph('每卷换入两份新案。旧卷的故事与结局都保留。',485)
+    btn('返回选卷',549,()=>{delete S.branchPick;S.active=false;S.paused=false})
 }
 function fresh() {
     return {
@@ -271,7 +342,7 @@ function receiver(maxHp, goodP) {
 
 function dispatch(q) {
     const [name,who,col]=lineMeta[S.k]
-    const fact=S.city&&q[8]?q[8]:S.train?'站台录音  /  2016':'相片存档  /  2036'
+    const fact=q[8]?q[8]:S.train?'站台录音  /  2016':'相片存档  /  2036'
     label(fact,180,174,13,accent,'center',322,true)
     box(18,187,324,74,'#1a344f',8)
     box(18,191,4,66,col,2)
@@ -407,7 +478,7 @@ function openLab(q) {
     }
     // 旧案卷仅在种子和旧题面完全对得上时补演算表；更早的案卷保留手动对照。
     if (S.city && !q[9] && Number.isInteger(S.citySeed)) {
-        const rebuilt = lostCity(S.citySeed)[S.i]
+        const rebuilt = lostCity(S.citySeed,S.edition||0)[S.i]
         if (JSON.stringify(q.slice(0,9)) === JSON.stringify(rebuilt.slice(0,9))) q[9] = rebuilt[9]
     }
     S.lab = S.lab || {choice:-1, way:0}
@@ -416,7 +487,7 @@ function openLab(q) {
 
 function showLab(q) {
     const lab = S.lab, choice = lab.choice, selected = choice >= 0
-    const possible = S.city && q[9] ? q[9].filter(t => t.choice === choice) : []
+    const possible = q[9] ? q[9].filter(t => t.choice === choice) : []
     const trial = possible[lab.way]
     heading('推演台 · 卷宗 ' + (S.i+1), 74)
     label(q[0], 180, 109, 17, ink, 'center', 318, true)
@@ -432,8 +503,8 @@ function showLab(q) {
     q.slice(1,4).forEach((line,i) => {
         const y = 276 + i*72, m = lineMeta[i]
         recordSlip(i,y)
-        label(m[0] + (!trial ? '' : trial.matches[i] ? ' · 符合' : ' · 冲突'),
-            32,y+15,13,trial && !trial.matches[i] ? '#ffb29c' : m[2],'left',276,true)
+        label(m[0] + (!trial || !S.city ? '' : trial.matches[i] ? ' · 符合' : ' · 冲突'),
+            32,y+15,13,S.city && trial && !trial.matches[i] ? '#ffb29c' : m[2],'left',276,true)
         wrap(line,296,14).slice(0,2).forEach((s,j) => label(s,32,y+35+18*j,14,ink,'left',296))
     })
     label(S.city ? q[8] || '用已确认的线索逐句核对' : '逐句对照，留意时间与前后矛盾',180,511,14,accent)
@@ -443,11 +514,11 @@ function showLab(q) {
 
 function showDossiers() {
     const i = clamp(S.dossier, 0, S.i - 1)
-    const q = (S.city || (S.train ? station : chapters))[i]
+    const q = activeCases()[i]
     const proof = S.city && q[9] && q[9].find(t => t.matches.filter(Boolean).length === 2)
     heading('已解卷宗 · ' + (i + 1) + ' / ' + S.i, 92)
     label(q[0], 180, 133, 18, ink, 'center', 322, true)
-    if (S.city && q[8]) label(q[8], 180, 164, 13, accent)
+    if (q[8]) label(q[8], 180, 164, 13, accent)
     q.slice(1, 4).forEach((line, n) => {
         const y = 193 + 76 * n, m = lineMeta[n]
         recordSlip(n,y)
@@ -464,7 +535,7 @@ function showDossiers() {
 }
 
 function reply(d) {
-    let q = (S.city||(S.train?station:chapters))[S.i];
+    let q = activeCases()[S.i];
     if(S.city&&S.seen!==7)return toast("先接通三线，核对全部证词")
     let j = S.order && S.order[S.i] ? S.order[S.i][d] : d; // 显示位映射回原始下标判分
     if ((S.rejected || []).includes(j)) return
@@ -478,7 +549,7 @@ function reply(d) {
         if (!--S.hp) endGame('信号中断', '最后一条消息停在半句：“别去——”\n你留下的线索：' + q[6] + '\n三条时间线，一条接一条暗了下去。');
         return
     }
-    if(S.city)toast("已确认 · "+q[4][j])
+    if(S.city || (S.edition===1 && q[9]))toast("已确认 · "+q[4][j])
     else if (S.train) toast(['站牌上浮出旧字：白桥', '检票机“嘀”地亮了', '第四站的门，在黑暗里打开', '箱底躺着一只录音笔', '广播在空站台里回响', '蓝线传来最后的声音'][S.i]);
     else toast(['“拾光”的招牌重新亮起', '监控时间校准，事故尚未发生', '门后的合影里，多出一个人', '信封里是你自己的笔迹', '灰线撤回了第一条消息', '投递成功，时间开始对齐'][S.i]);
     fxSfx('good')
@@ -498,10 +569,11 @@ function reply(d) {
 }
 
 function play() {
+    if (S.branchPick)return branchPicker()
     if (Number.isInteger(S.dossier) && S.i > 0) return showDossiers()
     if (!S.order) S.order = makeOrder() // 旧存档兼容
     if (S.hintLv === undefined) S.hintLv = S.hint ? 2 : 0
-    if (S.lab?.open && S.i < 6) return showLab((S.city || (S.train ? station : chapters))[S.i])
+    if (S.lab?.open && S.i < 6) return showLab(activeCases()[S.i])
     const badP = vAnim('badfx', 520),
         shake = badP < 1 ? Math.sin(badP * 46) * (1 - badP) * 5 : 0
     c.save()

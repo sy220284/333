@@ -90,3 +90,61 @@ for (const culprit of [0,1,2]) {
     assert(!g.has('支钟停摆'),'旧档不插入未引导的新案')
 }
 console.log('支钟晚季案：单一延误、错误去重、两种资源流、回拨与旧档通过')
+
+for (const path of [0,1,2]) {
+    const g=client('未来的我正在求救')
+    g.tap(180,392)
+    assert(g.has('旁路录音'), '三卷备选案有独立入口')
+    g.tap(180,317+55*path)
+    assert.equal(g.s.edition,1)
+    const expected=['原底片','换乘单','通行牌'][path]
+    for(let i=0;i<6;i++){
+        g.tap(180,128);g.tap(292,128)
+        const q=g.read('activeCases()[S.i]')
+        if(i===2){
+            assert(q[0].includes(expected))
+            const proof=Array.from(q[9])
+            assert.equal(proof.filter(t=>t.matches.filter(Boolean).length===(path===2?2:3)).length,1)
+            g.tap(292,355)
+            assert(g.has('推演台'))
+            g.tap(180,167)
+            assert(g.has('假设'))
+            g.tap(180,587)
+        }
+        g.tap(180,435+55*g.s.order[i].indexOf(q[5]))
+        assert.equal(g.s.i,i+1)
+        if(i===2){
+            g.tap(279,595)
+            assert(g.has('已解卷宗') && g.has(expected) && g.has('已确认'))
+            g.tap(180,590)
+        }
+    }
+    assert.equal(g.s.hp,path===0?4:3)
+    g.tap(180,455)
+    assert(g.s.end)
+}
+console.log('三卷旁路：新因果链、唯一可解、推演与卷宗回看通过')
+{
+    const g=client('未来的我正在求救')
+    // 以玩家收到的文字和通行牌排列重算，不使用生产试算表的真假列。
+    const cases=g.read('Array.from({length:512},(_,i)=>lostCity(i,1))')
+    for(const rounds of cases){
+        const badge=rounds[2], silver=rounds[3], people=Array.from(badge[4]), all=[]
+        for(const copper of people)for(const ag of people)for(const wood of people){
+            if(new Set([copper,ag,wood]).size!==3)continue
+            const fact=badge.slice(1,4).map(sentence=>{
+                if(sentence.includes('不拿铜牌'))return !sentence.startsWith(copper)
+                if(sentence.includes('拿铜牌'))return sentence.startsWith(copper)
+                return sentence.startsWith(wood)
+            })
+            if(fact.filter(Boolean).length===2)all.push(ag)
+        }
+        assert.deepEqual(all,[badge[4][badge[5]]])
+        const stash=Array.from(silver[4]).filter(item=>silver.slice(1,4).filter(sentence=>
+            sentence.includes('打开了')?sentence.startsWith(all[0]):
+            sentence.includes('不在')?!sentence.startsWith(item):sentence.startsWith(item)
+        ).length===2)
+        assert.deepEqual(stash,[silver[4][silver[5]]])
+        assert(rounds.every(q=>q[9].filter(t=>t.matches.filter(Boolean).length===2).length===1))
+    }
+}
