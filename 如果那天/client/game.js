@@ -1,7 +1,7 @@
 const title = "如果那天"
 const accent = '#ffb986',
     intro = '一张车票，两种人生。\n今夜，把日记递给另一个你。',
-    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。\n三项数值是积蓄、亲密和自由，左右对照着涨落。积蓄不足会消耗自由，太孤单会影响下一次选择。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n过去的选择会在多年后回响成一件记忆物。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
+    help = '日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。\n三项数值是积蓄、亲密和自由，左右对照着涨落。积蓄不足会消耗自由，太孤单会影响下一次选择。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
 // —— 双线日记文案：每站题面（日记体）+ 选项 + 选项后果短文 ——
 const years = [
     [17, '十七岁。校报只剩最后一版，编辑在等我。', '把我的小说登上去', '替同桌登寻人启事', [0, 0, 3],
@@ -169,6 +169,7 @@ function markStop() {
     S.stops = S.stops || {}
     S.stops[S.i] = {
         i: S.i, island: !!S.island, swap: S.swap,
+        letter: S.letter ? {...S.letter} : null,
         a: S.a.slice(), b: S.b.slice(), path: S.path.slice(), history: S.history.slice()
     }
 }
@@ -179,6 +180,7 @@ function rewrite(i) {
     S.stops = i === 9 ? {...S.replay} : {5: saved}
     Object.assign(S, saved, {
         active: true, a: saved.a.slice(), b: saved.b.slice(),
+        letter: saved.letter ? {...saved.letter} : null,
         path: saved.path.slice(), history: saved.history.slice()
     })
     clearPage()
@@ -219,8 +221,58 @@ const echoes=[
 10:[7,['灯塔的灯芯只够亮最后一夜。','迎接最后一艘船','交给下一任守塔人',[-2,5,3],[0,4,1]],['海底电缆传来父亲年轻时的声音。','沿线寻找出处','把录音卖给电台',[-2,3,5],[7,-2,0]]],
 11:[9,['救援队把当年捐出的船还给我。','留作救援学校','掌舵去看白鲸',[-1,6,0],[-2,2,5]],['被救的人在远方为我点亮一座灯塔。','循光去见他','将灯塔画进海图',[-2,5,4],[3,0,5]]]
 }]
+// 两条人生的同一站必选相反方向。用信物源头的选择认人，不用屏幕左右，交换后信也能送对。
+const keepsakes = [
+    {
+        0: [['校报小说','小说背面多了一行字：还写吗？','捐出稿酬重办校报','给校报写下一篇'],
+            ['寻人启事','那则启事下面，多了一个地址。','出钱办寻人专栏','替专栏走访旧址']],
+        1: [['校徽','校徽上的校名，快被磨平了。','在旧址租间教室','回去教孩子写作'],
+            ['菜谱','菜谱最后一页，留着一道空白。','把厨房改成饭堂','给街坊做那道菜']]
+    },
+    {
+        0: [['旧信封','台风来了，信封上是失联船的呼号。','捐船给邮路救援队','循着呼号出海'],
+            ['暗格钥匙','暗格里留着一处避风港的坐标。','捐船设避风救援站','循坐标出海寻人']],
+        2: [['海图','台风逼近，父亲的图上有条小路。','捐船开辟救援航线','按海图出海寻人'],
+            ['展签','展签背面，写着遇险水手的名字。','捐船给水手救援队','连夜出海找他']]
+    }
+]
+function envelope() {
+    const branch = echoes[+!!S.island][S.i]
+    if (S.letter || ![3,6].includes(S.i) || S.path?.[branch[0]] == null) return
+    return {source: branch[0], choice: S.path[branch[0]]}
+}
+function gift(letter) {
+    return keepsakes[+!!S.island][letter.source][letter.choice]
+}
+function reply(path, age) {
+    const [item, scene, give, accept] = gift(S.letter)
+    const sender = path[S.letter.source] === S.letter.choice
+    const q = sender
+        ? [age, scene, give, S.island ? '收回信物另寻失联者' : '卖断这段故事', [-3,6,1], [7,-2,2]]
+        : [age, scene, S.island ? '捐船后封存旧事' : '放弃邀约安心工作', accept, [4,-1,0], [0,4,5]]
+    q.memory = (sender ? '寄信人' : '收信人') + ' · ' + item + (sender ? ' · 第一项赴约' : ' · 第二项赴约')
+    q.sender = sender
+    return q
+}
+function drawLetter() {
+    const draft = envelope()
+    if (draft) {
+        btn((S.post ? '已夹入日记 · 撤回' : '寄给另一页 · 寄出') + gift(draft)[0], 510, () => {
+            if (!S.post && S.a[2] < 2) return toast('寄信需要 2 自由')
+            S.post = !S.post
+        })
+        label('选路时扣 2 自由 · 一生一次 · 第十站拆回信', 180, 578, 13, accent)
+        return true
+    }
+    if (!S.letter || S.i === 9) return false
+    const item = gift(S.letter)[0]
+    label('寄出的' + item + (S.i < 9 ? ' · 第十站有回信' : S.letter.joined ? ' · 已赴约' : ' · 错过了约定'),
+        180, 582, 13, accent)
+    return false
+}
 function fork(path=S.path||[]){
  const base=(S.island?island:years)[S.i],branch=echoes[+!!S.island][S.i]
+ if(S.i===9&&S.letter?.open)return reply(path,base[0])
  if(!branch||path[branch[0]]==null)return base.slice()
  const idx=path[branch[0]],prior=(S.island?island:years)[branch[0]]
  const q=[base[0],...branch[1+idx]]
@@ -228,6 +280,10 @@ function fork(path=S.path||[]){
  return q
 }
 function destiny(a,p){
+ if(S.letter?.joined && Math.min(S.a[1],S.b[1]) >= 10) {
+    const [item,,give,accept] = gift(S.letter)
+    return [S.island ? '海峡两封信' : '合订的日记', '那封夹着'+item+'的信穿过了两页人生。一个人'+give+'，另一个人'+accept+'。我们终于在同一页签了名。']
+ }
  const routes=S.island?[
  ['鲸群守望者',[2,6,11],'001','当年跟船的孩子认出了第一头白鲸。它的尾鳍上有父亲海图里那道缺口。'],
  ['海上的学校',[5,8,11],'100','孩子们用旧帆做了第一张幕布。毕业那天，他们替你把最后一课讲完了。'],
@@ -522,12 +578,23 @@ function drawBars() {
 }
 function go(k) {
     let q = fork(),other=fork((S.path||[]).map(v=>1-v));
+    const letter = S.post && envelope()
     S.path = S.path || [];
     S.path.push(k);
     S.i++;
     prevA = S.a.slice();
     prevB = S.b.slice();
     let before = S.a.slice();
+    if (letter && S.a[2] >= 2) {
+        S.a[2] -= 2
+        S.letter = letter
+        log(q[0]+'岁 · 把'+gift(letter)[0]+'寄给另一页（自由 −2）。'+q.memory+'。')
+    }
+    delete S.post
+    if (q.sender != null) {
+        S.letter.joined = q.sender === (k === 0)
+        log('拆开'+gift(S.letter)[0]+'的回信 · '+(S.letter.joined ? '两页赴约，终局各需 10 亲密。' : '两个人各自上路。'))
+    }
     for (let [a, j] of [
             [S.a, k],
             [S.b, 1 - k]
@@ -546,7 +613,7 @@ function go(k) {
     setFx('stats');
     burst(k === 0 ? 94 : 266, 150, k === 0 ? accent : '#cfd8ec', 16);
     toast(statNames.map((n, i) => n + (S.a[i] >= before[i] ? '+' : '') + (S.a[i] - before[i])).join('    '));
-    log(q[0] + '岁 · 我' + q[k + 2] + '。' + lastCons + '另一个我' + other[3 - k] + '。');
+    log(q[0] + '岁 · 我' + q[k + 2] + '。' + (q.memory ? '' : lastCons) + '另一个我' + other[3 - k] + '。');
     markStop()
     floatText(k ? '另一页也在继续写' : '日记翻过一页', accent)
     if (S.i === years.length) {
@@ -580,7 +647,7 @@ function play() {
         statIcon(50, y + 23, 11, gain);
         label(q[k + 2], 76, y + 16, 15.5, ink, 'left', 238, true);
         label(q.memory?'另一页将'+fork(S.path.map(v=>1-v))[3-k]:'另一页将'+q[3-k], 76, y + 34, 11.5, dim, 'left', 220);
-        label(k === 0 ? '左页' : '右页', 316, y + 23, 11.5, k === 0 ? accent : '#a9c2e0', 'center', 44, true)
+        label(q.sender == null ? (k === 0 ? '左页' : '右页') : (q.sender === (k === 0) ? '赴约' : '告别'), 316, y + 23, 11.5, k === 0 ? accent : '#a9c2e0', 'center', 44, true)
     });
     if ([5, 9].includes(S.i) && S.swap !== S.i) {
         // 交换按钮坐标不变：y505
@@ -619,7 +686,7 @@ function play() {
         poly([40, 538, 34, 530, 46, 528], accent);
         label('交换人生', 76, 521, 16, accent, 'left', 160, true);
         label('把日记递给另一个你，替他走一段', 76, 539, 12, dim, 'left', 240)
-    } else {
+    } else if (!(S.i === 9 && S.letter) && !drawLetter()) {
         // 空白处：日记页脚——下一站预告与牵挂提示
         box(14, 512, 332, 58, 'rgba(24,20,40,.66)', 14);
         let d = dom(S.a);
@@ -627,7 +694,15 @@ function play() {
         label('此刻你最深的牵挂是「' + statNames[d] + '」', 68, 533, 13, ink, 'left', 250, true);
         label(S.i < 5 ? '第六站可以交换一次人生' : S.i < 9 ? '第十站还能再交换一次' : '剩下的路，要自己走完了', 68, 553, 12, dim, 'left', 250)
     }
-    label('另一条路   ' + S.b.join('   /   ') + '   ·   你的路   ' + S.a.join('   /   '), 180, 596, 12.5, dim)
+    if (S.i === 9 && S.letter) {
+        btn(S.letter.open ? '合上回信 · 回到原题' : '拆开回信 · ' + gift(S.letter)[0], 558, () => {
+            S.letter.open = !S.letter.open
+        })
+        if (S.swap === S.i) label('已交换人生 · 信物跟着原来那一页', 180, 526, 13, dim)
+        label('赴约后两页亲密各达 10，可共写结局', 180, 619, 12, accent)
+    } else if (S.letter?.joined) {
+        label('共写结局 · 两页亲密 ' + S.a[1] + '/10 和 ' + S.b[1] + '/10', 180, 604, 13, accent)
+    }
 }
 
 
