@@ -24,12 +24,13 @@ function boot(name, seed = 20261217) {
     function start() {
         text.length = 0
         const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-        game = vm.createContext({wx, requestAnimationFrame() {}, Math: Object.assign(Object.create(Math), {random})})
+        game = vm.createContext({wx, requestAnimationFrame() {}, Date: class extends Date { static now() { return 20001 * 86400000 } }, Math: Object.assign(Object.create(Math), {random})})
         source.runInContext(game)
     }
     start()
     return {
         get s() { return vm.runInContext('S', game) },
+        line: v => text.find(t => t.includes(v)),
         has: v => text.some(t => t.includes(v)),
         resume() { events.Hide(); start(); events.Show({}) },
         tap(y, x = 180) {
@@ -177,3 +178,84 @@ function fullLineage(seed) {
 family()
 assert.equal(fullLineage(0),'三堂同春')
 console.log('祖宗 · 听劝与拒绝、圆愿或过期、三业和姻亲联动通过')
+
+function ageOfGods() {
+    function launch() {
+        const g = boot('今天轮到你当神')
+        g.tap(439)
+        return g
+    }
+    for (const seed of [20007,20013,20019]) {
+        const g = launch()
+        g.s.seed = seed; g.s.i = 2
+        g.s.tribes = [[99,15,10,4],[45,1,10,4]]
+        g.tap(462)
+        assert(g.s.tribes.every(t => t[0] <= 99 && t[1] >= 0 && t[1] <= 15))
+    }
+    const g = launch()
+    g.tap(615); assert(!g.s.pledge)
+    g.s.i = 3; g.s.promised = 2
+    g.tap(460)
+    assert.equal(g.s.seals,1)
+    g.tap(615); assert(g.has('取消联祷'))
+    g.tap(615); assert(!g.s.pledge); assert.equal(g.s.seals,1)
+    g.tap(615); g.resume(); assert(g.has('取消联祷'))
+    g.tap(515); assert.equal(g.s.seals,0)
+    assert(g.s.council)
+    g.tap(520); assert.equal(g.s.seals,1) // 渡口启用另得一印
+    g.tap(615); assert(!g.s.pledge)
+    g.resume(); g.tap(460)
+    assert.equal(g.s.seals,1)
+    assert.deepEqual(copy(g.s.rites),[1])
+    for (const action of [0,1,2]) {
+        const ritual = launch(), ordinary = launch()
+        for (const game of [ritual,ordinary]) {
+            game.s.i = 6; game.s.seed = 20001; game.s.seals = 2
+            const woods = [4,9,6][action]
+            game.s.tribes = [[21,woods,10,5],[21,woods,10,5]]
+            game.s.promised = 2
+            game.tap(144,80)
+            if (game === ritual) game.tap(615)
+            game.tap(460 + action * 55)
+            game.resume()
+            game.tap(144,260); game.tap(570)
+        }
+        assert.equal(ritual.s.seals,2) // 用掉一印，守约回一印
+        assert.equal(ordinary.s.seals,2)
+        const delta = [[4,0,-2],[-2,4,0],[0,-2,4]][action]
+        for (const side of [0,1]) {
+            const a = ritual.s.tribes[side], b = ordinary.s.tribes[side]
+            assert.deepEqual(copy(a.slice(1).map((v,i) => v - b[i+1])),delta)
+        }
+        assert.deepEqual(copy(ritual.s.rites),[action])
+        assert(!ritual.s.ritual && !ritual.s.pledge)
+    }
+    const old = launch()
+    Object.assign(old.s,{i:19, kept:3, seals:2, tribes:[[16,7,14,0],[16,7,4,0]]})
+    old.tap(615); assert(!old.s.pledge)
+    old.tap(460); assert.equal(old.s.end[0],'双星文明')
+}
+ageOfGods()
+console.log('当神 · 灾后上限、盟印与渡口、跨世纪联祷和旧档通关通过')
+
+// 只读界面上的两步祈愿；三种联祷均完成且守住林地。
+function greenRoute() {
+    const g = boot('今天轮到你当神')
+    g.tap(439)
+    for (let turn=0; turn<20; turn++) {
+        if (g.s.council) g.tap(turn === 10 ? 516 : 460)
+        const prayer = g.line('祈愿剩')
+        const next = [...prayer.matchAll(/(✓?)([东西])岸([雨火鸭])/g)].find(v => !v[1])
+        const side = next ? Number(next[2] === '东') : turn%2
+        const missing = [1,2,0].find(j => !g.s.rites?.includes(j))
+        const action = next ? '雨火鸭'.indexOf(next[3]) :
+            g.s.seals && !g.s.ritual && missing != null ? missing : turn < 13 ? 1 : 0
+        g.tap(143,side ? 260 : 80)
+        if (g.has('联祷 · 用 1 印') && !g.s.rites?.includes(action)) g.tap(615)
+        g.tap(460 + 55 * action)
+    }
+    assert.equal(g.s.kept,5)
+    assert.equal(g.s.end[0],'两岸长青')
+}
+greenRoute()
+console.log('当神 · 按屏幕祈愿完成二十世纪，达成两岸长青')
