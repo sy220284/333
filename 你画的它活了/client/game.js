@@ -143,20 +143,28 @@ function pet(x, y, z, col) {
     c.beginPath()
     for (let [a, b] of p) c.lineTo((a - m.l - m.w / 2) * k, (b - m.u - m.h) * k)
     c.closePath()
-    c.globalAlpha = .22; c.fillStyle = col; c.fill(); c.globalAlpha = 1
-    c.lineJoin = 'round';
-    c.lineWidth = 5;
-    c.strokeStyle = col;
-    c.stroke();
+    const paper = c.createLinearGradient(0,-56,0,0);
+    paper.addColorStop(0,'#fae8a4');paper.addColorStop(1,col)
+    c.fillStyle = paper; c.fill();
+    c.lineJoin = 'round'; c.lineWidth = 7;
+    c.strokeStyle = '#3e3643'; c.stroke();
+    c.lineWidth = 3.4; c.strokeStyle = col; c.stroke();
+    c.save();c.clip();
+    for(let i=0;i<25;i++){
+        const a=(i*71)%52-26,b=-(i*19)%58
+        line(a,b,a+3+i%4,b-1.3,'rgba(142,88,58,.25)',1.3)
+    }
+    c.restore();
     // 眼睛：眨眼 + 瞳孔随升降看
     let ey = -m.h * 33 / Math.max(m.w, m.h)
     if (Math.sin(T * 2.6) > .96) line(0, ey, 13, ey, ink, 3)
     else {
-        dot(6, ey, 7, ink);
+        dot(6,ey,8.6,'#514246');
+        dot(6, ey, 7, '#f8eed3');
         dot(8.5, ey + clamp(S.vy / 220, -2.4, 2.4), 3.4, dark)
     }
     // 嘴：跳跃张嘴，撞障晕乎，平地咧嘴
-    c.strokeStyle = ink; c.lineWidth = 2.4; c.beginPath()
+    c.strokeStyle = '#563a38'; c.lineWidth = 2.4; c.beginPath()
     if (S.slow) { c.arc(9, ey + 13, 4.5, 0, Math.PI * 2) }
     else if (air) { c.arc(9, ey + 12, 5, 0, Math.PI) }
     else c.arc(7, ey + 9, 7, .15 * Math.PI, .85 * Math.PI)
@@ -381,6 +389,93 @@ function tick(dt) {
 }
 
 // 属性仪表盘：速度 / 跳跃 / 平衡，画线时指针实时摆动
+// 彩铅、撕纸、粉笔画三种道面；颜色与地标绑定，障碍照旧沿同一地形出现。
+function trackPaint(st, cam) {
+    let bg = c.createLinearGradient(0,104,0,404);
+    const cols = [['#a6d4d4','#eaf3d7'],['#efac8c','#fff0cc'],['#22274c','#66678d']][st];
+    bg.addColorStop(0,cols[0]);bg.addColorStop(1,cols[1])
+    box(0,104,360,300,bg)
+    const scroll = (a,m) => ((a%m)+m)%m
+    // 低对比纸纹，远离跳栏标记。基于固定采样，不引入随机的游戏状态。
+    for(let i=0;i<91;i++) {
+        const x=(i*223)%360,y=107+(i*71)%291
+        line(x,y,x+3+i%7,y+(i%3-1)*1.2,st===2?'rgba(197,195,225,.07)':'rgba(92,82,66,.075)',1.2)
+    }
+    if(st===0) {
+        for(let row=0;row<3;row++){
+            const offset=scroll(cam*(.16+row*.13),220);
+            c.beginPath();c.moveTo(-9,324)
+            for(let x=-9;x<=370;x+=7)c.lineTo(x,268+row*13-24*Math.sin((x+offset+row*24)*Math.PI/110))
+            c.lineTo(370,341);c.lineTo(-9,341);c.closePath();c.fillStyle=['#9dbd9d','#83a78b','#6e9778'][row];c.fill()
+        }
+        for(let i=0;i<3;i++){
+            const x=scroll(i*311+122-cam*.43,720)-84,y=220+6*(i%2)
+            poly([x-7,y,x+8,y,x+19,330,x-21,330],'#bc7d54')
+            poly([x,y-9,x-15,y+7,x+15,y+7],'#785147')
+            c.save();c.translate(x,y+2);c.rotate(.3+T*1.22+i)
+            for(let j=0;j<4;j++){ c.rotate(Math.PI/2);poly([0,0,-7,-14,-6,-39,10,-38,6,-17],'#f3ebc6');line(1,-12,1,-37,'#c7a67f',1.3)}
+            dot(0,0,5,'#8e5646');c.restore()
+        }
+    } else if(st===1) {
+        dot(287,184,32,'#ffeecc')
+        for(let row=0;row<4;row++){
+            const shift=scroll(cam*(.26+row*.12)+T*13,138),y=233+row*23
+            c.beginPath();c.moveTo(0,y)
+            for(let x=0;x<=360;x+=6)c.lineTo(x,y+4*Math.sin((x+shift)*Math.PI/69))
+            c.lineTo(360,350);c.lineTo(0,350);c.closePath();c.fillStyle=['#beccc5','#8fb8b6','#7ba8a5','#6a9396'][row];c.fill()
+            for(let i=0;i<5;i++){
+                const x=scroll(i*79-shift,400)-20
+                line(x,y+10,x+26,y+9,'rgba(246,240,220,.63)',2)
+            }
+        }
+        const b=scroll(390-cam*.37,600)-120
+        poly([b-26,280,b+24,281,b+15,291,b-18,291],'#8e5244')
+        line(b,280,b,233,'#60473e',2)
+        poly([b-3,237,b-3,274,b-29,274],'#f5e8c2')
+        poly([b+5,245,b+22,274,b+5,274],'#d78172')
+    } else {
+        const rx=279,ry=182
+        for(let i=0;i<31;i++){
+            const x=scroll(i*109-cam*.08,360),y=109+(i*41)%169
+            dot(x,y,i%7===0?2:1,'#c5c6e2')
+        }
+        c.save();c.translate(rx,ry);c.rotate(-.36)
+        c.strokeStyle='#b2bfd9';c.lineWidth=3;c.beginPath();c.ellipse(0,0,48,11,0,0,Math.PI*2);c.stroke()
+        dot(0,0,25,'#8caed0');dot(-9,-8,7,'#a8c6de');dot(12,9,5,'#718eb6')
+        c.beginPath();c.ellipse(0,0,48,11,0,0,Math.PI);c.stroke();c.restore()
+        for(let i=0;i<6;i++){
+            const x=scroll(i*125-cam*.37,670)-43,y=273+i%3*20
+            c.save();c.translate(x,y);c.scale(1,.32);dot(0,0,28+i%3*9,'#7a769b');dot(0,-5,20,'#575f84');c.restore()
+        }
+    }
+}
+function paintGameArt(part,{x,y,w,h}) {
+    if (part !== 'home' && part !== 'result') return false;
+    c.save(); c.strokeStyle='rgba(241,222,169,.80)';c.lineWidth=2;
+    c.beginPath(); c.moveTo(x+15,y+40);c.lineTo(x+15,y+17);c.lineTo(x+38,y+17)
+    c.moveTo(x+w-38,y+17);c.lineTo(x+w-15,y+17);c.lineTo(x+w-15,y+40);c.stroke();c.restore();
+    if (part==='home') {
+        box(x+24,y+41,106,24,'#304057',5)
+        label('选手手帐',x+77,y+53,13,'#f9e8be','center',96,true)
+        return true
+    }
+    if (!S.best?.length) return true
+    const y0 = y+h-59, w0=96
+    for(let i=0;i<3;i++){
+        const x0=x+20+i*110
+        box(x0+2,y0+3,w0,51,'#211f31',6)
+        box(x0,y0,w0,51,['#e8e9b9','#f6ceb2','#d8dcf1'][i],6)
+        dot(x0+11,y0+12,3,'#354156')
+        label(lanes[i],x0+51,y0+13,12,'#3a3540','center',71,true)
+        label(S.best[i] ? S.best[i].toFixed(2)+' 秒' : '—',x0+48,y0+34,18,'#282d46','center',89,true)
+    }
+    if(S.m?.w && S.pts.length) {
+        box(x+22,y+17,72,67,'#e8dab7',8);
+        pet(x+56,y+76,.84,'#f2c970')
+    }
+    return true
+}
+
 function gauge(x, y, frac, name, col) {
     c.lineWidth = 6; c.lineCap = 'round'
     c.strokeStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.arc(x, y, 24, Math.PI, 2 * Math.PI); c.stroke()
@@ -388,12 +483,16 @@ function gauge(x, y, frac, name, col) {
     let a = Math.PI + Math.PI * clamp(frac, 0, 1)
     line(x, y, x + Math.cos(a) * 18, y + Math.sin(a) * 18, ink, 3)
     dot(x, y, 4, ink)
-    label(name, x, y + 13, 11.5, dim, 'center', 60, true)
+    label(name, x, y + 13, 12.5, ink, 'center', 91, true)
 }
 
 function play() {
-    stats([lanes[S.stage], (S.stage + 1) + ' / 3'], 78)
-    label(laneStory[Math.min(2, S.stage)], 180, 96, 11.5, dim)
+    const colour = ['#e8e9b9','#f6ceb2','#d8dcf1'][S.stage];
+    box(18,59,324,42,'#263147',7)
+    dot(34,75,6,colour)
+    label(lanes[S.stage],48,75,17,colour,'left',147,true)
+    label(laneStory[Math.min(2,S.stage)],48,92,11.5,'#cdd7e4','left',280)
+    label('赛段 '+(S.stage+1)+' / 3',324,75,13,ink,'right',90,true)
     if (S.redrawPrompt) {
         illustration();
         heading('为新的怪兽重新起跑？');
@@ -403,12 +502,15 @@ function play() {
     }
     if (!S.race) {
         let m = shape()
-        // 素描本画布：奶油纸面 + 螺旋装订 + 蜡笔边框
-        box(17, 110, 326, 319, '#f7ead2', 20);
-        for (let i = 0; i < 11; i++) { dot(42 + i * 28, 110, 5, shade); dot(42 + i * 28, 110, 2.4, '#f7ead2') }
-        for (let i = 0; i < 14; i++)
-            for (let j = 0; j < 14; j++) dot(37 + i * 22, 127 + j * 22, 1.2, '#ddcdaa')
-        c.strokeStyle = accent; c.lineWidth = 3; c.setLineDash && c.setLineDash([9, 7]); c.strokeRect(24, 117, 312, 305); c.setLineDash && c.setLineDash([])
+        // 手帐纸张只给画笔让位：细线见光即可，笔迹和脚印是唯一高饱和信息。
+        box(17,114,326,319,'#101927',10)
+        box(17,110,326,319,'#f5e7c8',10)
+        for(let y=141;y<415;y+=24)line(24,y,336,y,'rgba(139,112,90,.16)',1.15)
+        line(42,123,42,416,'rgba(170,86,72,.28)',1)
+        for(let i=0;i<11;i++){
+            dot(41+i*28,112,4,'#354257');line(41+i*28,112,41+i*28,106,'#b7c1cc',2.8)
+        }
+        if (!S.pts.length) label('选手手帐',58,134,13,'#50463c','left',154,true)
         if (!S.pts.length) {
             // 虚线幽灵怪兽 + 漂浮蜡笔，勾着你下笔
             c.strokeStyle = '#b39b6d'; c.lineWidth = 3.4; c.setLineDash && c.setLineDash([7, 6])
@@ -436,7 +538,11 @@ function play() {
                 }
             }
         })
-        for (let i = 1; i < S.pts.length; i++) line(...S.pts[i - 1], ...S.pts[i], '#3a6ea5', 5.5)
+        for(let i=1;i<S.pts.length;i++){
+            const a=S.pts[i-1],b=S.pts[i]
+            line(...a,...b,'#59758a',5.7+(i%3)*.4)
+            line(a[0]+.4,a[1]-.7,b[0]+.4,b[1]-.7,'#304957',2.8)
+        }
         if (S.pts.length) { dot(...S.pts[0], 5, '#ef8e86'); dot(...S.pts[S.pts.length - 1], 5, '#79ccca') }
         if (m) {
             // 它活了：眼睛眨、足点发光、名字牌
@@ -492,53 +598,22 @@ function play() {
     // 旧档在赛道中恢复时保留原来的配速和跳力，只补算收笔。
     if (!S.m.tail) S.m.tail = tailMove(S.pts, Math.max(S.m.w, S.m.h))
     let cam = S.x - 82, st = S.stage
-    let skyCols = [['#7ec8e3', '#dff3e4'], ['#f2a56b', '#f7d9b0'], ['#1c2340', '#3a3f6e']][st]
-    let g = c.createLinearGradient(0, 104, 0, 404)
-    g.addColorStop(0, skyCols[0]); g.addColorStop(1, skyCols[1])
-    box(0, 104, 360, 300, g)
-    if (st === 2) {
-        for (let i = 0; i < 36; i++) { c.globalAlpha = .4 + .6 * Math.abs(Math.sin(T * 2 + i * 1.3)); dot((i * 67 - cam * .05) % 370, 112 + (i * 41) % 150, i % 4 ? 1.2 : 2.2, ink) }
-        c.globalAlpha = 1
-        dot(312, 142, 21, '#6ec3ff'); dot(304, 134, 8, '#8fd0a8'); dot(320, 150, 6, '#8fd0a8')
-    } else {
-        for (let i = 0; i < 5; i++) {
-            let cx = ((i * 137 - cam * .14) % 460 + 460) % 460 - 50, cy = 132 + (i % 3) * 26
-            c.globalAlpha = .85; dot(cx, cy, 15, ink); dot(cx + 17, cy + 3, 11, ink); dot(cx - 17, cy + 4, 10, ink); c.globalAlpha = 1
-        }
-    }
-    // 远山（慢视差）
-    let mo = -((cam * .3) % 180)
-    c.globalAlpha = st === 2 ? .5 : .38
-    for (let i = -1; i < 4; i++) poly([mo + i * 180, 330, mo + i * 180 + 90, 196 + (i % 2) * 26, mo + i * 180 + 180, 330], st === 1 ? '#b06a4a' : '#3a5a7c')
-    c.globalAlpha = 1
-    if (st === 0) { // 风车（中视差，叶片转）
-        for (let i = 0; i < 3; i++) {
-            let wx2 = ((i * 310 - cam * .45) % 700 + 700) % 700 - 90
-            line(wx2, 330, wx2, 238, '#8a6d4b', 6)
-            c.save(); c.translate(wx2, 232); c.rotate(T * 1.4 + i)
-            for (let b = 0; b < 4; b++) { c.rotate(Math.PI / 2); poly([0, 0, 7, -34, -7, -34], ink) }
-            c.restore(); dot(wx2, 232, 5, '#c94f4f')
-        }
-    } else if (st === 1) { // 海浪 + 小帆船
-        for (let i = 0; i < 8; i++) {
-            let wx2 = ((i * 86 - cam * .5) % 430 + 430) % 430 - 35
-            c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.beginPath(); c.arc(wx2, 312 + Math.sin(T * 3 + i) * 3, 17, Math.PI * 1.08, Math.PI * 1.92); c.stroke()
-        }
-        let bx = ((520 - cam * .35) % 640 + 640) % 640 - 80
-        poly([bx - 24, 296, bx + 24, 296, bx + 14, 310, bx - 14, 310], '#8a5a33')
-        line(bx, 296, bx, 258, '#6e4525', 3); poly([bx, 258, bx, 292, bx + 22, 292], ink)
-    }
+    // 赛道视口开始
+    c.save();c.beginPath();c.rect(0,104,360,300);c.clip()
+    trackPaint(st,cam)
     // 观众席小人欢呼
     let ghost = S.time * rivalSpeed(), ahead = S.x >= ghost, nearEnd = 1020 - S.x < 150
-    box(0, 296, 360, 34, 'rgba(20,26,44,.35)')
-    for (let i = 0; i < 24; i++) {
-        let hx = 10 + i * 15, bob = Math.sin(T * (ahead || nearEnd ? 9 : 4) + i * 1.4) * (ahead || nearEnd ? 3.4 : 1.4)
+    box(0,302,360,29,st===2?'#545674':st===1?'#756c68':'#698978')
+    c.globalAlpha=.72;
+    for (let i = 0; i < 17; i++) {
+        let hx = 13 + i * 22, bob = Math.sin(T * (ahead || nearEnd ? 9 : 4) + i * 1.4) * (ahead || nearEnd ? 3.4 : 1.4)
         dot(hx, 306 + bob, 5.4, ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'][i % 4])
         box(hx - 5, 311 + bob, 10, 12, ['#ef8e86', '#79ccca', '#f9d262', '#a8b8ff'][i % 4], 4)
-        if (ahead || nearEnd) { line(hx - 5, 313 + bob, hx - 10, 300 + bob, ink, 2.4); line(hx + 5, 313 + bob, hx + 10, 300 + bob, ink, 2.4) }
+        if (nearEnd || (ahead && i%4===0)) { line(hx - 5, 313 + bob, hx - 10, 300 + bob, ink, 2.4); line(hx + 5, 313 + bob, hx + 10, 300 + bob, ink, 2.4) }
     }
+    c.globalAlpha=1;
     // 地面
-    let groundCols = [['#4c937e', '#356b58'], ['#e8c98f', '#c9a35f'], ['#9aa3b8', '#6e7690']][st]
+    let groundCols = [['#709678','#4f755c'],['#d9bc8f','#a48769'],['#9ca6b9','#636b89']][st]
     c.beginPath(); c.moveTo(-4, 404)
     for (let i = 0; i <= 360; i += 6) c.lineTo(i, ground(cam + i))
     c.lineTo(364, 404); c.closePath()
@@ -548,13 +623,16 @@ function play() {
         let wx2 = Math.floor(cam / 46) * 46 + i * 46, sx = wx2 - cam
         line(sx, ground(wx2) + 16 + (wx2 % 3) * 9, sx + 20, ground(wx2) + 16 + (wx2 % 3) * 9, 'rgba(0,0,0,.16)', 3.4)
     }
+    c.beginPath();c.moveTo(0,ground(cam)+2)
+    for(let x=6;x<=360;x+=6)c.lineTo(x,ground(cam+x)+2);
+    c.strokeStyle=['#e0d99f','#f7ddab','#d5e0ef'][st];c.lineWidth=3;c.stroke()
     // 路障：红白条纹栏架 + 警示旗，临近时脉冲提醒
     for (let i = 0; i < 5; i++) {
         let p = hurdle(i), h = fence(i), sx = p - cam
         if (sx < -30 || sx > 390) continue
         if (i < S.passed) continue
         let gy = ground(p), near = p - S.x > 0 && p - S.x < 72 && !S.h
-        if (windGate(i)) {
+        if (windGate(i) && sx >= 26 && sx <= 334) {
             const y = gy - h - 95 + Math.sin(T * 3) * 2
             box(sx - 25, y - 10, 50, 21, '#0b474d', 10)
             label('顺风', sx, y, 13, '#a8fff0', 'center', 39, true)
@@ -637,11 +715,17 @@ function play() {
         box(26, py - 110, 112, 27, dark, 13)
         label(fx.blocked ? '护盾挡下后退' : '撞栏减速', 82, py - 97, 14, fx.blocked ? '#86fff2' : '#ff9989', 'center', 110, true)
     }
-    // 进度条：怪兽与幽灵双标记 + 终点旗
-    bar(23, 424, 314, 8, S.x / 1020, accent)
-    dot(23 + clamp(ghost / 1020, 0, 1) * 314, 428, 6, '#dfe9f5')
-    dot(23 + clamp(S.x / 1020, 0, 1) * 314, 428, 7.5, accent); dot(23 + clamp(S.x / 1020, 0, 1) * 314, 428, 3, dark)
-    label('🏁', 340, 428, 14, ink)
+    // 进度条：不靠颜色猜谁领先
+    c.restore()
+    // 不靠颜色猜谁领先：标注双轨，开局重叠时两方进度仍可见。
+    const progress = (v,y,col) => {
+        bar(99,y,238,5,v/1020,col);
+        dot(99 + clamp(v/1020,0,1)*238,y+2.5,4,col)
+    }
+    label('你的怪兽',22,416,12,accent,'left',76,true)
+    label('对手',22,431,12,'#d6dbea','left',65,true)
+    progress(S.x,414,accent);progress(ghost,429,'#b3bad4')
+    for(let i=0;i<3;i++)line(336+i*3,410,336+i*3,435,'#8f9bb4',1.2)
     label(S.time.toFixed(1) + ' 秒', 52, 452, 13, dim, 'center', 90, true)
     label(Math.floor(S.x) + ' / 1020 米', 308, 452, 13, dim, 'center', 110, true)
     label('★ ' + (S.stars || 0) + '/5  ' + (S.rush ? '冲刺中' : '空中 × ' + (S.double || 0)), 180, 451, 12, accent)
