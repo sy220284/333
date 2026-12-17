@@ -166,6 +166,9 @@ function bid(b) {
     // 落槌动画与粒子（纯视觉）
     fx.winner = res === 'win' ? -1 : (S.buyer ?? 0)
     fx.result = res; setFx('gavel')
+    // 动效移到收据；旧粒子在场外生成，保留它原先占用的抽样次序。
+    if (res === 'win') burst(-4096, 212, '#ffd166', 26)
+    else if (res === 'lose') burst(-4096, 212, '#9aa7bd', 10)
     delete S.buyer
     if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人',
         (Math.min(...S.a) >= 12 && S.life >= 10 ? '槌声落定，你抱着满怀的故事走出拍卖行——爱、创造与见识一样不少，余生还长。' : S.wins.length ? '没能集齐圆满，却带走了几件真正想要的东西。拍卖行关灯时，你还在笑。' : '十件拍品擦肩而过，你的寿命几乎原封不动。只是夜里偶尔会想：那件东西，现在归谁了？')

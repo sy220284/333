@@ -45,9 +45,11 @@ function auctionStage() {
     assert(g.has('本件底价'), '探价实际显示，不靠吊牌抢镜')
     g.tap(269, 203)
     assert.equal(g.s.bid, g.s.price + 1, '一键填价仍不成交')
+    g.read('let consumed = 0; Math.random = () => { consumed++; return .5 }')
     g.tap(84, 520)
     assert(g.has('上一槌'), '当前拍品不被上一槌成交印记覆盖')
     assert.equal(g.s.i, 1)
+    assert.equal(g.read('consumed'), 52, '新结算画面不改变下一轮报价的随机抽样顺序')
 }
 function trackStage() {
     const g = launch(race)
