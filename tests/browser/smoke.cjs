@@ -12,20 +12,21 @@ const phone = { width: 390, height: 844 }
 
 // 仅旁听原生绘制。标题标记当前帧，按实际绘出的文字找按钮，不调用游戏回调，不改存档。
 function observeCanvas() {
-    const probe = window.probe = { labels: new Map(), painted: false }
+    const probe = window.probe = { labels: new Map(), painted: false, privateTask: false }
     const proto = CanvasRenderingContext2D.prototype
     const { fillText, drawImage } = proto
     proto.fillText = function (text, x, y, ...rest) {
         fillText.call(this, text, x, y, ...rest)
         if (!this.canvas.isConnected) return
         if (text === document.title) probe.labels.clear()
+        if (String(text).startsWith('秘密任务 · ')) probe.privateTask = true
         const point = this.getTransform().transformPoint({ x, y })
         probe.labels.set(text, [point.x, point.y])
     }
     proto.drawImage = function (source, ...rest) {
         drawImage.call(this, source, ...rest)
-        if (this.canvas.isConnected && source instanceof Image && source.naturalWidth && source.naturalHeight)
-            probe.painted = true
+        if (this.canvas.isConnected && source instanceof Image && source.naturalWidth && source.naturalHeight &&
+            source.src === new URL(window.wx.sceneURL, location.href).href) probe.painted = true
     }
 }
 
@@ -63,9 +64,11 @@ async function rotate(page, viewport) {
 }
 
 async function passPhone(page) {
-    await tap(page, '同机传递 · 4 人')
+    await tap(page, '同机传递 · 3 至 8 人')
+    await tap(page, '8人')
     await tap(page, '开始五轮博弈')
-    await tap(page, '我已接过手机')
+    assert.equal((await saved(page)).state.scores.length, 8)
+    await tap(page, '我是 1 号，查看任务')
     await page.waitForFunction(() => [...probe.labels.keys()].some(t => t.startsWith('秘密任务 · ') && t.includes('「')))
     const option = (await saved(page)).state.q[1][0]
     await tap(page, option)
@@ -75,10 +78,11 @@ async function passPhone(page) {
     assert.equal(after.cover, true)
     await page.reload()
     await page.waitForFunction(() => probe.labels.has('请交给 2 号玩家'))
-    assert.equal(await page.evaluate(() => [...probe.labels.keys()].some(t => t.includes('秘密任务'))), false)
-    await tap(page, '我已接过手机')
+    assert.equal(await page.evaluate(() => probe.privateTask), false, '交接页泄露任务')
+    await tap(page, '我是 2 号，查看任务')
     assert.equal((await saved(page)).state.total, 1, '重进重投或丢票')
     assert.equal((await saved(page)).cover, false)
+    await page.waitForFunction(() => probe.privateTask)
 }
 
 async function draw(page, dive) {
@@ -103,6 +107,7 @@ async function draw(page, dive) {
         await touch.detach()
     }
     await page.waitForFunction(() => [...probe.labels.keys()].some(t => t.startsWith('它叫「')))
+    assert(await page.evaluate(() => Number.isFinite(fx.awake)), '没有触发觉醒动画')
     const last = (await saved(page)).pts.at(-1)
     assert(Math.abs(last[1] - stroke.at(-1)[1]) < 3, '收笔坐标未存档')
     await tap(page, '起跑！')
@@ -122,7 +127,13 @@ async function run(browser, entry, viewport) {
     await page.addInitScript(observeCanvas)
     try {
         await page.goto(pathToFileURL(path.resolve(__dirname, '../..', entry)).href)
-        assert.equal(await page.locator('main a').count(), 10)
+        const visible = page.locator('main a:visible')
+        assert.equal(await visible.count(), 10)
+        assert(await page.locator('#playing').isDisabled(), '空档不应打开空列表')
+        await page.locator('#daily').tap()
+        assert.equal(await visible.count(), 3)
+        await page.locator('#all').tap()
+        assert.equal(await visible.count(), 10)
         for (const [i, title] of titles.entries()) {
             const tile = page.locator('main a[href="#' + (i + 1) + '"]')
             assert((await tile.textContent()).includes(title), '卡片错位：' + title)
@@ -139,11 +150,21 @@ async function run(browser, entry, viewport) {
             await page.reload()
             await page.waitForFunction(name => probe.labels.has(name) && probe.labels.has('菜单'), title)
             assert.equal((await saved(page)).active, true, title + ' 重进未续档')
+            if (title === '全群只有一个正常人') {
+                assert(await page.evaluate(() => probe.labels.has('请交给 2 号玩家') && !probe.privateTask),
+                    '看过私人任务后重载应从首帧就遮屏')
+            }
             await page.locator('#back').tap()
             await tile.waitFor()
+            if (title === '全群只有一个正常人') {
+                await page.locator('#playing').tap()
+                assert.equal(await visible.count(), i + 1)
+                assert(await tile.isVisible(), '投票续局未收录')
+                await page.locator('#all').tap()
+            }
             assert.deepEqual(errors, [])
         }
-        console.log(tag + '：十款触摸开局、插画、菜单与续档；转屏、交棒、觉醒和收笔通过')
+        console.log(tag + '：大厅筛选、十款触摸开局、插画、菜单与续档；转屏、交棒、觉醒和收笔通过')
     } catch (error) {
         console.error(tag, decodeURI(page.url()), ...errors)
         throw error
