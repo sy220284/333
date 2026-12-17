@@ -82,6 +82,26 @@ function nextPage(r){
     if(r.step%3!==2||r.step>=14)return null
     return eventAt({...r,step:r.step+1}).slice(0,3)
 }
+// 托付是公开的资源选择，与密封预测互不推断。只收一个开关，
+// 金额、方向和受益选项均由本次房间快照计算，客户端不能指定奖励。
+const axes = ['积蓄','亲情','梦想']
+function principal(delta) {return delta[0]>=3 ? 2 : 0}
+function wishAxis(delta) {return delta.indexOf(Math.max(...delta))}
+function met(wish,value) {return value>=wish.base+3}
+
+function offer(r,delta) {
+    const next = eventAt({...r,step:r.step+1})
+    const axis = wishAxis(delta)
+    const choice = Number(next[4][axis] > next[3][axis])
+    // 本棒本金及上个约定先结清，托付再扣款，以扣款后数值作为下一棒基线。
+    let cash = Math.max(0,r.a[0]+delta[0]) + principal(delta)
+    if (r.wish?.axis===0 && met(r.wish,cash)) cash+=3
+    return {choice,axis,cash}
+}
+function reward(fund,v) {
+    return v===fund.choice ? {axis:fund.axis,amount:3} : {axis:0,amount:1}
+}
+
 function expire(r, now) {
     if (r.owner >= 0 && now >= r.deadline) {
         r.history.unshift('第' + (r.owner + 1) + '席时间耗尽，剩余选择交给下一位');
@@ -119,9 +139,28 @@ function act(r, uid, a, now) {
     if (r.owner !== i || a.op !== 'move' || a.step !== r.step || ![0, 1].includes(a.v)) throw Error('接力已更新')
     const upcoming=nextPage(r)
     if(a.guess!=null&&(!upcoming||![0,1].includes(a.guess)))throw Error('这不是交棒时刻')
-    let q=eventAt(r);r.path=r.path||[];r.path[r.step++]=a.v;
-    q[3 + a.v].forEach((v, k) => r.a[k] += v)
+    const q = eventAt(r), delta = q[3+a.v]
+    if (a.fund!=null && (typeof a.fund!=='boolean' || !upcoming)) throw Error('托付只能在交棒时选择')
+    const pledge = a.fund ? offer(r,delta) : null
+    if (pledge && pledge.cash<2) throw Error('托付需要 2 点积蓄')
+    r.path=r.path||[]
+    r.path[r.step++]=a.v
+    delta.forEach((v, k) => r.a[k] += v)
     let consequence = ''
+    if (r.step%3===1) {
+        delete r.reply
+        delete r.receipt
+    }
+    if (r.fund?.step === r.step-1) {
+        const {seat,choice} = r.fund
+        const {axis,amount} = reward(r.fund,a.v)
+        r.a[axis]+=amount
+        if (choice===a.v) r.followed=(r.followed||0)+1
+        r.receipt = (i+1)+'号'+(choice===a.v ? '接下' : '婉拒')+(seat+1)+'号托付 · '+
+            (choice===a.v ? axes[axis]+' +3' : '退回 1 积蓄')
+        r.history.unshift(r.receipt)
+        delete r.fund
+    }
     if(r.sealed&&r.sealed.step===r.step-1){
         const {seat,guess}=r.sealed
         const match=guess===a.v
@@ -138,17 +177,23 @@ function act(r, uid, a, now) {
         r.a[2] -= 2;
         consequence = '，为还债放弃梦想'
     }
-    if(q[3+a.v][0]>=3){r.business=(r.business||0)+1;r.a[0]+=2;consequence+='，攒下本金 +2'}
+    if(principal(delta)){r.business=(r.business||0)+1;r.a[0]+=principal(delta);consequence+='，攒下本金 +2'}
     r.history.unshift((i + 1) + '号 · ' + q[0] + '，' + q[1 + a.v] + consequence)
     if (r.step % 3 === 0) {
         if(r.wish){
-          const {axis,base,from}=r.wish
-          if(r.a[axis]>=base+3){r.a[axis]+=3;r.fulfilled=(r.fulfilled||0)+1;r.history.unshift('兑现约定「'+wishes[from][axis]+'」 · '+['积蓄','亲情','梦想'][axis]+' +3')}
+          const {axis,from}=r.wish
+          if(met(r.wish,r.a[axis])){r.a[axis]+=3;r.fulfilled=(r.fulfilled||0)+1;r.history.unshift('兑现约定「'+wishes[from][axis]+'」 · '+['积蓄','亲情','梦想'][axis]+' +3')}
           else r.history.unshift('错过了「'+wishes[from][axis]+'」')
           r.wish=null
         }
         if(r.step<15){
-           const from=r.step/3-1,delta=q[3+a.v],axis=delta.indexOf(Math.max(...delta))
+           const from=r.step/3-1, axis=wishAxis(delta)
+           if (pledge) {
+               r.a[0]-=2
+               r.sent=(r.sent||0)+1
+               r.fund={seat:i,axis,choice:pledge.choice,step:r.step}
+               r.history.unshift((i+1)+'号托付 2 积蓄给「'+upcoming[1+pledge.choice]+'」 · '+axes[axis]+' +3 或退回 1 积蓄')
+           }
            r.wish={axis,from,base:r.a[axis]}
            r.history.unshift('留给下一棒的约定：'+wishes[from][axis])
         }
@@ -162,7 +207,7 @@ function act(r, uid, a, now) {
 function view(r, uid) {
     let i = r.ids.indexOf(uid);
     if (i < 0) throw Error('未加入')
-    const q = eventAt(r)
+    const q = eventAt(r), upcoming = r.owner===i ? nextPage(r) : null
     return {
         i,
         effects: r.owner === i && q ? q.slice(3, 5).map(delta => delta.slice()) : null,
@@ -173,7 +218,10 @@ function view(r, uid) {
         last: r.last,
         step: r.step,
         deadline: r.deadline,
-        upcoming:r.owner===i?nextPage(r):null,waiting:!!r.sealed,
+        upcoming,waiting:!!r.sealed,
+        ...(upcoming ? {offers:q.slice(3,5).map(d=>offer(r,d))} : {}),
+        ...(r.fund ? {fund:{...r.fund}} : {}),
+        ...(r.sent ? {sent:r.sent,followed:r.followed||0,receipt:r.receipt||''} : {}),
         matches:r.matches||0,opened:r.opened||0,reply:r.reply||'',
         wish:promise(r),fulfilled:r.fulfilled||0,business:r.business||0,q: q?.slice(0, 3) || [],
         phase: r.step === 15 ? 'end' : 'relay'
@@ -181,7 +229,12 @@ function view(r, uid) {
 }
 function prefer(r,axis){
     const q=eventAt(r)
-    return q[3][axis]===q[4][axis]?Number(q[4][0]>q[3][0]):Number(q[4][axis]>q[3][axis])
+    const value = v => {
+        const bonus = r.fund ? reward(r.fund,v) : null
+        return q[3+v][axis]+(bonus && bonus.axis===axis ? bonus.amount : 0)
+    }
+    const first=value(0), second=value(1)
+    return first===second ? Number(q[4][0]>q[3][0]) : Number(second>first)
 }
 module.exports = {prefer,
     create,
