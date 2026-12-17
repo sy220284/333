@@ -101,6 +101,11 @@ function run(name, i, mode="经典") {
                 tap(405);
                 break
             case 2:
+                if (s.caseReceipt) {
+                    tap(312)
+                    assert(!read().S.caseReceipt, '应能确认结案并回到小镇')
+                    break
+                }
                 if(s.caseOpen){
                     if(!s.excluded.length){
                         tap(400+55*((s.culprit+1)%3))
