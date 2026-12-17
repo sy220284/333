@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#ff9a88',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机三人轮流拿手机；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
+    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
 
 function fresh() {
     return {}
@@ -206,7 +206,7 @@ function lifeScene(r) {
     label(r.wish?'约定 · '+r.wish[0]+'  '+['积蓄','亲情','梦想'][r.wish[1]]+' '+r.a[r.wish[1]]+'/'+(r.wish[2]+3):r.history.length ? r.history[0] : '胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
 }
 function playerCount(r) {
-    return S.local ? seats : r.count||Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
+    return r.count || S.local?.ids?.length || Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
 }
 function playerName(r, i) {
     if (S.solo && i > 0) return aiNames[i]
@@ -289,8 +289,8 @@ function art() {
 }
 
 function passed(op) {
-    if(op==='move')delete S.letter
     let r = S.state
+    if (op==='move' || r.owner!==r.i || S.letter && (S.letter.round!==r.round || S.letter.step!==r.step)) delete S.letter
     if (r.phase === 'end') {
         let best = r.a.indexOf(Math.max(...r.a))
         let title2 = r.matches===4?'隔空知己 · 四次猜中':r.opened===4&&!r.matches?'每次都出乎意料':r.fulfilled===4?'四封回信 · 一生守约':r.sent>=2&&r.sent===r.followed?'双向奔赴 · 不负托付':r.business>=4&&best===0?'从学徒到掌柜':['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
@@ -303,7 +303,7 @@ function passed(op) {
         return finish(title2, (r.sent?'接下托付 '+r.followed+'/'+r.sent+' · ':'')+'猜中 '+(r.matches||0)+'/'+(r.opened||0)+' · 兑现约定 '+(r.fulfilled||0)+'/4 · ' + '人生小传：从六岁雨巷里的小狗，到八十岁写给世界的信，' + r.round + ' 次接棒走完 15 个路口。\n' + bio + '\n积蓄 ' + r.a[0] + ' · 亲情 ' + r.a[1] + ' · 梦想 ' + r.a[2] + '。\n本局记录里，有所有玩家共同写下的完整人生。')
     }
     if(S.solo){S.cover=false;S.user=0}
-    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % seats)
+    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % playerCount(r))
 }
 
 function optionEffects(r, choice, fallback) {
@@ -395,7 +395,7 @@ function panel(r) {
         ;[0, 1].forEach(j => bigCard(choiceTitle(r,cp,j), optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
         label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · ' + (r.waiting ? '选完揭晓预测' : r.upcoming ? '本题选完可预测下一棒' : '本棒还剩 ' + (3-r.step%3) + ' 次选择'), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
-    if(!S.room)btn('返回首页 · 保留进度',560,()=>{S.active=false;S.paused=true},70,220,false,40)
+    if(!S.room)btn('返回首页 · 保留进度',560,()=>{lockSeat();S.active=false;S.paused=true},70,220,false,40)
     
 }
 
@@ -407,6 +407,7 @@ let busy = false,
     leaveRoomConfirm = null
 
 function tick() {
+    if (S.local && !S.invitation && S.state?.owner >= 0 && !remaining()) return send('read')
     aiTurn();
     if (S.room === leaveRoomConfirm) return
     if (S.room && S.state && !busy && !S.invitation && Date.now() > pollAt) {
@@ -416,7 +417,18 @@ function tick() {
     }
 }
 
+// 同机持棒人的选择草稿仅在本人接手后恢复。计时继续，超时按规则换人。
+function lockSeat() {
+    if (S.local && !S.solo && S.state?.owner===S.user && !S.cover) {
+        switchUser(S.user)
+        return true
+    }
+}
+function gamePauseClock() {
+    if (lockSeat()) render()
+}
 function invite(id) {
+    lockSeat()
     if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
         if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
@@ -479,6 +491,7 @@ function send(op,v,guess,fund) {
     if(guess!=null)a.guess=guess
     if(fund)a.fund=true
     if (S.local && op!=='join') {
+        if (S.state?.owner>=0 && !remaining()) a.op=op='read'
         try {
             rules.act(S.local, S.user, a, Date.now());
             S.state = rules.view(S.local, S.user);
@@ -543,7 +556,7 @@ function send(op,v,guess,fund) {
 
 function enter() {
     illustration();
-    heading('选择玩法')
+    heading('选择玩法',271)
     if (S.invitation) {
         bigCard('接受邀请并替换本局', '接过这根棒，续写他的人生', 380, () => {
             let id = S.invitation;
@@ -553,8 +566,12 @@ function enter() {
         bigCard('取消', '先让胶片停一停', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', '#8ecae6', 1)
         return
     }
+    const n=S.tableSize||seats
+    btn('－',306,()=>{S.tableSize=n===2?6:n-1},18,58)
+    btn('＋',306,()=>{S.tableSize=n===6?2:n+1},284,58)
+    label('同机人数   '+n+' 人',180,329,17,'#ffd166','center',184,true)
     bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
-    bigCard('同机传递 · ' + seats + ' 人', '一台手机，轮到谁就交给谁', 435, () => local(seats), 'phone', '#ffd166', 1)
+    bigCard('同机传递 · ' + n + ' 人', '轮流拿手机，交棒时可选下一位', 435, () => local(n), 'phone', '#ffd166', 1)
     bigCard('微信好友 · 创建房间', '发出邀请，好友可在线接棒', 490, () => send('create'), 'heart', '#8ecae6', 2)
     label('好友房间保留 24 小时，需要已部署云开发', 180, 580, 13, dim)
 }
@@ -608,17 +625,31 @@ function curtain() {
     line(0, 82, 360, 82, '#ffd166', 3)
     // 接力棒从上一人飞到下一人头像
     let fly = easeOut(clamp(p * 1.25, 0, 1))
-    avatar(96, 210, 24, ((S.user + seats - 1) % seats) + 1, 0)
+    const r=S.state, n=playerCount(r), resume=r.owner===S.user
+    avatar(96, 210, 24, (resume?S.user:r.last)+1, 0)
     let pop = easeBack(clamp(p * 1.3 - .2, 0, 1))
     avatar(264, 210, 30 * pop, S.user + 1, 1)
     fullRing(264, 210, 37 * pop, accent, 3)
     let bx = 96 + fly * 168, by = 176 - Math.sin(fly * Math.PI) * 34
     c.save(); c.translate(bx, by); c.rotate(-.7 + fly * .5)
     box(-20, -5, 40, 10, '#e8b64c', 5); box(-20, -5, 11, 10, accent, 4); box(9, -5, 11, 10, accent, 4); c.restore()
-    label('胶片换人，故事继续', 180, 262, 13, '#ffd166')
-    heading('请交给 ' + (S.user + 1) + ' 号玩家');
-    label(['「这一分钟，交给你了。」', '「替他好好选，别回头。」', '「我走到的地方，你接着走。」'][S.user % 3], 180, 340, 13, dim)
-    btn('我已接过手机', 380, () => S.cover = false, 18, 324, true)
+    heading((resume?'请还给 ':'请交给 ')+(S.user+1)+' 号玩家',261)
+    if (!resume && n>2) {
+        const pick=d=>{
+            let next=(S.user+n+d)%n
+            if (next===r.last) next=(next+n+d)%n
+            switchUser(next)
+        }
+        btn('上一位',282,()=>pick(-1),14,79,false,48)
+        btn('下一位',282,()=>pick(1),267,79,false,48)
+    }
+    // 不与预测、直接交棒或接棒热区重叠；持棒中途只能由原席位继续。
+    btn('我是 '+(S.user+1)+' 号',282,()=>{
+        if (resume && !remaining()) return send('read')
+        S.cover=false
+    },101,158,true,48)
+    label(resume?'本棒剩 '+remaining()+' 秒':n>2?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,'#ffd166','center',192)
+    label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',192)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640

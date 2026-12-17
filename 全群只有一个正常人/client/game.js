@@ -2,7 +2,7 @@ const title = "全群只有一个正常人"
 const accent = '#d5b6ff',
     seats = 4,
     intro = '五轮匿名投票，人人揣着秘密任务。\n到底谁在装正常，谁是真·显眼包？',
-    help = '同机四人轮流传递，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓会公布票数、翻开全员任务，并点名本轮「最像正常人」的席位。\n投票时可看其他人的历史牌位；默契派看下家，镜像派看上家。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
+    help = '同机 3 至 8 人轮流传递，开局前可调人数，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓会公布票数、翻开全员任务，并点名本轮「最像正常人」的席位。\n投票时可看其他人的历史牌位；默契派看下家，镜像派看上家。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
 
 function fresh() {
     return {}
@@ -292,6 +292,15 @@ function panel(r) {
         sky('#2e2145', 54, 246)
         tableScene(r, 168, r.i, null, Math.max(4, r.scores.length))
         label('派对圆桌 · 等人上桌', 180, 84, 15, accent, 'center', 300, true)
+        if (S.local) {
+            const n = r.scores.length
+            heading('同机传递 · '+n+' 人',279)
+            label('从 1 号开始，按座位顺序传手机',180,308,14,dim)
+            for(let i=3;i<=8;i++) btn(i+'人',334,()=>local(i),18+(i-3)*55,49,i===n,48)
+            label('整桌共用 3 分钟 · 投完自动遮屏',180,402,13,accent)
+            btn('开始五轮博弈',425,()=>send('start'),18,324,true)
+            return
+        }
         heading('已有 ' + r.scores.length + ' 人入座');
         paragraph('你是 ' + (r.i + 1) + ' 号，满三人房主就能敲锣开局。', 354)
         if (!r.i) btn('开始五轮博弈', 425, () => r.scores.length < 3 ? toast('人还没齐，再拉几个倒霉蛋') : send('start'), 18, 324, true);
@@ -423,7 +432,19 @@ function tick() {
     }
 }
 
+// 菜单与切后台共用遮屏钩子，不修改投票截止时间。
+// 立刻重绘，避免系统预览及回前台第一帧仍显示任务。冷启动也先落幕。
+function lockSeat() {
+    if (S.local && S.state?.phase === 'vote' && !S.cover) {
+        switchUser(S.user)
+        return true
+    }
+}
+function gamePauseClock() {
+    if (lockSeat()) render()
+}
 function invite(id) {
+    lockSeat()
     if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
         if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
@@ -524,7 +545,7 @@ function enter() {
         bigCard('取消', '先在门外偷听一会儿', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', optCols[2], null, 1)
         return
     }
-    bigCard('同机传递 · ' + seats + ' 人', '一台手机，轮流装正常', 380, () => local(seats), 'phone', optCols[0], null, 0)
+    bigCard('同机传递 · 3 至 8 人', '选好人数，按座次传手机', 380, () => local(seats), 'phone', optCols[0], null, 0)
     bigCard('微信好友 · 创建房间', '拉全群下水，3 至 20 人', 435, () => send('create'), 'users', optCols[1], null, 1)
     label('好友房间保留 24 小时，需要已部署云开发', 180, 525, 13, dim)
 }
@@ -568,10 +589,15 @@ function curtain() {
     fullRing(180, 196, 47 * pop, accent, 3)
     let fly = easeOut(clamp(p * 1.3 - .15, 0, 1))
     glyph('phone', 66 + fly * 228, 118 - Math.sin(fly * Math.PI) * 26, 13, ink)
-    label('幕布落下，秘密交接中', 180, 262, 13, '#ffd166')
-    heading('请交给 ' + (S.user + 1) + ' 号玩家');
-    label('其他人自觉转头，偷看的自动变显眼包', 180, 340, 12, dim)
-    btn('我已接过手机', 380, () => S.cover = false, 18, 324, true)
+    const left=remaining(), r=S.state
+    heading(left?'请交给 '+(S.user+1)+' 号玩家':'本轮投票已截止',261)
+    // 与投票、换牌、推进下一轮的热区分离。双击不透传给下一位。
+    btn(left?'我是 '+(S.user+1)+' 号，查看任务':'结算本轮',282,()=>{
+        if (!remaining()) return send('timeout')
+        S.cover=false
+    },72,216,true,48)
+    label('已投 '+r.total+'/'+r.scores.length+' · 全桌剩 '+left+' 秒',180,356,15,left<=30?'#ffb09d':'#ffd166')
+    label(left?'其他人请转身，投票后自动遮屏':'未投票的席位本轮缺席',180,391,13,ink,'center',192)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
