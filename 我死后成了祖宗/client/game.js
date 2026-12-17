@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。右侧列出顺志后家产和人丁。选中后对比听劝、没听劝和顺志三种结果（产、丁、望、香）；失宅表示家产或人丁耗尽。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向，香火越足越容易听劝，不听劝时还会顶嘴。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
+    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。右侧列出顺志后家产和人丁。选中后对比听劝、没听劝和顺志三种结果（产、丁、望、香）；失宅表示家产或人丁耗尽。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向。听劝以香火作底；能救急或发挥所长更肯听，可能失宅或舍弃所长更难。选人卡会标出他最可能接受的改行。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -545,15 +545,32 @@ function drawHeirCard(k, i, y) {
     label(k.skill==null?traits[k.t]:crafts[k.skill][1], 76, y + 33, 12, dim, 'left', 148);
     const plan = yearPlan(k,k.t,0)
     const color = plan.lost ? '#ffb0a0' : '#d4eabd'
-    label(jobs[k.t]+' · '+(plan.lost?'失宅':'顺志后'), 282, y+14, 12, color, 'center', 100)
-    label(household(plan.next), 282, y+33, 14, color, 'center', 100, true)
+    label(jobs[k.t]+' · '+(plan.lost?'失宅':'顺志后'),282,y+10,11.5,color,'center',103)
+    label(household(plan.next),282,y+23,13.5,color,'center',103,true)
+    if (S.f>=2) {
+        const keep = yearPlan(k,k.t,2)
+        const offers = [0,1,2].filter(j=>j!==k.t).map(j=>({j,...talkTerms(k,j,yearPlan(k,j,2),keep)}))
+        const best = offers[1].pct>offers[0].pct ? offers[1] : offers[0]
+        label(offers[0].pct===offers[1].pct?'改行均 '+best.pct+'%':'较肯'+jobs[best.j]+' '+best.pct+'%',282,y+37,10.5,accent,'center',105,true)
+    }
     c.restore()
 }
-function obedience() {
-    return Math.min(9, S.f + 3)
+// 同一份结算稿决定看见的利害、显示概率和真正的听劝骰；不做随机预估。
+function talkTerms(k,job,offer,keep) {
+    const base=Math.min(90,(S.f+3)*10)
+    const tradeOfSkill=[2,2,0,1,null,null][k.skill]
+    const [deltaP,deltaG]=[offer.next.p-keep.next.p,offer.next.g-keep.next.g]
+    const rescue=keep.lost&&!offer.lost, ruin=!keep.lost&&offer.lost
+    const emergency=ruin?-20:rescue?20:
+        S.p<=6&&Math.abs(deltaP)>=2?10*Math.sign(deltaP):
+        S.g<15&&Math.abs(deltaG)>=5?10*Math.sign(deltaG):0
+    const fit=tradeOfSkill===job?5:tradeOfSkill===k.t?-5:0
+    const reason=ruin?'易失宅':rescue?'免失宅':emergency?emergency>0?'能救急':'家计吃紧':
+        fit>0?'施展所长':fit<0?'珍惜所长':'志向未改'
+    return {pct:clamp(base+emergency+fit,25,95),reason}
 }
 
-function drawDreamRow(j, y) {
+function drawDreamRow(j, y, refused) {
     let last = j === 3,
         afford = last || S.f >= 2;
     box(18, y, 7, 46, last ? '#a8c98a' : jobCol[j], 3);
@@ -567,8 +584,10 @@ function drawDreamRow(j, y) {
     const plan = afford && yearPlan(k,last?k.t:j,last?0:2)
     const hint = plan ? ledgerLine(plan,last?'顺志后':'听劝后') : '需 2 香火 · 可免费顺志'
     label(hint, 76, y + 33, 12.5, plan?.lost ? '#ffb0a0' : dim, 'left', 180)
-    box(262, y + 11, 68, 24, afford ? 'rgba(248,206,120,.22)' : 'rgba(201,74,58,.3)', 12);
-    label(last ? '免费' : afford ? '听劝 ' + obedience() * 10 + '%' : '香火不足', 296, y + 24, 11, afford ? accent : '#ffb0a0', 'center', 64, true)
+    const motive = afford&&!last && talkTerms(k,j,plan,refused)
+    box(259,y+6,73,34,afford?'rgba(248,206,120,.22)':'rgba(201,74,58,.3)',10)
+    label(last?'免费':motive?'听劝 '+motive.pct+'%':'香火不足',296,y+(motive?16:23),11.5,afford?accent:'#ffb0a0','center',68,true)
+    if(motive)label(motive.reason,296,y+32,10.5,ink,'center',68)
 }
 function drawInfoRow(row, i, y, icon) {
     let p = clamp((anim('cards', 700) - i * .16) / .68, 0, 1);
@@ -666,9 +685,11 @@ function dream(j) {
         cost = j === 3 || j === k.t ? 0 : 2;
     if (S.f < cost) return toast('香火不足，试试顺其自然')
     resFrom = [S.g, S.p, S.r, S.f];
-    let job = cost && rnd(10) < obedience() ? j : k.t,
-        obeyed = !cost || job === j;
-    const plan = yearPlan(k,job,cost)
+    const refuse = yearPlan(k,k.t,cost), offer = cost && yearPlan(k,j,cost)
+    const terms = offer && talkTerms(k,j,offer,refuse)
+    const obeyed = !cost || rnd(100)<terms.pct
+    const job = obeyed&&cost ? j : k.t
+    const plan = obeyed&&offer ? offer : refuse
     Object.assign(S,plan.next)
     plan.notes.forEach(log)
     if (S.chain === 3) burst(254,153,'rgba(248,206,120,.48)',26)
@@ -690,7 +711,7 @@ function dream(j) {
         sfx('good');
         burst(266, 155, ['rgba(232,182,76,.47)','rgba(122,184,217,.47)','rgba(138,201,122,.47)'][job], 18)
     }
-    if (cost) log(dreamLines[j][S.i % 3])
+    if (cost) log(dreamLines[j][S.i % 3]+'（'+terms.reason+'，听劝 '+terms.pct+'%）')
     log('第' + (S.i + 1) + '代 · ' + weather[S.w] + '年。' + weatherStory[S.w][S.i % 3] + k.name + '（' + traits[k.t] + '）' + (cost ? (obeyed ? '听了托梦' : '没听劝：「' + line + '」') : '顺其自然') + '，选择了' + jobs[job] + '。家产' + S.g + '，人丁' + S.p + '，声望' + S.r + '，香火' + S.f + '。');
 
     if (++S.i === 12 || S.g <= 0 || S.p <= 0) {
@@ -770,14 +791,14 @@ function play() {
     } else {
         let k = S.kids[S.sel];
         label(k.name + ' · ' + wishLines[k.t] + (k.skill==null?'':' · '+crafts[k.skill][0]), 180, 334, 14, ink, 'center', 330)
-        if (S.f >= 2) {
-            const refused = yearPlan(k,k.t,2)
+        const refused = S.f>=2 && yearPlan(k,k.t,2)
+        if (refused) {
             label(ledgerLine(refused,'没听劝 · '+jobs[k.t]), 180, 356, 13, refused.lost?'#ffb0a0':dim, 'center', 326)
         } else label('香火不足，顺志或重选继承人',180,356,13,accent)
         const alternatives = [0, 1, 2].filter(j => j !== k.t)
-        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y)))
+        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y, refused)))
         btn('重选继承人', 490, () => { S.sel = -1; setFx('cards') })
-        cardRow(545, () => dream(3), y => drawDreamRow(3, y))
+        cardRow(545, () => dream(3), y => drawDreamRow(3, y, refused))
         const wish = promiseFor(k.t)
         label('托梦花 2 香火，没听劝也扣。上方已算入。',180,606,12.5,dim)
         if (wish) label('顺志替' + wish.name + '立' + halls[k.t] + ' · 家产+3，往后' + hallBonus(k.t).label, 180, 627, 13, accent)

@@ -147,7 +147,7 @@ function relayUI() {
         g.tap(425)
         assert(!g.s.letter.fund)
         g.tap(206);g.tap(545)
-        assert.equal(g.s.state.a[0],7)
+        assert.equal(g.s.state.a[0],8,'新版跳过预测返还 1 积蓄，已托付金额不变')
         assert.equal(g.s.state.fund.choice,0)
         assert(!g.s.state.waiting)
         if (solo) {
@@ -164,7 +164,7 @@ function relayUI() {
         g.tap(480)
         assert(!g.s.state.fund)
         if (!solo) {
-            assert.deepEqual(clone(g.s.state.a),[10,9,6])
+            assert.deepEqual(clone(g.s.state.a),[11,9,6])
             assert(g.labels.some(t=>t.includes('退回')))
         }
     }

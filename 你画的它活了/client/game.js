@@ -1,7 +1,7 @@
 const title = "你画的它活了"
 const accent = '#f9d262',
     intro = '你随手画的那团线条，睁开眼睛了。\n它说：「带我去赛跑吧，我跑得可快了！」',
-    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。成功越过第 2、4 栏能接到顺风。点借风冲刺抢时间，不点则留作护盾，下次撞栏不后退、减速缩短。护盾最多一层。\n画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
+    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。成功越过第 2、4 栏能接到顺风。点借风冲刺抢时间，不点则留作护盾，下次撞栏不后退、减速缩短。护盾最多一层。\n画好可直接起跑，也可进试跑对照，看看原稿和拉高／拉宽版的落点与滞空。试跑不写成绩。画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
 
 function fresh() {
     return {
@@ -486,7 +486,103 @@ function gauge(x, y, frac, name, col) {
     label(name, x, y + 13, 12.5, ink, 'center', 91, true)
 }
 
+// 同赛段同起跳线，比较形状对真实抛物线和配速的影响。只读赛况，不写赛道、纪录、挑战或随机源。
+function practiceShape(points, fit) {
+    const m=shape(points), x=m.l+m.w/2, y=m.u+m.h/2
+    const a=fit==='wide'?1:clamp(14.1/m.w,.68,1)
+    const b=fit==='wide'?clamp(14.1/m.h,.68,1):1
+    return points.map(([u,v])=>[x+(u-x)*a,y+(v-y)*b])
+}
+function practiceTrial(m) {
+    const gate=hurdle(0), start=gate-42, dt=1/120, pts=[[0,0,0]]
+    let x=start, h=0, vy=m.leap, used=0, over=null
+    for(let i=1;i<=180;i++){
+        const oldX=x, oldH=h
+        const friction=Math.max(0,-Math.cos(x/65))*S.stage*(4-Math.min(5,m.feet)*.45)
+        x+=dt*(racePace(m,S.stage)-friction)
+        const raw=oldH+rise(vy,dt)
+        h=Math.max(0,raw)
+        vy-=gravity()*dt
+        const fraction=raw<0?oldH/(oldH-raw):1
+        used=(i-1+fraction)*dt
+        if(raw<0)x=oldX+(x-oldX)*fraction
+        if(oldX<gate&&x>=gate)over=oldH+(h-oldH)*(gate-oldX)/(x-oldX)>=fence(0)
+        if(i%5===0||raw<=0)pts.push([x-start,h,used])
+        if(raw<=0)break
+    }
+    return {over, used, distance:x-start, pts}
+}
+function practiceOpen() {
+    if(!shape())return toast('先在画板画一个轮廓')
+    S.practiceOpen=true
+    delete fx.practiceRun
+    delete fx.practiceWide
+}
+function practiceClose() {
+    delete S.practiceOpen
+    delete fx.practiceRun
+}
+function practicePage() {
+    const original=shape()
+    if(!original)return practiceClose()
+    const variant=fx.practiceWide?'wide':'tall'
+    let altPts=practiceShape(S.pts,variant), alt=shape(altPts)
+    if(!alt){alt=original;altPts=S.pts}
+    const trials=fx.practiceRun
+    const span=trials?Math.max(120,...trials.map(t=>t.distance)):120
+    const age=trials?Math.max(0,(Date.now()-fx.practiceStart)/1000):0
+    const ready=!!trials&&age>=Math.max(...trials.map(r=>r.used))
+    heading('试跑对照',83)
+    label('同一条起跳线 · 不记分、不改画稿',180,108,14,dim,'center',322)
+    for(let lane=0;lane<2;lane++){
+        const name=lane?(variant==='wide'?'拉宽版':'拉高版'):'原稿'
+        const y=125+lane*145, inkPen=lane?'#207980':'#a24d3f'
+        const chartX=42,floorY=y+96,sx=280/span,sy=.60
+        const points=lane?altPts:S.pts, m=lane?alt:original, k=30/Math.max(m.w,m.h)
+        const run=trials&&trials[lane]
+        box(18,y,324,135,lane?'#e0edd8':'#f3e6c7',10)
+        for(let j=20;j<=320;j+=13)line(j+4,y+101,j+13,y+99,'rgba(115,92,68,.14)',1.2)
+        label(name,69,y+21,16,inkPen,'left',105,true)
+        c.beginPath()
+        points.forEach(([x,z],j)=>{const a=43+(x-m.l-m.w/2)*k,b=y+35+(z-m.u-m.h)*k;j?c.lineTo(a,b):c.moveTo(a,b)})
+        c.strokeStyle=inkPen;c.lineWidth=3;c.stroke()
+        label('配速 '+Math.round(racePace(m,S.stage))+' · 跳力 '+Math.round(m.leap),325,y+21,13,'#3d3a44','right',169,true)
+        line(chartX,floorY,327,floorY,'#917e73',1.5)
+        line(chartX,floorY-54,chartX,floorY+3,'#8b786a',1)
+        const rail=chartX+42*sx
+        line(rail,floorY,rail,floorY-fence(0)*sy,'#a34c41',2.5)
+        line(rail-5,floorY-fence(0)*sy,rail+6,floorY-fence(0)*sy,'#a34c41',2.5)
+        if(run){
+            c.beginPath();c.moveTo(chartX,floorY)
+            let last=run.pts[0]
+            for(const p of run.pts){
+               if(p[2]>age)break
+               c.lineTo(chartX+p[0]*sx,floorY-p[1]*sy);last=p
+            }
+            c.strokeStyle=inkPen;c.lineWidth=2.2;c.stroke()
+            dot(chartX+last[0]*sx,floorY-last[1]*sy,5,inkPen)
+            if(ready) label(name+' · '+(run.over?'过栏':run.over===null?'提前落地':'会撞栏')+' · 落点 '+Math.round(run.distance)+' 米 · 滞空 '+run.used.toFixed(2)+' 秒',180,y+116,14,'#3f383d','center',303,true)
+            else label(name+' 正在跳…',180,y+116,14,'#3f383d')
+        }else{
+            dot(chartX,floorY,5,inkPen);
+            label('起跳线',chartX+4,y+116,13,'#5f483d')
+            label('第一栏',rail,y+116,13,'#5f483d')
+        }
+    }
+    label(ready?'点另一种变形可比较；回画板可直接起跑':trials?'两条轨迹同时出发，栏杆位置一样':'点「一起试跳」，看两只在哪里落地',180,423,14,ink,'center',327)
+    btn(ready?'再试一跳':trials?'试跳中…':'一起试跳',449,()=>{
+        if(trials&&!ready)return
+        fx.practiceRun=[practiceTrial(original),practiceTrial(alt)]
+        setFx('practiceStart')
+    },18,324,true,54)
+    btn('比较拉高版',511,()=>{fx.practiceWide=false;delete fx.practiceRun},18,157,!fx.practiceWide)
+    btn('比较拉宽版',511,()=>{fx.practiceWide=true;delete fx.practiceRun},185,157,!!fx.practiceWide)
+    label('变形仅作对照；撞栏不扣时间',180,569,13,dim,'center',322)
+    btn('回画板',579,practiceClose,18,324,false,50)
+}
+
 function play() {
+    if(S.practiceOpen) return practicePage()
     const colour = ['#e8e9b9','#f6ceb2','#d8dcf1'][S.stage];
     box(18,59,324,42,'#263147',7)
     dot(34,75,6,colour)
@@ -591,7 +687,8 @@ function play() {
         const trick = m && (m.tail === 'dive' ? '下压收笔 · 过栏后俯冲提速' : '平收或上挑 · 滑翔抬高接星')
         label(raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
-        btn('分享怪兽挑战好友',596,sharePet,90,180,false,34);
+        btn('试跑对照',596,practiceOpen,18,146,false,43);
+        btn('分享怪兽挑战好友',596,sharePet,178,164,false,43);
         return
     }
     // —— 竞速：视差背景 / 观众席 / 路障 / 终点彩带 ——
