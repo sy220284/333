@@ -74,3 +74,47 @@ function notebook() {
 }
 notebook()
 console.log('日记 · 两篇因果边注，未写真相留白、双页切换、换页续档与重写通过')
+
+function motives() {
+    function scene(g,w,skill,t,wealth=22,p=5) {
+        Object.assign(g.s,{i:0,w,g:wealth,p,r:1,f:4,sel:-1})
+        g.s.kids[0]={name:'沈长川',skill,t}
+        g.resume()
+    }
+    const choose=(g,y,roll)=>{
+        const chosen = g.line('听劝 ',y)
+        assert(chosen)
+        g.read('Math.random=()=>'+roll)
+        g.tap(y)
+        return {pct:Number(chosen.match(/\d+/)[0]),job:g.s.trade}
+    }
+    for (const roll of [0.6,0.74,0.9]) {
+        const strong=launch('我死后成了祖宗')
+        strong.tap(439)
+        scene(strong,1,1,0,18,2)
+        assert(strong.line('务农',403))
+        strong.tap(403)
+        assert(strong.line('免失宅'))
+        const {pct,job}=choose(strong,458,roll)
+        assert(pct>70,'旱年救人应更易说服')
+        assert.equal(job,roll*100<pct?2:0)
+    }
+    const reluctant=launch('我死后成了祖宗')
+    reluctant.tap(439)
+    scene(reluctant,2,2,0,24,8)
+    reluctant.tap(403)
+    assert(reluctant.line('珍惜所长'))
+    const changed=choose(reluctant,403,.68)
+    assert(changed.pct<70)
+    assert.equal(changed.job,0)
+    const old=launch('我死后成了祖宗')
+    old.tap(439)
+    scene(old,2,undefined,0,24,8)
+    old.tap(403)
+    assert(old.line('听劝 70%',403))
+    old.tap(568)
+    assert.equal(old.s.trade,0)
+    assert.equal(old.s.f,5)
+}
+motives()
+console.log('祖宗 · 旱年救急更肯听、逆手艺更难、提示等于实掷、旧档顺志免费通过')
