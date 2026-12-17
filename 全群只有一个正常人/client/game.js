@@ -123,7 +123,9 @@ function paintGameArt(part,{y,h}) {
             cardBack(180,yy+3,143,122,0)
             dot(180,yy,37,'#432d25');fullRing(180,yy,34,accent,2)
             glyph('crown',180,yy,21,accent)
-            label('本桌认证',180,yy+57,14,cream,'center',118,true)
+            const scores=S.state?.scores
+            const high=scores?.length?Math.max(...scores):null
+            label(high==null?'本桌认证':'本桌认证 · '+high+' 分',180,yy+57,14,cream,'center',152,true)
         } else {
             cardBack(116,yy+10,85,104,-.28)
             cardBack(242,yy+13,85,104,.24)
