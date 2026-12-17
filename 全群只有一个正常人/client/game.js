@@ -2,7 +2,7 @@ const title = "全群只有一个正常人"
 const accent = '#f1c36e',
     seats = 4,
     intro = '五轮匿名投票，人人揣着秘密任务。\n到底谁在装正常，谁是真·显眼包？',
-    help = '同机 3 至 8 人轮流传递，开局前可调人数，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓会公布票数、翻开全员任务，并点名本轮「最像正常人」的席位。\n投票时可看其他人的历史牌位；默契派看下家，镜像派看上家。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。「积分走势」能看到每轮得失、追分和并列。同机终轮可保留战绩同桌再战，优先新题。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
+    help = '同机 3 至 8 人轮流传递，开局前可调人数，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓分别公布参与人数、本轮最多票的选择和任务总积分，翻开全员任务。\n投票时只参考同题材已揭晓的旧票；默契派看下家，镜像派看上家。旧票说的是当时怎么选，不是本题答案。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。「积分走势」能看到每轮得失、追分和并列。同机终轮可保留战绩同桌再战，优先新题。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
 
 function fresh() {
     return {}
@@ -322,35 +322,76 @@ function revealData(r) {
     }
     return { counts, rows }
 }
-function hostQuip(r, counts, rows) {
-    let n = r.scores.length, top = Math.max(...counts), scored = rows.filter(x => x.scored).length
-    if (!top) return '主持人：本轮无人投票，这盘算全员缺席。'
-    if (top === n) return '主持人：全员一致！你们是不是提前对过答案？'
-    if (counts.every(x => x === counts[0])) return '主持人：票数打平，群聊当场裂成几派。'
-    if (scored === 0) return '主持人：全员任务翻车，这轮没人是正常人。'
-    if (scored >= Math.ceil(n / 2)) return '主持人：过半人任务达成，演技集体在线。'
-    return ['主持人：有人装得很像，有人已经露馅了。', '主持人：这一票投得，比剧本杀还刺激。', '主持人：正常人的面具，正在悄悄松动。'][r.round % 3]
+function questionTopic(prompt) {
+    const names=[
+        ['时间奇遇',/超能力|时间静止|梦里中奖|穿回古代|未来|一袋土豆|外星人|变成|变成了猫|群主.*读心|天赋/],
+        ['好友相处',/朋友|群友|合租|合照|聚会|团建|聚餐|道歉|前任|撞衫|火锅店/],
+        ['工作',/老板|开店|抢什么岗位|打工|赔钱|工作|拍电影/],
+        ['钱与机会',/中奖|免单|红包/],
+        ['休闲和出行',/假期|古堡|船票|博物馆|运动会|天气|味道/],
+        ['手机和群聊',/朋友圈|群聊|手机|群里保留|神秘包裹/],
+        ['日常想象',/会说话|神秘/]
+    ]
+    return names.find(([,pattern])=>pattern.test(prompt))?.[0]
 }
-
-// 以 A/B/C 三个固定牌位重现旧票；换牌或换席后重新选取参照对象。
-function voteTips(r) {
-    if (fx.clueView !== r || fx.clueRole !== r.role) {
-        fx.clueView = r
-        fx.clueRole = r.role
-        fx.clueData = rules.clues(r)
+function historicalBallots(r,target) {
+    const topic=questionTopic(r.q[0])
+    if(!topic)return []
+    const relevant=[]
+    let record
+    // 第 N 轮的公开记录对应 0 起算 N-1；投票阶段只比较本轮之前。
+    for(const line of r.history) {
+        const head=/^第(\d+)轮 (.+)$/.exec(line)
+        if(head){
+            record=Number(head[1])<=r.round && questionTopic(head[2])===topic
+                ? {q:head[2], votes:[]} : null
+            if(record) relevant.push(record)
+            continue
+        }
+        if(!record)continue
+        const vote=/^(\d+)号 \S+ (.+?)(?: \+1)?$/.exec(line)
+        if(vote&&vote[2]!=='缺席') record.votes.push([Number(vote[1])-1,vote[2]])
     }
-    const {target,counts,lastChoice} = fx.clueData
-    const who = target>=0 ? (target+1)+'号' : '其他人'
-    const total = counts.reduce((sum,v)=>sum+v,0)
-    const key = (r.role||'').slice(0,3)
-    const goal = {
-        '孤胆派':'避开其他人', '双生派':'找一个搭子', '随大流':'猜唯一热门',
-        '冷门派':'找有人选的冷门', '均衡派':'估一估哪边人数适中',
+    return relevant.flatMap(({q,votes})=>{
+        const counts=new Map()
+        for(const [,choice] of votes)counts.set(choice,(counts.get(choice)||0)+1)
+        const top=Math.max(...counts.values()), leaders=[...counts].filter(([,n])=>n===top)
+        return votes.filter(([seat])=>seat!==r.i && (target<0||seat===target))
+            .map(([seat,choice])=>({q,seat,choice,leading:leaders.length===1&&choice===leaders[0][0]}))
+    })
+}
+function voteTips(r) {
+    if(fx.clueView===r && fx.clueRole===r.role)return fx.clueData
+    fx.clueView=r;fx.clueRole=r.role
+    const key=(r.role||'').slice(0,3), n=r.scores.length
+    const target=key==='默契派'?(r.i+1)%n:key==='镜像派'?(r.i+n-1)%n:-1
+    const who=target>=0?(target+1)+'号':'其他人'
+    const goal={
+        '孤胆派':'找一项没人撞', '双生派':'找一人同选', '随大流':'猜唯一热门',
+        '冷门派':'找有人选的冷门', '均衡派':'找票数适中的选项',
         '逆流派':'避开最高票', '默契派':'和'+who+'同选', '镜像派':'和'+who+'错开'
     }[key] || '按任务投票'
+    const votes=historicalBallots(r,target)
+    const last=votes[0]
+    const tip=last && target>=0?who+'同类旧票：'+last.choice
+        : votes.length?'同类旧票：'+votes.filter(v=>v.leading).length+'/'+votes.length+' 投了当时唯一热门'
+        : r.round?'无同类旧票 · '+goal:goal+' · 先听大家怎么想'
+    return fx.clueData={
+        tip, options:[0,1,2].map(i=>'ABC'[i]+' 位 · '+(last?'旧票仅作参考 · ':r.round?'':'首轮 · ')+goal)
+    }
+}
+
+function headline(r,counts) {
+    const active=counts.reduce((a,b)=>a+b,0), high=Math.max(...counts)
+    const options=r.q[1].filter((_,i)=>high>0 && counts[i]===high)
+    const points=Math.max(...r.scores), leaders=r.scores.flatMap((s,i)=>s===points?[i+1]:[])
+    const prefix=r.phase==='end'?'任务积分冠军：':'任务积分领先：'
     return {
-        tip: lastChoice ? who+'上次选「'+lastChoice+'」 · '+goal : goal+' · '+(total?'只统计已揭晓的旧票':'先听听大家的理由'),
-        options: counts.map((c,i)=> 'ABC'[i]+' 位 · '+(total ? who+'旧票中有 '+c+'/'+total+' 投在这里' : r.round?'暂无可参考的旧票':'首轮 · '+goal))
+        participation:'参与 '+active+'/'+r.scores.length+' · 缺席 '+(r.scores.length-active)+' 席',
+        popular:options.length===0?'本轮没有热门选择':options.length===1
+            ?'热门选择：'+options[0]+' · '+high+' 票'
+            :'并列热门：'+options.join(' / ')+' · 各 '+high+' 票',
+        leader:prefix+(leaders.length>1?leaders.length+' 席并列':leaders[0]+'号')+' · '+points+' 分'
     }
 }
 
@@ -509,7 +550,8 @@ function panel(r) {
         if (!S.local) label('公开记分',313,91,12,cream,'center',70,true)
         topBar(r)
         heading(finalRound ? '终轮揭晓' : '本轮揭晓', 104)
-        label(r.round>=3?raceLine(r):hostQuip(r, counts, rows), 180, 128, 14, '#ffd166', 'center', 324)
+        const summary=headline(r,counts)
+        label(summary.participation,180,129,14,cream,'center',320,true)
         let rp = anim(key, 1900)
         r.q[1].forEach((o, i) => {
             let y = 146 + i * 27, p = easeOut(clamp(rp * 1.7 - i * .14, 0, 1))
@@ -518,12 +560,9 @@ function panel(r) {
             bar(152, y + 2, 138, 14, n ? counts[i] / n * p : 0, optCols[i])
             label(counts[i]+' 票',312,y+9,14,optCols[i],'center',52,true)
         })
-        const top = Math.max(...counts)
-        const normals = rows.map((x, j) => counts[r.q[1].indexOf(x.choice)] === top && top > 0 ? (r.names?.[j] || (j + 1) + '号') : '').filter(Boolean)
-        const highlights = normals.length > 2 ? normals.slice(0, 2).join('、') + '等 ' + normals.length + ' 席' : normals.join('、')
-        box(18, 230, 324, 26, 'rgba(255,209,102,.16)', 13)
-        glyph('crown', 42, 243, 9, '#ffd166')
-        label(normals.length ? '本轮最像正常人：' + highlights : '本轮没有有效投票', 188, 243, 13, '#ffd166', 'center', 282, true)
+        box(18,226,324,35,'rgba(255,209,102,.13)',7)
+        label(summary.popular,29,235,13,cream,'left',305,true)
+        label(summary.leader,29,252,13,accent,'left',305,true)
 
         // 3～20 席每页 4 人，保留完整任务、选择及累计分，不挤成缩略网格。
         const seatsPerPage = 4, pages = Math.ceil(n / seatsPerPage)
@@ -532,7 +571,7 @@ function panel(r) {
             const j = start + k, y = 264 + k * 29
             const name = r.names?.[j] || (j + 1) + '号'
             cardStock(18,y,324,27,k%2?'#254039':'#2d473d','#56745d',5)
-            label(row.scored ? '+1' : '·', 34, y + 13.5, 12, row.scored ? '#57d977' : dim, 'center', 24, true)
+            label(row.scored ? '+1' : row.choice==='缺席'?'—':'0', 34, y + 13.5, 12, row.scored ? '#57d977' : dim, 'center', 24, true)
             label(name, 50, y + 13.5, 12, ink, 'left', 98, true)
             label(row.task, 153, y + 13.5, 12, accent, 'left', 41, true)
             label(row.choice, 198, y + 13.5, 12, ink, 'left', 94)
@@ -542,7 +581,7 @@ function panel(r) {
             if (fx.revealPage > 0) partyButton('上一组', 379, () => fx.revealPage--, 18, 90)
             label('席位 ' + (start + 1) + '–' + Math.min(n, start + seatsPerPage) + ' / ' + n, 180, 402, 13, dim)
             if (fx.revealPage < pages - 1) partyButton('下一组', 379, () => fx.revealPage++, 252, 90)
-        } else label('绿色 +1 表示本轮任务达成 · 末尾是累计分', 180, 402, 12, dim)
+        } else label('参加但没达成为 0 分 · 缺席记「—」',180,402,13,dim)
         if (rp > .82 && !fx[key + 'burst']) { setFx(key + 'burst'); burst(180, 242, '#ffd166', 22); sfx('good') }
         if (finalRound) partyButton('查看最终结果', 431, () => finishParty(r), 18, 324, true)
         else if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) partyButton('下一轮', 431, () => send('next'), 18, 324, true)
@@ -555,6 +594,7 @@ function panel(r) {
             ['积分走势', () => {fx.scorePage=0}],
             ['全员记录', () => openPage('本局记录')]
         ],488)
+        if (r.round===4&&!finalRound)label('第一名并列 · 下一轮是加赛',180,546,14,accent,'center',320,true)
         if (finalRound && S.local) partyButton('保存战绩 · 同桌再战',548,()=>rematch(r))
         return
     }
