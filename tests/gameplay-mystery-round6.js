@@ -1,0 +1,92 @@
+// 运行：node tests/gameplay-mystery-round6.js
+const fs = require('node:fs')
+const vm = require('node:vm')
+const assert = require('node:assert/strict')
+function client(name) {
+    let now = 1800000000000, seed = 1217, frame, trace
+    const events = {}, text = [], store = {}
+    const grad = () => ({addColorStop() {}})
+    const ctx = new Proxy({
+        createLinearGradient:grad, createRadialGradient:grad,
+        measureText: s => ({width:String(s).length * 13}),
+        fillText: s => {text.push(String(s)); trace?.push(['label', String(s)])}
+    }, {get:(a,k) => a[k] || ((...args) => trace?.push([k,...args]))})
+    const wx = {
+        getWindowInfo: () => ({windowWidth:320,windowHeight:568,pixelRatio:2}),
+        createCanvas: () => ({getContext:()=>ctx}),
+        getStorageSync:k=>store[k], setStorageSync:(k,v)=>{store[k]=v}
+    }
+    for (const k of ['TouchStart','TouchEnd','TouchMove','Show','Hide']) wx['on'+k]=f=>{events[k]=f}
+    const g = vm.createContext({wx, requestAnimationFrame: f=>{frame=f},
+        Date:class extends Date {static now(){return now}},
+        Math:Object.assign(Object.create(Math),{random:()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296})})
+    const read = expr => vm.runInContext(expr,g)
+    read(fs.readFileSync(name+'/client/game.js','utf8'))
+    const [ox,oy,scale]=read('[ox,oy,scale]')
+    return {
+        read, get s() {return read('S')},
+        has: str=>text.some(s=>s.includes(str)),
+        trace(expr) {
+            const state=JSON.stringify(read('S')), last=seed
+            trace=[]
+            read(expr)
+            assert.equal(seed,last,'绘制消耗了玩法随机数')
+            assert.equal(JSON.stringify(read('S')),state,'绘制改写游戏状态')
+            const result=JSON.stringify(trace)
+            trace=null
+            return result
+        },
+        tick(dt) {text.length=0;now+=dt;frame()},
+        tap(x,y) {
+            text.length=0
+            events.TouchStart({touches:[{clientX:ox+x*scale,clientY:oy+y*scale}]})
+            events.TouchEnd({})
+        }
+    }
+}
+
+for (const culprit of [0,1,2]) {
+    const g=client('谁偷了我的时间')
+    g.tap(180,436)
+    g.read('Object.assign(S,{q:16,clue:3,factIds:[0,1,2],culprit:'+culprit+',food:20,g:10,b:[2,1,1]})')
+    g.tick(100)
+    assert(g.has('支钟停摆'), '初案结案后应出现独立的晚季案')
+    g.tap(66,124)
+    assert(g.has('传递用时') && g.has('延误'), '展示时间链，不直接泄露故障段')
+    const offsets=Array.from(g.read('relayTimes()'))
+    const deltas=offsets.slice(1).map((value,i)=>value-offsets[i])
+    const diagnostic=deltas.findIndex(n=>n>4)
+    assert.equal(deltas.filter(n=>n>4).length,1)
+    const {g:gears,food,q}=g.s
+    const wrong=(diagnostic+1)%3
+    g.tap(180,379+55*wrong)
+    assert.equal(g.s.g,gears-1)
+    g.tap(180,379+55*wrong)
+    assert.equal(g.s.g,gears-1,'重复误判不再扣款')
+    g.tick(240000)
+    assert.equal(g.s.q,q,'读卷时不应被强制推进季数')
+    g.tap(180,379+55*diagnostic)
+    assert(g.has('每季 +2 粮') && g.has('每季 +1 齿轮'))
+    g.tap(180,241+55*(culprit%2))
+    assert.equal(g.s.relayResult,culprit%2?'gear':'food')
+    assert.equal(g.s.q,q)
+    assert.equal(g.s.food,food-(culprit%2?6:0))
+    assert.equal(g.s.g,gears-1-(culprit%2?0:3))
+    g.tap(180,565)
+    const stocked={food:g.s.food,gears:g.s.g}
+    g.tick(60000)
+    assert.equal(g.s.q,q+1)
+    assert.equal(g.s.food,stocked.food+2+(culprit%2?0:2))
+    assert.equal(g.s.g,stocked.gears+2+(culprit%2?1:0))
+    g.tap(285,568)
+    assert.equal(g.s.q,q)
+    assert.equal(g.s.relayResult,culprit%2?'gear':'food','回拨不得复制修复，并保留当季既有决策')
+}
+{
+    const g=client('谁偷了我的时间')
+    g.tap(180,436)
+    g.read('Object.assign(S,{q:16,clue:3,factIds:[0,1,2],food:20});delete S.relayVersion')
+    g.tick(100)
+    assert(!g.has('支钟停摆'),'旧档不插入未引导的新案')
+}
+console.log('支钟晚季案：单一延误、错误去重、两种资源流、回拨与旧档通过')

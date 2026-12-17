@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。每季每 3 人耗 1 粮，不足 3 人按 3 人算。双数季结余至少 3 粮，书院才增加人口。未破案时每四季失窃 3 粮。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，普通限两次、漫长冬季三次。结算按人口、库存、线索与结局评分，并记录最佳成绩。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。每季每 3 人耗 1 粮，不足 3 人按 3 人算。双数季结余至少 3 粮，书院才增加人口。未破案时每四季失窃 3 粮。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，普通限两次、漫长冬季三次。结算按人口、库存、线索与结局评分，并记录最佳成绩。第16季起，初案结案后可选查支钟停摆。对四份时刻记录，找出延误路段，再选择供粮或造齿轮；跳过也能照常完局。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -29,6 +29,7 @@ function fresh() {
         pinAt: Date.now(),
         factIds: [], interceptAt: 0, verified: null,
         thefts: 0, // 已发生的失窃次数，追查门控依据
+        relayVersion: 1, // 旧档保留原案与结算节奏
         best: Math.max(keepBest, oldBest())
     }
 }
@@ -248,6 +249,90 @@ function caseReceipt() {
     label('人口 '+S.p+' · 粮 '+S.food+' · 齿轮 '+S.g,188,493,16,paperInk,'center',267,true)
     label('结案回执已保存 · 返回小镇后恢复计时',180,552,13,dim)
 }
+// 原粮仓案结束后，另一组报时记录揭出支钟故障。结案是可选的，不增季数或胜利门槛。
+const relayNodes = ['中央钟','水车','磨坊','城门']
+const relayLinks = relayNodes.slice(1).map((name,i)=>relayNodes[i]+' → '+name)
+const relayPlans = [
+    {id:'food',label:'拨给灌渠',resource:'g',cost:3,text:'付 3 齿轮 · 每季 +2 粮'},
+    {id:'gear',label:'拨给工坊',resource:'food',cost:6,text:'付 6 粮 · 每季 +1 齿轮'}
+]
+function relayAvailable() {
+    return S.relayVersion===1 && S.q>=16 && S.q<24 && S.clue===3 && !S.caseOpen && !S.caseReceipt
+}
+function relayTimes() {
+    // 使用已有本局参数决定故障与起始分，不改原案的抽签或档案。
+    const fault=((S.culprit??2)+(S.keyOwner??0)+(S.reverse?1:0))%3
+    const start=5+3*(S.keyOwner??0)
+    return relayNodes.map((_,i)=>start+i*4+(i>fault?3:0))
+}
+function closeRelay() {
+    // 保留打开调查前已流逝的时间；不能靠反复查阅刷满一分钟。
+    S.time+=Math.max(0,Date.now()-S.relayOpenedAt)
+    delete S.relayOpenedAt
+}
+function diagnoseRelay(i) {
+    if (!S.relayOpenedAt || !relayAvailable() || S.relayRight || S.relayResult) return
+    const times=relayTimes()
+    if (times[i+1]-times[i]===4) {
+        if ((S.relayWrong||[]).includes(i)) return
+        S.relayWrong=[...(S.relayWrong||[]),i]
+        const cost=Math.min(1,S.g)
+        S.g-=cost
+        log('支钟诊断 · '+relayLinks[i]+'用时 4 分，线路正常'+(cost?'；试修消耗 1 齿轮':''))
+        toast('此段用时 4 分，正常'+(cost?' · 损失 1 齿轮':''))
+        fxSfx('bad')
+    } else {
+        S.relayRight=true
+        log('支钟诊断 · '+relayLinks[i]+'用时 7 分，锁定延误段')
+        fxSfx('good')
+    }
+}
+function authorizeRelay(plan) {
+    if (!S.relayOpenedAt || !relayAvailable() || !S.relayRight || S.relayResult) return
+    if (S[plan.resource]<plan.cost) return toast('库存不足 · 可回小镇交易后再修')
+    S[plan.resource]-=plan.cost
+    S.relayResult=plan.id
+    log('支钟修复 · '+plan.label+' · '+plan.text+'，从下季起生效')
+    fxSfx('good')
+}
+function relayCase() {
+    const times=relayTimes(), repair=relayPlans.find(p=>p.id===S.relayResult)
+    if (!S.relayRight || repair)townPaper(61,247)
+    if (repair) {
+        label('钟楼卷二 · 修复回执',180,88,20,paperInk,'center',252,true)
+        vGear(180,154,32,T*.4,'#946d41')
+        label('传动已恢复 · '+repair.label,180,223,19,paperInk,'center',278,true)
+        label(repair.text,180,263,15,paperSepia,'center',278)
+        label('下季起至第24季结算，效果自动入账',180,375,15,accent,'center',310)
+    } else if (S.relayRight) {
+        townPaper(61,142)
+        label('钟楼卷二 · 找到故障',180,95,20,paperInk,'center',252,true)
+        label('一根传动轴，只能接给一处',180,145,16,paperSepia,'center',278)
+        // 选项在故障段触区上方，连点不能误签扣库。
+        choices(relayPlans.map(p=>[p.label+' · '+p.text,()=>authorizeRelay(p)]),218)
+        label('现有 '+S.food+' 粮 · '+S.g+' 齿轮',180,343,16,accent,'center',320,true)
+        label('未来 '+(24-S.q)+' 季生效，可先回镇筹料',180,388,15,dim)
+    } else {
+        label('钟楼卷二 · 支钟停摆',180,88,20,paperInk,'center',252,true)
+        label('传递用时应为 4 分，只有一段延误',180,120,15,paperSepia,'center',282)
+        relayNodes.forEach((name,i)=>{
+            const y=149+i*43
+            dot(51,y,10,'#a87544')
+            label(String(i+1),51,y,12,ink,'center',16,true)
+            if(i<3)line(51,y+11,51,y+31,'#b79760',2)
+            label(name,81,y,16,paperInk,'left',120,true)
+            label('06:'+String(times[i]).padStart(2,'0'),264,y,18,paperInk,'center',106,true)
+        })
+        label('哪段走得比规定更久？',180,330,16,ink,'center',300,true)
+        choices(relayLinks.map((name,i)=>[
+            (S.relayWrong||[]).includes(i)?name+' · 已排除':name,()=>diagnoseRelay(i)
+        ]),356)
+        label('误试至多扣 1 齿轮/段 · 可继续核对',180,526,13,dim)
+    }
+    btn(repair?'收好修复回执':'暂回小镇',544,closeRelay,18,324,true,45)
+    label('查阅期间暂停结算 · 不占用季数',180,608,13,dim)
+}
+
 const THEFT_TXT = [
     '子夜钟声慢了半拍，粮袋上多了几道脚印',
     '巡夜的灯晃了三晃，库存又少了一角',
@@ -506,7 +591,8 @@ function endGame(name, desc) {
     if (!win) fxBuzz()
     fxTrack('finish', { score: S.score, win: win ? 1 : 0, winter: S.winter ? 1 : 0, q: S.q, clue: S.clue })
     fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 最佳 ' + S.best, '第 ' + S.q + ' 季 · 人口 ' + S.p + ' · 线索 ' + S.clue + '/3', S.winter ? '漫长冬季挑战' : '普通小镇'])
-    finish(name, desc + '\n评分 ' + S.score + ' · 最佳 ' + S.best)
+    const report=S.relayResult==='food'?'\n灌渠支钟把最后一袋粮送进镇里。':S.relayResult==='gear'?'\n工坊支钟按点报时，机器整夜未停。':''
+    finish(name, desc + report + '\n评分 ' + S.score + ' · 最佳 ' + S.best)
 }
 
 // 按最后绘制的位置判定，避免低帧率下画面与触摸时间不符。
@@ -567,8 +653,8 @@ function season() {
     S.q++;
     if (!quiet) V.seasonAt = Date.now()
     let [f, w, b] = S.b
-    S.food += 2 * f - Math.ceil(S.p / 3);
-    S.g += w + 1
+    S.food += 2 * f - Math.ceil(S.p / 3) + (S.relayResult==='food'?2:0);
+    S.g += w + 1 + (S.relayResult==='gear'?1:0)
     if(S.winter){
      if(S.q%4===1)S.food+=3
      if(S.q%4===0)S.food-=6
@@ -596,7 +682,7 @@ function firstTheftPending() {
 }
 
 function tick() {
-    if(S.caseOpen||S.caseReceipt)return
+    if(S.caseOpen||S.caseReceipt||S.relayOpenedAt)return
     regenPins()
     if (firstTheftPending()) return
     if (Date.now() < S.time) S.time = Date.now();
@@ -637,7 +723,9 @@ function ledger() {
         const left=clamp(Math.ceil((S.time+60000-Date.now())/1000),0,60)
         label(action+' · '+S.pins+'/3 针 · '+pin+' · 自动 '+left+' 秒',180,336,14,dim,'center',320)
     }
-    const info=firstTheftPending()&&!S.pins?'点钟上发条，或花齿轮追查':canInfer()?'左上线索簿可推理补针 · 第三条前有效':
+    const info=S.relayResult?'支钟供给 · '+(S.relayResult==='food'?'每季另 +2 粮':'每季另 +1 齿轮'):
+        relayAvailable()?'左上可调查支钟 · 自选，不占季数':
+        firstTheftPending()&&!S.pins?'点钟上发条，或花齿轮追查':canInfer()?'左上线索簿可推理补针 · 第三条前有效':
         canIntercept()?['追查找回 2 粮 · 截查先验锁孔，仅限本季','失窃 −3 粮 · 追查返 2 齿轮 · 当季可截查','失窃 −3 粮 · 最后一次查证 · 当季可截查'][S.clue]:
         firstTheftPending()?'点钟继续，稍后仍可追查':
         S.winter?['下季春汛 +3 粮','下季晒谷 · 备足口粮','下季商会 · 工坊加产',S.clue<3?'下季严冬 −6 粮，另计失窃':'下季严冬 −6 粮'][S.q%4]:
@@ -659,13 +747,15 @@ function suspectBoard() {
         label(evidence()[id],162,614,15,paperInk,'left',163,true)
     } else {
         vFace(51,615,11,S.culprit??2,1)
-        label('已结案 · '+SUSPECTS[S.culprit??2].name+'归还 6 粮 · 期末留 8 人',194,614,14,paperInk,'center',265,true)
+        label('已结案 · '+SUSPECTS[S.culprit??2].name+'归还 6 粮'+(relayAvailable()?' · 查旧案 ›':' · 期末留 8 人'),194,614,14,paperInk,'center',265,true)
+        if(relayAvailable())hit(15,590,330,44,()=>S.caseBook=true)
     }
 }
 
 function play() {
     if(S.caseReceipt)return caseReceipt()
     if(S.caseOpen)return trial()
+    if(S.relayOpenedAt && relayAvailable())return relayCase()
     regenPins()
     if (S.caseBook) return caseBook()
     if(S.winding&&S.pins<3)return windClock()
@@ -687,7 +777,13 @@ function play() {
     });
     if (!S.market) ledger()
     btn('集市',100,()=>{S.market=true;fxSfx('click')},249,80,false,42)
-    if (!S.market) btn(canInfer() ? '推理奖针' : '线索簿 '+S.clue+'/3',100,() => {S.caseBook=true},14,89,canInfer(),42)
+    if (!S.market) {
+        if (relayAvailable()) btn(S.relayResult?'支钟回执':'支钟停摆',100,()=>{
+            tick()
+            if (!S.end && relayAvailable())S.relayOpenedAt=Date.now()
+        },14,89,!S.relayResult,42)
+        else btn(canInfer() ? '推理奖针' : '线索簿 '+S.clue+'/3',100,() => {S.caseBook=true},14,89,canInfer(),42)
+    }
     if(S.market){
       box(8,252,344,356,dark)
       townPaper(253,118)
