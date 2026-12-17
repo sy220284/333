@@ -46,17 +46,31 @@ const events = [
     ]
 ]
 
-function eventAt(r){
- const p=r.path||[]
- const echoes={
+const echoes={
  3:[0,['二十岁 · 老狗陪你搬家','租带院的房子','回家住',[-3,4,1],[2,2,-1]],['二十岁 · 狗主人寄来感谢信','和他创业','拜他为师',[3,1,2],[-1,2,5]]],
  5:[1,['二十八岁 · 旧老板想挽留你','留下当店长','开自己的小店',[6,1,-2],[-3,1,5]],['二十八岁 · 第一幅画被看中','卖画还债','送给爱人',[6,0,-1],[0,5,2]]],
  6:[2,['三十岁 · 再次收到海岛来信','住进灯塔','把故事拍成电影',[-1,4,2],[-4,0,6]],['三十岁 · 祖宅屋檐漏雨','开一家民宿','改成社区书屋',[5,0,1],[-2,4,3]]],
  9:[4,['四十五岁 · 郊外通了地铁','开花店','卖房远行',[-2,3,4],[6,-2,3]],['四十五岁 · 旧室友成了作家','合作出版','陪他采风',[3,1,3],[-2,4,2]]],
  11:[7,['五十五岁 · 父亲想再看海','搬去海边','复原旧渡轮',[-2,5,1],[-4,2,6]],['五十五岁 · 相机里有卷旧底片','办家庭影展','寻访照片里的人',[-1,5,2],[-3,1,6]]],
  13:[8,['七十岁 · 那张地铁速写上了报纸','寻找画中人','捐给美术馆',[-2,4,3],[0,2,5]],['七十岁 · 老同事来信','重聚','传授经验',[-1,5,0],[2,1,3]]]}
- const pair=echoes[r.step]
- return pair&&p[pair[0]]!=null?pair[1+p[pair[0]]]:events[r.step]
+function eventAt(r){
+    const p=r.path||[], pair=echoes[r.step]
+    return pair&&p[pair[0]]!=null?pair[1+p[pair[0]]]:events[r.step]
+}
+// 从已公开的选择史复原六组起因和回响；不能用未发生的分支补齐旧档。
+// 允许在记录中穿插托付、错过约定和超时，但不会把这些行当成选择。
+function causalTrail(history) {
+    const entries=history.filter(s=>/^\d+号 · [^，]+，/.test(s)).slice().reverse()
+    const path=[], picked=[]
+    for(let step=0;step<events.length;step++) {
+        const event=eventAt({path,step}), line=entries[step]?.replace(/^\d+号 · /,'')
+        const value=[0,1].find(v=>line===event[0]+'，'+event[v+1] || line?.startsWith(event[0]+'，'+event[v+1]+'，'))
+        if(value===undefined)break
+        path.push(value)
+        picked.push({stage:event[0].split(' · ')[0],scene:event[0],choice:event[value+1]})
+    }
+    return Object.entries(echoes).flatMap(([step,[earlier]])=>
+        picked[step] && picked[earlier] ? [{cause:picked[earlier],effect:picked[step]}] : [])
 }
 // 上一棒的第三次决定会带来一项遗愿。下一棒可以完成它，也可选择自己的方向。
 const wishes=[
@@ -148,6 +162,10 @@ function act(r, uid, a, now) {
     if (r.owner !== i || a.op !== 'move' || a.step !== r.step || ![0, 1].includes(a.v)) throw Error('接力已更新')
     const upcoming=nextPage(r)
     if(a.guess!=null&&(!upcoming||![0,1].includes(a.guess)))throw Error('这不是交棒时刻')
+    // 新客户端显式为本次交棒选新版；线上旧客户端和未升级房间照旧。
+    // 版本跟随封存动作，而不是接棒方客户端版本。
+    const modern=a.letterMode===2
+    if(a.letterMode!=null&&(!modern||!upcoming))throw Error('交棒规则不匹配')
     const q = eventAt(r), delta = q[3+a.v]
     if (a.fund!=null && (typeof a.fund!=='boolean' || !upcoming)) throw Error('托付只能在交棒时选择')
     const pledge = a.fund ? offer(r,delta) : null
@@ -171,16 +189,18 @@ function act(r, uid, a, now) {
         delete r.fund
     }
     if(r.sealed&&r.sealed.step===r.step-1){
-        const {seat,guess}=r.sealed
+        const {seat,guess,mode}=r.sealed
         const match=guess===a.v
         r.matches=(r.matches||0)+Number(match)
         r.opened=(r.opened||0)+1
-        r.a[match?1:2]+=2
-        r.reply=(seat+1)+'号猜你会「'+q[1+guess]+'」'+(match?' · 心有灵犀，亲情 +2':' · 另辟蹊径，梦想 +2')
+        if(match)r.a[1]+=2
+        else if(mode!==2)r.a[2]+=2
+        r.reply=(seat+1)+'号猜你会「'+q[1+guess]+'」'+(match?' · 心有灵犀，亲情 +2'
+            :mode===2?' · 未猜中，本次无加成':' · 另辟蹊径，梦想 +2')
         r.history.unshift(r.reply)
         delete r.sealed
     }
-    if(upcoming&&a.guess!=null)r.sealed={seat:i,guess:a.guess,step:r.step}
+    if(upcoming&&a.guess!=null)r.sealed={seat:i,guess:a.guess,step:r.step,...(modern?{mode:2}:{})}
     if (r.a[0] < 0) {
         r.a[0] = 0;
         r.a[2] -= 2;
@@ -203,6 +223,12 @@ function act(r, uid, a, now) {
                r.fund={seat:i,axis,choice:pledge.choice,step:r.step}
                r.history.unshift((i+1)+'号托付 2 积蓄给「'+upcoming[1+pledge.choice]+'」 · '+axes[axis]+' +3 或退回 1 积蓄')
            }
+           // 直交的启动金不改变本次托付门槛，也不能替本棒补上已经结算的承诺。
+           if(modern && a.guess==null) {
+               r.a[0]++
+               r.direct=(r.direct||0)+1
+               r.history.unshift((i+1)+'号稳妥交棒 · 积蓄 +1')
+           }
            r.wish={axis,from,base:r.a[axis]}
            r.history.unshift('留给下一棒的约定：'+wishes[from][axis])
         }
@@ -219,6 +245,8 @@ function view(r, uid) {
     const q = eventAt(r), upcoming = r.owner===i ? nextPage(r) : null
     return {
         i,
+        letterMode:2,
+        ...(r.direct?{direct:r.direct}:{}),
         effects: r.owner === i && q ? q.slice(3, 5).map(delta => delta.slice()) : null,
         ...(r.left?.[i] ? {departed:true} : {}),
         active:r.ids.filter((_,j)=>!r.left?.[j]).length,count:r.ids.length,round: r.turn,
@@ -247,7 +275,7 @@ function prefer(r,axis){
     const first=value(0), second=value(1)
     return first===second ? Number(q[4][0]>q[3][0]) : Number(second>first)
 }
-module.exports = {prefer,
+module.exports = {prefer,causalTrail,
     create,
     act,
     view

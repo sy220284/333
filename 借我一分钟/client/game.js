@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#e7a37b',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒第三次选择可以猜下一位的选择，猜中加 2 亲情，猜错加 2 梦想。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完从六岁到八十岁的 15 站，可读完整人生小传。'
+    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完 15 站可在本局记录回看六处早年选择如何改变后来的故事。'
 
 const kraft='#e9d6af', pale='#f7e6c7', paperInk='#302a23', postDark='#233433',
     postEdge='#857256', postGold='#d9a667', oxblood='#8e4c43', postMetal='#a9c3a9'
@@ -375,6 +375,17 @@ function art() {
     glyph('dog', 96, 224, 13, '#c98a5e')
 }
 
+function addCausalTrail(r) {
+    const prefix='因果回看'
+    if(S.history.some(l=>l.startsWith(prefix)))return
+    const path=rules.causalTrail(r.history)
+    if(!path.length)return
+    S.history=[prefix+' · '+path.length+' 组人生回响',
+        ...path.flatMap(({cause,effect})=>[
+            cause.stage+'「'+cause.choice+'」→'+effect.scene,
+            effect.stage+'那站，你选了「'+effect.choice+'」。'
+        ]),...S.history]
+}
 function passed(op) {
     let r = S.state
     if (op==='move' || r.owner!==r.i || S.letter && (S.letter.round!==r.round || S.letter.step!==r.step)) delete S.letter
@@ -387,10 +398,13 @@ function passed(op) {
         const tip=r.matches===4?'下次试试四棒都守约。':r.sent>=2 && r.followed===r.sent?'下次试试猜中四棒，成为隔空知己。'
             :r.fulfilled===4?'下次试试托付两次，都由下一棒接下。'
             :r.sent?'下次托付至少两次，全部接下。':'下次交棒时，留 2 积蓄托付给队友。'
+        const trail=rules.causalTrail(r.history)
+        addCausalTrail(r)
         const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
         floats.length=0
         burst(180,150,accent,26)
-        return finish(title2,'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+tip)
+        return finish(title2,'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+
+            (trail.length?trail.length+' 组人生回响 · 打开本局记录回看':'')+'\n'+tip)
     }
     if(S.solo){S.cover=false;S.user=0}
     if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % playerCount(r))
@@ -469,7 +483,8 @@ function panel(r) {
             },j===1?16:258,86,bot===j,44)
             label(next[0],180,354,14,accent,'center',150,true)
         } else label(next[0],180,354,16,accent)
-        label('猜中亲情 +2  ·  猜错梦想 +2  ·  剩 '+remaining()+' 秒',180,391,13)
+        const modern=r.letterMode===2 && letter.letterMode===2
+        label((modern?'猜中亲情 +2 · 未猜中不加分':'猜中亲情 +2 · 猜错梦想 +2')+' · 剩 '+remaining()+' 秒',180,391,13)
         for(const j of [0,1]) {
             const y=405+j*55
             postPaper(18,y,324,46,j?'#e4d8ba':'#f0dcbc',6)
@@ -478,7 +493,7 @@ function panel(r) {
             label('封存预测 · '+next[j+1],83,y+23,16,paperInk,'left',237,true)
             hit(18,y,324,46,()=>send('move',letter.v,j,fund))
         }
-        postButton('不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
+        postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
         postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
         if (S.room) postButton('刷新进度', 573, () => send('read'), 222, 120, false, 40)
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
@@ -504,7 +519,7 @@ function panel(r) {
         postButton('时间到，交棒', 414, () => send('read'))
         glyph('moon', 52, 437, 12, accent)
     } else if (r.owner === r.i) {
-        ;[0, 1].forEach(j => bigCard(choiceTitle(r,cp,j), optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
+        ;[0, 1].forEach(j => bigCard(choiceTitle(r,cp,j), optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j,...(r.letterMode===2?{letterMode:2}:{})};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
         label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · ' + (r.waiting ? '选完揭晓预测' : r.upcoming ? '本题选完可预测下一棒' : '本棒还剩 ' + (3-r.step%3) + ' 次选择'), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
     } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
     if(!S.room)postButton('返回首页 · 保留进度',560,()=>{lockSeat();S.active=false;S.paused=true},70,220,false,40)
@@ -561,6 +576,14 @@ function invite(id) {
     }
     lockSeat()
     if (S.room) pollAt=0
+    if (S.end && S.state?.phase==='end' && S.state.history && !S.history.some(l=>l.startsWith('因果回看'))) {
+        const before=S.history
+        addCausalTrail(S.state)
+        if (before!==S.history) {
+            S.record=S.history.slice(0,RECORD_LIMIT)
+            save()
+        }
+    }
     if(id&&S.room===id&&!S.end){popup='';S.active=true;S.paused=false;pollAt=0;return}
     if (id && /^[a-f0-9]{32}$/.test(id) && S.room !== id) {
         if(!S.invitation)S.beforeInvite=!!S.active;S.invitation = id;
@@ -589,7 +612,10 @@ function aiTurn(fast = false) {
         const seat=r.owner
         const v=rules.prefer(r,seat)
         const handoff=r.step%3===2&&r.step<14
-        const move={op:'move',round:r.turn,step:r.step,guess:handoff?rnd(2):undefined,v}
+        // AI 也做同样的选择，而非暗看预测；积蓄不足优先争取直交启动金。
+        const careful=handoff && r.a[0]<5
+        const move={op:'move',round:r.turn,step:r.step,guess:handoff&&!careful?rnd(2):undefined,v,
+            ...(handoff?{letterMode:2}:{})}
         // 先由真人选择开启托付玩法，自动和快进都按同一余额门槛回赠。
         if (handoff && r.sent && rules.view(r,seat).offers[v].cash>=5) move.fund=true
         rules.act(r,seat,move,now)
@@ -622,6 +648,7 @@ function send(op,v,guess,fund) {
     }
     if(guess!=null)a.guess=guess
     if(fund)a.fund=true
+    if (op==='move' && S.state?.upcoming && S.state.letterMode===2 && S.letter?.letterMode===2) a.letterMode=2
     if (S.local && op!=='join') {
         if (S.state?.owner>=0 && !remaining()) a.op=op='read'
         try {
