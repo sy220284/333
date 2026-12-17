@@ -487,9 +487,9 @@ function drawScene() {
         c.globalAlpha = .38 * fade;
         box(8, 57, 344, 190, '#140e0a');
         c.globalAlpha = 1;
-        drawBeamHeir(216, 232 + nod, lastDream.kid, lastDream.obeyed ? 1 : -1, shake, fade);
+        drawBeamHeir(261, 232 + nod, lastDream.kid, lastDream.obeyed ? 1 : -1, shake, fade);
         c.globalAlpha = fade;
-        bubble(216, 100, 172, '「' + lastDream.line + '」', true);
+        bubble(261, 106, 166, '「' + lastDream.line + '」', true);
         c.globalAlpha = 1
     }
     const last = lineage[S.i-1]
@@ -1347,8 +1347,9 @@ function render() {
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
         const lines=wrap(S.end[1],302,15)
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*21,15))
-        if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
+        const longEnding = lines.length > 7
+        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
             [S.card?.action || '分享结局', share],

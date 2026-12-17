@@ -5,17 +5,13 @@ const accent = '#80d6ff',
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
-    fxFloat = (t, col) => { try { if (typeof floatText === 'function') floatText(t, col || accent) } catch (e) {} },
     fxTrack = (ev, p) => { try { if (typeof track === 'function') track(ev, p || {}) } catch (e) {} },
     fxShare = (t, lines) => { try { S.card={title:t,lines} } catch (e) {} }
 // 可视化辅助安全包装（外壳 sync 前后都不崩）：动画只走 fx，不改规则状态
 const vFx = k => { try { if (typeof setFx === 'function') setFx(k) } catch (e) {} },
     vAnim = (k, d) => { try { return typeof anim === 'function' ? anim(k, d || 600) : 1 } catch (e) { return 1 } },
     vEase = p => { try { return typeof easeOut === 'function' ? easeOut(p) : 1 - Math.pow(1 - p, 3) } catch (e) { return 1 - Math.pow(1 - p, 3) } },
-    vBack = p => { try { return typeof easeBack === 'function' ? easeBack(p) : 1 } catch (e) { return 1 } },
     vBurst = (x, y, col, n) => { try { if (typeof burst === 'function') burst(x, y, col, n || 16) } catch (e) {} },
-    vBar = (x, y, w, h, f, col) => { try { if (typeof bar === 'function') return bar(x, y, w, h, f, col) } catch (e) {} box(x, y, w, h, 'rgba(0,0,0,.4)', h / 2); if (f > 0) box(x, y, Math.max(h, w * Math.min(1, f)), h, col, h / 2) },
-    vFlip = (x, y, w, h, p, col) => { try { if (typeof flipCard === 'function') return flipCard(x, y, w, h, p, col) } catch (e) {} box(x, y, w, h, col, 12); return p > .5 },
     vAvatar = (x, y, r, seed, mood) => { try { if (typeof avatar === 'function') return avatar(x, y, r, seed, mood) } catch (e) {} dot(x, y, r, '#f6cfa5'); dot(x - r * .3, y, r * .1, dark); dot(x + r * .3, y, r * .1, dark) }
 function ring(x, y, r, col, w, a) {
     c.save(); c.globalAlpha = a === undefined ? 1 : a
@@ -26,15 +22,7 @@ function ring(x, y, r, col, w, a) {
 const lineMeta = [
     ['蓝线', '十年后的我', '#6ec3ff'],
     ['白线', '留下记录的我', '#fff9ec'],
-    ['灰线', '信号最旧的我', '#9aa7bd']
-]
-// 信号台词：随剩余信号变化的通信氛围
-const sigLines = [
-    '信号只剩一格——别让这条线断掉。',
-    '干扰在加重，有人在对面屏住呼吸。',
-    '三条线都在看着你，等你做决定。',
-    '信号稳定。未来的你还在线。',
-    '信号满格。因果正在对齐。'
+    ['灰线', '信号最旧的我', '#bdc5da']
 ]
 const chapters = [
     ['哪家店是见面地点？', '旧照片褪色了——店名只有两个字。', '我还记得门口的钟，招牌里有个“光”字。', '别管照片了，去星河咖啡，听我的。', ['星河咖啡', '拾光', '灯塔'], 1, '两个字，还要有光。'],
@@ -204,47 +192,100 @@ function art() { // 三线螺旋汇聚到同一个人
     vAvatar(180, 152, 25, 3, 0)
 }
 
-// 三条时间线波形：蓝/白/灰流动，当前线高亮加粗，六个节点随进度点亮
-function waveStrip(y, h, boost) {
-    box(18, y, 324, h, 'rgba(8,14,28,.72)', 10)
-    lineMeta.forEach((m, k) => {
-        const cy = y + h * (k + .5) / 3,
-            cur = S.k === k,
-            amp = (cur ? 3.6 : 2) * (1 + (boost || 0) * 1.6)
-        c.save()
-        c.globalAlpha = cur ? 1 : .42
-        c.strokeStyle = m[2]; c.lineWidth = cur ? 2.8 : 1.6; c.beginPath()
-        for (let x = 26; x <= 334; x += 6) {
-            const yy = cy + Math.sin(x * .055 + T * (cur ? 4.4 : 2.2) + k * 2.1) * amp
-            x === 26 ? c.moveTo(x, yy) : c.lineTo(x, yy)
+// 同一线路从接收机、摘要、试算到卷宗都保留形状：蓝线脉冲，白线方波，灰线断续回声。
+// 只读通道号和相位，不读真假或选项顺序；噪声局限在示波窗，不扰动证词。
+function channelTrace(k,x,y,w,amp,phase) {
+    const color=lineMeta[k][2]
+    c.save(); c.strokeStyle=color; c.lineWidth=1.8
+    c.beginPath()
+    if (k===0) {
+        for(let j=0;j<=36;j++){
+            const a=j/36, v=Math.sin(a*Math.PI*8+phase)
+            const py=y+amp*v*Math.sin(a*Math.PI)
+            if(j) c.lineTo(x+w*a,py)
+            else c.moveTo(x,py)
         }
-        c.stroke(); c.restore()
-        const px = 26 + ((T * (cur ? 66 : 34) + k * 103) % 308)
-        dot(px, cy + Math.sin(px * .055 + T * (cur ? 4.4 : 2.2) + k * 2.1) * amp, cur ? 3.6 : 2.2, m[2])
-    })
-    for (let i = 0; i < 6; i++) { // 卷宗节点
-        const nx = 52 + i * 51.2
-        if (i < S.i) dot(nx, y + h / 2, 3.4, accent)
-        else if (i === S.i) { ring(nx, y + h / 2, 5 + Math.sin(T * 5) * 1.6, accent, 2); dot(nx, y + h / 2, 2.6, ink) }
-        else dot(nx, y + h / 2, 2.2, 'rgba(185,200,213,.4)')
+    } else if(k===1) {
+        c.moveTo(x,y)
+        for(let j=0;j<4;j++){
+            const a=x+j*w/4, py=y+(j%2?1:-1)*amp
+            c.lineTo(a+w*.06,y);c.lineTo(a+w*.06,py)
+            c.lineTo(a+w*.17,py);c.lineTo(a+w*.17,y)
+        }
+        c.lineTo(x+w,y)
+    } else {
+        for(let j=0;j<12;j++){
+            const a=x+(j+.5)*w/12, v=amp*(.22+.78*Math.abs(Math.cos(j*.84+phase)))
+            c.moveTo(a,y-v);c.lineTo(a,y+v)
+        }
     }
+    c.stroke(); c.restore()
 }
 
-// 信号干扰：雪花噪点 + 扫描撕裂，信号越弱越严重
-function interference(strength) {
-    if (strength <= 0) return
-    const seed = Math.floor(T * 14)
-    c.save()
-    for (let i = 0; i < 90 * strength; i++) {
-        c.globalAlpha = .10 + ((i * 37 + seed * 13) % 10) / 38
-        box((i * 73 + seed * 41) % 356, 58 + (i * 97 + seed * 29) % 552, 2.4, 1.8, i % 3 ? ink : accent)
+function paintGameArt(part,{x,y,w,h}) {
+    if(!['scene','home','result'].includes(part))return
+    const end=part==='result', cy=y+h-(part==='home'?38:21)
+    const panel=c.createLinearGradient(0,cy-32,0,cy+17)
+    panel.addColorStop(0,'rgba(8,18,39,0)');panel.addColorStop(1,dark)
+    box(x,cy-32,w,49,panel)
+    for(let k=0;k<3;k++) {
+        const left=x+30+k*108, col=lineMeta[k][2]
+        const lost=end&&S.hp===0
+        if(lost) {
+            line(left,cy,left+18,cy,col,1.7)
+            line(left+23,cy,left+48,cy,col,1.7)
+        } else channelTrace(k,left,cy,80,6,T*2)
+        for(const pos of [left-4,left+84])dot(pos,cy,2,col)
     }
-    if (Math.sin(T * 17) > .86) { // 画面撕裂带
-        const ty = 120 + (seed * 67) % 420
-        c.globalAlpha = .20; box(0, ty, 360, 7, accent)
-        c.globalAlpha = .14; box(0, ty + 10, 360, 3, '#ff5a4e')
+    return true
+}
+
+// 线路标签的波形不再借用同一条正弦曲线，未读线也保留标准字形。
+function receiver(maxHp, goodP) {
+    const weak=S.hp===1, tone=weak?'#ffae88':accent
+    label('卷宗 ' + (S.i+1) + '/6',18,69,15,ink,'left',88,true)
+    for(let i=0;i<6;i++) {
+        const x=20+i*14
+        box(x,87,11,5,i<S.i?accent:'#384760',1)
+        if(i===S.i)box(x,85,11,9,ink,2)
     }
-    c.restore()
+    label('信号 '+S.hp+'/'+maxHp,178,69,15,tone,'center',105,true)
+    for(let j=0;j<maxHp;j++) {
+        const x=178-maxHp*10+20*j
+        box(x+1,86,16,7,j<S.hp?(goodP<.5?ink:tone):'#46536a',2)
+    }
+    const seen=[0,1,2].filter(i=>S.seen&(1<<i)).length
+    label('接通 '+seen+'/3',342,69,15,ink,'right',95,true)
+    label('提示 '+(S.hintsUsed||0)+' 次',342,90,13,dim,'right',96)
+    lineMeta.forEach(([name,,col],k)=>{
+        const x=18+(332/3)*k, current=S.k===k
+        box(x,115,332/3-8,46,current?'#244667':'#182c46',8)
+        if(current)line(x+6,159,x+97,159,col,3)
+        c.save();c.globalAlpha=current?1:.76
+        channelTrace(k,x+10,135,34,7,current?T*3:0)
+        c.restore()
+        label(name,x+73,136,16,current?ink:dim,'center',50,true)
+        hit(x,115,332/3-8,46,()=>selectLine(k))
+    })
+}
+
+function dispatch(q) {
+    const [name,who,col]=lineMeta[S.k]
+    const fact=S.city&&q[8]?q[8]:S.train?'站台录音  /  2016':'相片存档  /  2036'
+    label(fact,180,174,13,accent,'center',322,true)
+    box(18,187,324,74,'#1a344f',8)
+    box(18,191,4,66,col,2)
+    label(name+'  /  '+who,32,203,13,col,'left',202,true)
+    const p=vEase(vAnim('flip',300))
+    channelTrace(S.k,248,203,76,5,T*3)
+    if(p<1)line(246+80*p,193,246+80*p,213,ink,1.5)
+    wrap(q[S.k+1],294,16).slice(0,2).forEach((s,i)=>label(s,32,226+i*21,16,ink,'left',294,true))
+}
+
+function recordSlip(index,y) {
+    box(18,y,324,66,'#1c334d',8)
+    box(18,y+5,4,56,lineMeta[index][2],2)
+    channelTrace(index,252,y+15,72,4,0)
 }
 
 function selectLine(k) {
@@ -260,9 +301,15 @@ function board(q) {
         hit(x, 268, 102, 62, () => selectLine(k))
         if (cur) box(x - 2, 266, 106, 66, m[2], 12)
         box(x, 268, 102, 62, cur ? '#27436e' : shade, 11)
-        dot(x + 12, 281, 4, m[2])
+        if (cur) poly([x+7,276,x+15,281,x+7,286],ink)
+        else if (seen) {line(x+6,281,x+10,285,m[2],2);line(x+10,285,x+16,277,m[2],2)}
+        else ring(x+12,281,4,m[2],1.6)
         label(m[0] + ' · ' + (cur ? '正读' : seen ? '已读' : '未读'), x + 21, 281, 12, cur ? ink : dim, 'left', 76, true)
-        if (seen) wrap(q[k + 1], 90, 11).slice(0, 3).forEach((s, i) => label(s, x + 8, 299 + i * 13.5, 11, dim, 'left', 90))
+        if (seen) {
+            const lines=wrap(q[k+1].replace(/。$/,''),96,12)
+            if(lines.length>3) lines[2]=lines[2].slice(0,6)+'…'
+            lines.slice(0,3).forEach((s,i)=>label(s,x+4,296+i*13,12,ink,'left',96))
+        }
         else {
             line(x + 12, 294, x + 90, 294, 'rgba(185,200,213,.28)', 1)
             label('点读证词 ›', x + 51, 311, 13, m[2], 'center', 94, true)
@@ -270,49 +317,43 @@ function board(q) {
     })
 }
 
-// 卷末双结局画面（选项坐标不变，画面在插图与标题之间）
+// 卷末只在图片下沿叠窄幅剪影，三段故事分别收在渡口、月台和咖啡店。
 function endScene() {
-    const p = vAnim('finale', 1600), e = vEase(p)
-    box(18, 250, 324, 52, 'rgba(8,14,28,.78)', 12)
-    if (S.train) { // 站台：列车 + 时钟 + 录音笔
-        box(38, 262, 104, 30, '#27436e', 8)
-        for (let i = 0; i < 4; i++) box(46 + i * 24, 268, 17, 12, '#ffca7a', 3)
-        line(30, 296, 150, 296, dim, 2.4)
-        for (let i = 0; i < 6; i++) line(38 + i * 20, 293, 38 + i * 20, 299, dim, 2)
-        label('末班车', 90, 259, 11, dim)
-        dot(212, 276, 17, ink); dot(212, 276, 14, shade)
-        line(212, 276, 212, 265, ink, 2.4)
-        line(212, 276, 212 + Math.sin(T * .8) * 10, 276 - Math.cos(T * .8) * 10, accent, 2)
-        c.save(); c.translate(292, 278); c.rotate(-.5)
-        box(-6, -20, 12, 40, '#3a3f52', 5); dot(0, -13, 3.4, Math.sin(T * 5) > 0 ? '#ff5a4e' : '#7a2e2e')
-        c.restore()
-        label('录音笔', 292, 259, 11, dim)
-        for (let i = 0; i < 3; i++) ring(292, 278, 12 + ((T * 26 + i * 13) % 26), accent, 1.6, .5 * (1 - ((T * 26 + i * 13) % 26) / 26))
-    } else { // 合影：两个人 + 空椅子 + 两杯咖啡，三线汇成一条
-        box(42, 258, 96, 38, 'rgba(255,249,236,.92)', 4)
-        vAvatar(72, 274, 13, 3, 1); vAvatar(108, 274, 13, 8, 0)
-        c.save(); c.globalAlpha = .25 + .55 * e; vAvatar(108, 274, 13, 8, 0); c.restore()
-        label('合影', 90, 259, 11, dim)
-        line(196, 268, 196, 292, '#8c8578', 3.4); line(196, 280, 222, 280, '#8c8578', 3.4)
-        line(222, 280, 222, 292, '#8c8578', 3.4); line(200, 280, 200, 292, '#8c8578', 3)
-        label('空椅子', 209, 259, 11, dim)
-        ;[262, 302].forEach((x, i) => {
-            poly([x - 11, 278, x + 11, 278, x + 8, 294, x - 8, 294], i ? '#c98a6a' : accent)
-            box(x - 12, 274, 24, 5, ink, 2)
-            c.save(); c.globalAlpha = .55; c.strokeStyle = ink; c.lineWidth = 1.6; c.beginPath()
-            c.moveTo(x, 270); c.bezierCurveTo(x - 4, 264, x + 4, 260, x + Math.sin(T * 3 + i) * 3, 254); c.stroke(); c.restore()
-        })
-        label('两杯咖啡', 282, 259, 11, dim)
-    }
-    // 三线在画面底部汇合
-    lineMeta.forEach((m, k) => {
-        c.save(); c.globalAlpha = .8; c.strokeStyle = m[2]; c.lineWidth = 1.8; c.beginPath()
-        for (let x = 26; x <= 334; x += 8) {
-            const yy = 298 - Math.abs(x - 180) / 154 * (k - 1) * 4 * (1 - e * .7) + Math.sin(x * .05 + T * 3 + k * 2) * 1.6
-            x === 26 ? c.moveTo(x, yy) : c.lineTo(x, yy)
+    const t=vEase(vAnim('finale',1600))
+    box(18,241,324,46,'#091a2d',6)
+    if (S.city) {
+        for(let i=0;i<9;i++){
+            const x=24+i*9,h=10+i*17%24
+            box(x,278-h,8,h,'#2f5170')
+            box(x+2,280-h,3,4,'#ffdc91')
         }
-        c.stroke(); c.restore()
-    })
+        for(let i=0;i<3;i++)line(24,278+i*3,171-i*5,278+i*3,i===0?accent:'#235679',1)
+        c.save();c.translate(136-20*t,Math.sin(T*2))
+        poly([-27,269,29,269,20,278,-18,278],'#a5ccda')
+        box(-14,258,29,11,'#ffcc89',2)
+        line(-3,258,-3,247,ink,2)
+        for(const x of [-8,0,8])box(x,261,4,5,dark)
+        c.restore()
+        label('午夜渡口 · 最后一班船',254,265,14,ink,'center',160,true)
+    } else if(S.train) {
+        line(26,278,188,278,dim,2)
+        const x=51-20*t
+        box(x,250,104,26,'#587598',7)
+        for(let i=0;i<4;i++)box(x+7+i*24,254,17,12,'#ffc981',3)
+        dot(165,261,14,ink)
+        line(165,261,165,250,dark,2);line(165,261,171,265,dark,2)
+        label('站台 · 最后一段录音',258,265,14,ink,'center',145,true)
+    } else {
+        box(33,245,69,37,'#f6e8d3',3)
+        vAvatar(52,262,12,3,1)
+        c.save();c.globalAlpha=1-.86*t;vAvatar(82,262,12,8,0);c.restore()
+        ;[131,160].forEach((x,i)=>{
+            poly([x-9,261,x+9,261,x+7,277,x-7,277],i?accent:'#e9b681')
+            box(x-11,258,22,4,ink,2)
+            line(x,254,x+2*Math.sin(T*2+i),248,dim,1.6)
+        })
+        label('合影 · 留下的空位',256,265,14,ink,'center',150,true)
+    }
 }
 
 function endGame(name, desc) {
@@ -335,7 +376,7 @@ function giveHint(q) {
         S.hintLv = 2;
         S.hintsUsed = (S.hintsUsed || 0) + 1;
         S.hint = '强信号：' + q[6];
-        fxSfx('click'); fxFloat('信号 -1', '#ff8a7a'); vFx('hintfx')
+        fxSfx('click'); vFx('hintfx')
     } else return toast('强信号已经传到了');
     fxTrack('hint', { lv: S.hintLv, i: S.i })
 }
@@ -355,7 +396,7 @@ const checks = [
         (_,i) => ['偶数站，在第三站之前','奇数站，在第三站之后','偶数站，在第三站之后'][i],
         box => box.slice(-3) + (box.startsWith('红') ? '，贴纸已撕' : '，有贴纸'),
         (_,i) => '广播后三分到站，慢表显示 ' + ['00:04','23:58','23:52'][i],
-        (_,i) => ['没照片，只传过声音','按灰线说法传过照片','自己说只有蓝线没传过照片'][i]
+        (_,i) => ['自己说只有蓝线没传过照片','按灰线说法传过照片','没照片，只传过声音'][i]
     ]
 ]
 
@@ -390,12 +431,12 @@ function showLab(q) {
     if (!wide) btn('换排法 ' + (lab.way+1) + '/2', 209, () => {lab.way = 1-lab.way}, 235,107,false,50)
     q.slice(1,4).forEach((line,i) => {
         const y = 276 + i*72, m = lineMeta[i]
-        box(18,y,324,66,shade,11)
+        recordSlip(i,y)
         label(m[0] + (!trial ? '' : trial.matches[i] ? ' · 符合' : ' · 冲突'),
             32,y+15,13,trial && !trial.matches[i] ? '#ffb29c' : m[2],'left',276,true)
         wrap(line,296,14).slice(0,2).forEach((s,j) => label(s,32,y+35+18*j,14,ink,'left',296))
     })
-    label(S.city ? q[8] || '用已确认的线索逐句核对' : '证词可以同时成立，留意事件先后',180,511,14,accent)
+    label(S.city ? q[8] || '用已确认的线索逐句核对' : '逐句对照，留意时间与前后矛盾',180,511,14,accent)
     label(S.city ? '每轮仅一句假话 · 换排法和试算不扣信号' : '对照证词再作答 · 试算不扣信号',180,540,13,dim)
     btn('返回作答',562,() => {lab.open=false},18,324,true)
 }
@@ -409,7 +450,7 @@ function showDossiers() {
     if (S.city && q[8]) label(q[8], 180, 164, 13, accent)
     q.slice(1, 4).forEach((line, n) => {
         const y = 193 + 76 * n, m = lineMeta[n]
-        box(18, y, 324, 66, shade, 11)
+        recordSlip(n,y)
         label(m[0] + (!proof ? '' : proof.matches[n] ? ' · 属实' : ' · 假话'), 34, y + 17, 12.5, m[2], 'left', 140, true)
         wrap(line, 290, 15).slice(0, 2).forEach((s, j) => label(s, 34, y + 37 + 18 * j, 15, ink, 'left', 290))
     })
@@ -433,14 +474,14 @@ function reply(d) {
         // 答错逐级放提示：第一次弱提示，第二次起强提示
         if (S.hintLv < 1) { S.hintLv = 1; S.hint = weakHint(q) }
         else { S.hintLv = 2; S.hint = '强信号：' + q[6] }
-        fxSfx('bad'); fxBuzz(); fxFloat('信号 -1', '#ff8a7a'); vFx('badfx') // 干扰雪花 + 震屏
+        fxSfx('bad'); fxBuzz(); vFx('badfx') // 误判轻震
         if (!--S.hp) endGame('信号中断', '最后一条消息停在半句：“别去——”\n你留下的线索：' + q[6] + '\n三条时间线，一条接一条暗了下去。');
         return
     }
     if(S.city)toast("已确认 · "+q[4][j])
     else if (S.train) toast(['站牌上浮出旧字：白桥', '检票机“嘀”地亮了', '第四站的门，在黑暗里打开', '箱底躺着一只录音笔', '广播在空站台里回响', '蓝线传来最后的声音'][S.i]);
     else toast(['“拾光”的招牌重新亮起', '监控时间校准，事故尚未发生', '门后的合影里，多出一个人', '信封里是你自己的笔迹', '灰线撤回了第一条消息', '投递成功，时间开始对齐'][S.i]);
-    fxSfx('good'); fxFloat('因果闭合 ' + (S.i + 1) + '/6')
+    fxSfx('good')
     vFx('goodfx'); vFx('flip') // 信号增强波 + 新证词卡翻入
     vBurst(52 + S.i * 51.2, 100, lineMeta[S.k][2], 18)
     if (!S.city && !S.train && S.i === 4) log('揭晓：灰线不是敌人——它是已经循环过很多次的你。每次循环它都想改一个细节，每次都让事情更糟；它撒谎，是怕你重蹈它的覆辙。')
@@ -492,64 +533,43 @@ function play() {
             ], 438)
         }
         btn('已解卷宗', 555, () => { S.dossier = S.i - 1 }, 18, 324, false, 42)
-        interference(S.hp <= 1 ? .5 : .18)
         c.restore()
         return
     }
     let q = (S.city||(S.train ? station : chapters))[S.i],
         maxHp = S.city||S.train ? 3 : 4,
         goodP = vAnim('goodfx', 900)
-    // HUD：卷宗 / 信号条 / 提示（答对时信号条闪光增强）
-    label('卷宗 ' + (S.i + 1) + '/6', 52, 80, 15, accent, 'center', 92, true)
-    for (let i = 0; i < 4; i++) // 信号格
-        box(116 + i * 13, 86 - i * 4, 9, 6 + i * 4, i < S.hp ? (goodP < 1 && Math.sin(T * 16) > 0 ? ink : accent) : 'rgba(185,200,213,.25)', 2)
-    vBar(176, 76, 66, 8, S.hp / maxHp, S.hp <= 1 ? '#ff5a4e' : accent)
-    label('信号 ' + S.hp, 262, 80, 13, S.hp <= 1 ? '#ff8a7a' : dim)
-    label('提示 ' + (S.hintsUsed || 0), 322, 80, 13, dim)
-    waveStrip(90, 21, goodP < 1 ? Math.sin(goodP * Math.PI) : 0) // 三线波形带
-    row(lineMeta.map((m, i) => [(S.k === i ? '◆ ' : S.seen & (1 << i) ? '✓ ' : '') + m[0], () => {
-        selectLine(i)
-    }]), 115)
-    lineMeta.forEach((m, i) => { // 按钮上的线路色点，当前线脉冲
-        const bx = 69.3 + i * 110.7
-        if (S.k === i) ring(bx, 124, 6 + Math.sin(T * 5) * 1.6, m[2], 2)
-        dot(bx, 124, 3.6, m[2])
-    })
-    if (S.city && q[8]) label(q[8], 180, 173, 12.5, accent, 'center', 322, true)
-    // 证词卡：翻牌切换 + 发信人头像 + 线路色边
-    const fp = vAnim('flip', 460),
-        m = lineMeta[S.k]
-    if (goodP < 1) ring(180, 224, 60 + goodP * 130, accent, 2.4, .5 * (1 - goodP)) // 答对信号波扩散
-    box(16, 185, 328, 78, m[2], 18)
-    vFlip(18, 187, 324, 74, fp, shade)
-    if (fp > .5) {
-        c.save()
-        c.translate(180, 0); c.scale(Math.max(.12, Math.abs(Math.cos(fp * Math.PI))), 1); c.translate(-180, 0)
-        ring(56, 224, 24, m[2], 2.4)
-        vAvatar(56, 224, 21, S.k * 3 + 2, S.k === 2 ? -1 : 0)
-        label((S.train ? '2016' : '2036') + ' / 12 / ' + (14 + S.i) + ' · ' + m[0] + ' · ' + m[1], 90, 205, 12.5, m[2], 'left', 238, true)
-        wrap(q[S.k + 1], 232, 16).slice(0, 2).forEach((s, i) => label(s, 90, 230 + i * 22, 16, ink, 'left', 238))
-        for (let i = 0; i < 4; i++) dot(306 + i * 8, 248, 2, i < S.hp ? m[2] : 'rgba(185,200,213,.3)')
-        c.restore()
-    } else label('接收中…', 180, 224, 14, dim)
+    receiver(maxHp,goodP)
+    dispatch(q)
     board(q)
     label(q[0], 18, 356, 18, ink, 'left', 224, true)
     btn(S.seen === 7 ? '推演台' : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
     const hintP = vAnim('hintfx', 700)
     if (S.hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    label(S.hint || (S.city?(S.seen === 7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线'):sigLines[Math.min(4, S.hp)] + ' 切换三线核对证词'), 180, 395, 13.5,
-        S.hint ? '#ffe9b0' : S.hp <= 1 ? '#ff8a7a' : dim)
+    const guide = S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
+        S.seen===7 ? '可直接作答，也可免费试算' : '切换三线核对证词 · 误判扣 1 格信号'
+    label(S.hint || guide,180,395,13.5,S.hint?'#ffe9b0':S.hp<=1?'#ffab98':dim)
     S.order[S.i].forEach((orig, d) => {
         const y = 415 + d * 55
         if ((S.rejected || []).includes(orig)) {
-            box(18, y, 324, 46, shade, 11)
+            box(18, y, 324, 46, '#162840', 11)
             label(q[4][orig] + ' · 已排除', 180, y + 23, 15, dim)
-        } else btn(q[4][orig], y, () => reply(d))
+        } else {
+            btn(q[4][orig], y, () => reply(d))
+            const locked=S.city && S.seen!==7
+            if(locked) {
+                box(18,y,324,46,'rgba(8,20,37,.32)',12)
+                ring(44,y+20,5,dim,2)
+                box(36,y+20,16,11,dim,3)
+            } else {
+                ring(44,y+23,11,'#527096',1)
+                label('ABC'[d],44,y+23,13,dim,'center',20,true)
+            }
+        }
     })
-    btn(S.hintLv === 0 ? '弱信号 · 免费' : S.hintLv === 1 ? '强信号 · 消耗 1 信号' : '强信号已传到',
+    btn(S.hintLv === 0 ? '弱信号 · 免费' : S.hintLv === 1 ? (S.hp<=1?'信号不足 · 无法强化':'强信号 · 消耗 1 信号') : '强信号已传到',
         578, () => giveHint(q), 18, S.i ? 198 : 324, false, 40)
     if (S.i) btn('已解卷宗', 578, () => { S.dossier = S.i - 1 }, 224, 118, false, 40)
-    interference((maxHp - S.hp) / maxHp * .9 + (badP < 1 ? .8 : 0))
     c.restore()
 }
 
@@ -1114,8 +1134,9 @@ function render() {
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
         const lines=wrap(S.end[1],302,15)
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*21,15))
-        if(lines.length>7)btn('展开完整结局',440,()=>openPage('完整结局'),88,184,false,26)
+        const longEnding = lines.length > 7
+        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
             [S.card?.action || '分享结局', share],

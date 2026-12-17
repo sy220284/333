@@ -56,6 +56,11 @@
 - 《借我一分钟》同机可选 2 至 6 人并改选下一棒；单人交棒前可挑亲情派或追梦派队友。棒末显示约定是否达成，终局保留最后一封信的选择。
 - 两款同机传递在交接、后台返回或重载时先遮住私人内容，确认接手后再查看。好友房遇到回执丢失先核对当前席位与进度，避免重复提交。
 
+### 第五轮美术
+
+- 十款原始插画仍随本地包提供。独立卡面、局内信息和结局按题材绘制：日记与族谱用纸页与印记；两岸用各自旗印；派对是桌面计分，接力是驿站信封；手绘赛使用选手手帐，暗拍使用案台与成交凭证。推理三款分别用证物、底片和档案强调观察与追查。
+- 关键变化优先在本地面板读到。短通知移至顶部标题区，避开原图、证词和菜单。纯视觉调整不改变触区、难度、结局、计时或存档键。
+
 运行 `node tests/balance.js` 可复查分支可达性和固定策略表现。脚本模拟结果不能代替玩家试玩。
 
 ## 如何试玩
@@ -109,7 +114,9 @@
 
 ## 提交前核验
 
-修改 shared/shell.js 或单款玩法后，依次运行 node tools/sync.js、node tests/preview.js、node tests/verify.js。最后一条命令在临时目录重新构建并逐字节比较工程和离线包，检查经典与扩展玩法、云端房间模拟及数据互通，并运行四轮玩法专项回归、两种网页入口的全部卡片与读档检查、横竖屏模拟、提示音和好友房事务模拟。第四轮各组可独立执行 `node tests/craft-round4.js`、`node tests/floor-round4.js`、`node tests/future-round4.js`、`node tests/time-round4.js`、`node tests/story-round4.js` 和 `node tests/social-round4.js`。运行时不使用线上数据。
+单款可在玩法段提供 `paintGameArt(part, {x,y,w,h})`。外壳绘完原图后调用 `home`、`scene` 或 `result` 槽，返回 `true` 跳过该槽旧装饰；`resultBody` 只画结局正文底板，不能隐藏既有文字、展开按钮或行动区。未订阅的槽继续使用旧画法。绘制在槽内裁切，不加热区、不写存档、不消耗对局随机数。
+
+修改 shared/shell.js 或单款玩法后，依次运行 node tools/sync.js、node tests/preview.js、node tests/verify.js。最后一条命令在临时目录重新构建并逐字节比较工程和离线包，检查经典与扩展玩法、云端房间模拟及数据互通，并运行四轮玩法专项回归、两种网页入口的全部卡片与读档检查、横竖屏模拟、提示音和好友房事务模拟。新版 `tests/art-*-round5.js` 覆盖单款关键视觉状态；`tests/art-shell.js` 检查美术范围、结局原文和热区。第四轮各组可独立执行 `node tests/craft-round4.js`、`node tests/floor-round4.js`、`node tests/future-round4.js`、`node tests/time-round4.js`、`node tests/story-round4.js` 和 `node tests/social-round4.js`。运行时不使用线上数据。
 
 好友竞速通过邀请参数携带缩略笔迹和本局已经完成的赛段成绩。未完成的赛段按轮廓估算对手速度。收到邀请会先询问，保留本地画稿。拉力赛每关有两次空中动作机会（二段跳与尾招共用），收集三颗星获得加速，三关共十颗星并胜出即可达成星光车神。离线 HTML 只提供本地玩法，好友挑战链接需要微信或在线网页环境。
 
