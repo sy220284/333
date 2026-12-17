@@ -73,6 +73,14 @@ const objects = ['挂钟', '盆栽', '门牌', '灯罩', '画框', '行李箱', 
         [286, 140, 42, 47]
     ]
 
+function exhibitHits(f) {
+    places.forEach(([x, y, w, h], i) => {
+        // 摆锤摆到面盘下方，整个挂钟都能响应触摸。
+        const bottom = !S.gallery && i === 0 ? 30 : 0
+        hit(x - w, y - h, w * 2, h * 2 + bottom, () => f(i))
+    })
+}
+
 function oldDaily() {
     try { return S.dailyBest || null } catch (e) { return null }
 }
@@ -100,6 +108,7 @@ function fresh() {
 
 // 完整重置开局（保留收藏/每日成绩），供模式入口用，避免沿用上一局残局
 function startMode(patch) {
+    delete fx.studyIndex
     S = {
         ...fresh(),
         history: [],
@@ -269,12 +278,13 @@ function gallery(changed){
         line(251,140-slope,321,140+slope,gold,6)
     }
 }
-function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
+function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1, still = false) {
+    const phase = still ? 0 : T
     const changed = id => inverted(S.gallery || 0, id) !== (b === id || other === id)
     if(S.gallery)return gallery(changed)
     // 灯光故障：偶发短促闪烁（只压暗整体，不改变任何陈设特征）
-    const glitch = Math.sin(T * 41) + Math.sin(T * 27 + 1.3) > 1.86,
-        flick = .82 + .18 * Math.sin(T * 23) * Math.sin(T * 7.3)
+    const glitch = !still && Math.sin(phase * 41) + Math.sin(phase * 27 + 1.3) > 1.86,
+        flick = .82 + .18 * Math.sin(phase * 23) * Math.sin(phase * 7.3)
     // —— 墙面：渐变墙纸 + 竖条纹 + 菱形暗纹 + 两侧透视阴影 ——
     let wg = c.createLinearGradient(0, 65, 0, 487)
     wg.addColorStop(0, '#4c4663'); wg.addColorStop(.62, '#3a3650'); wg.addColorStop(1, '#29283d')
@@ -309,10 +319,10 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     ;[[164, 192], [200, 192], [164, 209], [200, 209]].forEach(p => dot(p[0], p[1], 1.6, '#8c8578'))
     label(changed(2) ? '13' : '12', 182, 201, 17, accent, 'center', 40, true)
     dot(216, 285, 6, '#d8b36a'); line(216, 285, 202, 289, '#d8b36a', 4); dot(216, 298, 2.4, '#2b2118')
-    c.save(); c.globalAlpha = .45 + .3 * Math.sin(T * 3.1)
+    c.save(); c.globalAlpha = .45 + .3 * Math.sin(phase * 3.1)
     box(132, 365, 100, 3.4, '#ffca7a', 2); c.restore() // 门缝光呼吸
     // —— 吊灯(3)：摇摆吊线 + 光晕闪烁 + 灯罩颜色为异常特征 ——
-    const sway = Math.sin(T * 1.35) * 3
+    const sway = Math.sin(phase * 1.35) * 3
     let lg = c.createRadialGradient(182 + sway, 122, 4, 182 + sway, 122, 96)
     lg.addColorStop(0, 'rgba(255,226,150,' + (.34 * flick) + ')'); lg.addColorStop(1, 'rgba(255,226,150,0)')
     dot(182 + sway, 122, 96, lg)
@@ -324,8 +334,8 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     if (changed(3)) line(159 + sway, 115, 205 + sway, 115, '#24515c', 5)
     for (let i = 0; i < 4; i++) dot(206 + sway, 126 + i * 6, 1.7, '#cbb8a0') // 拉绳
     // —— 挂钟(0)：刻度/数字/摆锤摆动，分针方向为异常特征 ——
-    line(61, 166, 61 + Math.sin(T * 2.3) * 13, 196, '#8c8578', 2.4)
-    dot(61 + Math.sin(T * 2.3) * 13, 199, 7, '#c8a855'); dot(61 + Math.sin(T * 2.3) * 13, 199, 3, '#8a6a2a')
+    line(61, 166, 61 + Math.sin(phase * 2.3) * 13, 196, '#8c8578', 2.4)
+    dot(61 + Math.sin(phase * 2.3) * 13, 199, 7, '#c8a855'); dot(61 + Math.sin(phase * 2.3) * 13, 199, 3, '#8a6a2a')
     dot(64, 143, 32, 'rgba(0,0,0,.35)')
     dot(61, 140, 32, '#3a2e28'); dot(61, 140, 28, '#f3ead2')
     for (let i = 0; i < 12; i++) {
@@ -342,7 +352,7 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     ng.addColorStop(0, '#2c4470'); ng.addColorStop(1, '#557495')
     box(256, 100, 59, 76, ng)
     for (let i = 0; i < 12; i++) {
-        c.save(); c.globalAlpha = .35 + .55 * Math.abs(Math.sin(T * 1.8 + i * 1.7))
+        c.save(); c.globalAlpha = .35 + .55 * Math.abs(Math.sin(phase * 1.8 + i * 1.7))
         dot(261 + (i * 37) % 50, 106 + (i * 23) % 52, i % 3 ? 1 : 1.7, ink); c.restore()
     }
     poly([256, 176, 272, 158, 288, 176, 300, 162, 315, 176], '#22304a') // 远处屋顶
@@ -352,7 +362,7 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     dot(mx, 120, 26, mg)
     dot(mx, 120, 9, '#fff4c2'); dot(mx - 3, 117, 2.2, '#e3d29a'); dot(mx + 3.5, 123, 1.7, '#e3d29a')
     line(285, 96, 285, 178, dark, 5); line(254, 140, 318, 140, dark, 5)
-    const cw = Math.sin(T * 1.6) * 2
+    const cw = Math.sin(phase * 1.6) * 2
     poly([246, 93, 256, 93, 253 + cw, 150, 246, 168], '#6e4a5d')
     poly([325, 93, 315, 93, 318 - cw, 150, 325, 168], '#6e4a5d')
     box(246, 181, 79, 6, '#4a4560', 3) // 窗台
@@ -369,7 +379,7 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     poly([260, 274, peak, 236, 314, 274], '#89c4c6')
     poly([peak - 5, 243, peak, 236, peak + 5, 243, peak, 246], ink) // 雪顶
     for (let i = 0; i < 3; i++) { // 飞鸟
-        const bx = 268 + i * 13 + Math.sin(T * .9 + i) * 2, by = 234 + (i % 2) * 5
+        const bx = 268 + i * 13 + Math.sin(phase * .9 + i) * 2, by = 234 + (i % 2) * 5
         line(bx - 3.4, by, bx, by - 2.2, dark, 1.4); line(bx, by - 2.2, bx + 3.4, by, dark, 1.4)
     }
     // —— 盆栽(1)：叶簇轻摇，缺叶为异常特征 ——
@@ -378,9 +388,9 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
         if (changed(1) && i === 1) continue
         const lx = 56 + i * 19, ly = 309 + Math.abs(i) * 12
         line(56, 360, lx, ly + 4, '#6e9a5e', 3.4)
-        c.save(); c.translate(lx, ly); c.rotate(i * .55 + Math.sin(T * 1.7 + i * 2) * .07); c.scale(1, .58)
+        c.save(); c.translate(lx, ly); c.rotate(i * .55 + Math.sin(phase * 1.7 + i * 2) * .07); c.scale(1, .58)
         dot(0, 0, 13, '#79af84'); dot(-5, -4, 7, '#a2cf8b'); c.restore()
-        c.save(); c.translate(lx + 6, ly + 9); c.rotate(i * .8 + .5 + Math.sin(T * 2 + i) * .08); c.scale(1, .5)
+        c.save(); c.translate(lx + 6, ly + 9); c.rotate(i * .8 + .5 + Math.sin(phase * 2 + i) * .08); c.scale(1, .5)
         dot(0, 0, 8.5, '#5d9468'); c.restore()
     }
     poly([32, 344, 80, 344, 73, 384, 39, 384], '#c97e52')
@@ -408,15 +418,15 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1) {
     for (let i = 0; i < 5; i++) { line(63, 432 + i * 9, 55, 434 + i * 9, '#c98a6a', 2); line(262, 432 + i * 9, 270, 434 + i * 9, '#c98a6a', 2) }
     // —— 浮尘 + 扫描线 + 故障闪烁 + 暗角 ——
     for (let i = 0; i < 15; i++) {
-        c.save(); c.globalAlpha = .16 + .14 * Math.sin(T * 1.4 + i * 2.1)
-        dot(36 + (i * 61 + T * 7) % 292, 96 + (i * 83 + Math.sin(T + i) * 9) % 352, 1.3, '#ffe9c9'); c.restore()
+        c.save(); c.globalAlpha = .16 + .14 * Math.sin(phase * 1.4 + i * 2.1)
+        dot(36 + (i * 61 + phase * 7) % 292, 96 + (i * 83 + Math.sin(phase + i) * 9) % 352, 1.3, '#ffe9c9'); c.restore()
     }
     c.save(); c.globalAlpha = .035
     for (let y = 72; y < 484; y += 7) box(17, y, 326, 2, '#000')
     c.restore()
     if (glitch) {
         box(15, 65, 330, 422, 'rgba(5,5,14,.30)', 18)
-        const gy = 110 + (Math.floor(T * 24) * 67) % 320
+        const gy = 110 + (Math.floor(phase * 24) * 67) % 320
         box(15, gy, 330, 5, 'rgba(255,90,78,.35)'); box(15, gy + 9, 330, 3, 'rgba(110,220,255,.30)')
     }
     let vg = c.createRadialGradient(180, 276, 130, 180, 276, 300)
@@ -625,7 +635,7 @@ function nextAfterReveal() {
 }
 function reviewRound() {
     const r = S.review, [first=-1, second=-1] = r.ids;
-    room(r.baseline ? -1 : first, r.baseline ? -1 : second);
+    room(r.baseline ? -1 : first, r.baseline ? -1 : second, true);
     box(19, 58, 322, 28, dark, 9);
     label('第 ' + S.i + ' 站 · ' + (r.baseline ? '原图' : '现场') + ' · ' +
         (r.timedOut ? '超时' : r.ok ? '找对了' : '误判 · 灯油−1'), 180, 72, 14, accent, 'center', 306, true);
@@ -726,7 +736,13 @@ function play() {
         return
     }
     room(S.view ? -1 : S.bad)
+    const study = S.view && !opening ? fx.studyIndex : undefined;
     if (S.view) { // 原图取景框
+        if (!opening) exhibitHits(i => { fx.studyIndex = i })
+        if (study !== undefined) {
+            const [x, y, w, h] = places[study];
+            ring(x, y, Math.min(w, h) + 5, accent, 2.2);
+        }
         ;[[24, 74], [336, 74], [24, 478], [336, 478]].forEach((pt, i) => {
             const sx = i % 2 ? -1 : 1, sy = i < 2 ? 1 : -1
             line(pt[0], pt[1], pt[0] + sx * 26, pt[1], accent, 3.4)
@@ -753,16 +769,18 @@ function play() {
         box(18, 533, 324, 46, shade, 12);
         label('电梯门开启中 · 不扣观察时间', 180, 556, 14, accent);
     } else if (S.view) btn(S.arriving?'记住了，开始计时':S.started || S.i ? '返回现场' : '记住了，进电梯', 533, () => {
+        delete fx.studyIndex;
         if (S.arriving||(!S.started && !S.i)){S.arriving=false;next()}
         else { S.view = false; openDoor('door', 560); if (S.deadline) S.deadline += 560; }
     }, 18, 324, true)
     else {
-        places.forEach(([x, y, w, h], i) => hit(x - w, y - h, w * 2, h * 2, () => guess(i)))
+        exhibitHits(guess)
         row([
             [S.twin ? '双异常 · ' + (S.first >= 0 ? 1 : 0) + '/2' : '一切如常', () => S.twin ? toast('两处变化都要亲手点出来') : guess(-1)],
             ['回看原图', () => {
                 if (!peekLeft()) return toast(S.i >= 8 ? '后期站已不能回看，靠记忆' : '回看次数已用完，灯油在晃');
                 S.view = true;
+                delete fx.studyIndex;
                 S.peekUsed++;
                 S.peek = peekLeft()
                 fxSfx('click'); openDoor('door', 560); if (S.deadline) S.deadline += 560;
@@ -770,7 +788,7 @@ function play() {
         ], 533)
     }
     label(S.view
-        ? '记住本局原图 · 看方向、形状和数量' + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
+        ? (study !== undefined ? '记住：' + details[S.gallery || 0][study + 1] : '点物件查看观察重点') + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
         : (!S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
             S.twin ? ['先看轮廓，两处都醒目','一处醒目，一处藏在细节里','再找一大一小两处变化','两处都藏在细节里了'][S.i%4] : mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
         180, 604, 13.5, remain && remain <= 5 ? '#ff8a7a' : dim)
