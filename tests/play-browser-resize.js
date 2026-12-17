@@ -53,7 +53,8 @@ function verifyBrowser(entry, read, assert) {
         return {
             back:nodes['#back'], cards:nodes.main.children,
             canvas:nodes.canvas,
-            state:()=>JSON.parse(store.get('如果那天@1')),
+            title:context.document.title,
+            state:()=>JSON.parse(store.get(context.document.title+'@1')),
             resize:(width,height)=>{presents.length=0;context.innerWidth=width;context.innerHeight=height;events.resize?.()},
             fire:type=>events[type]?.(),
             reloads:()=>reloads,
@@ -70,6 +71,24 @@ function verifyBrowser(entry, read, assert) {
     }
     const menu=open('')
     assert.strictEqual(menu.cards.length,10,'合集应有 10 个入口')
+    // 从实际生成的合集卡片出发，核对跳转、存档键、重入及菜单，不只检查第一款。
+    const names=new Set(menu.cards.map(card=>card.textContent))
+    assert.equal(names.size,10,'合集有重复名称')
+    for(const card of menu.cards){
+        const name=card.textContent
+        const first=open(card.href)
+        assert.equal(first.title,name,'路由与卡片名称不符：'+name)
+        assert(first.shown(name),'标题与卡片名称不符：'+name)
+        first.tap('开始游戏')
+        assert(first.state().active,'开局未保存：'+name)
+        first.fire('pagehide')
+        const again=open(card.href)
+        assert(again.shown('菜单'),'重进未继续：'+name)
+        again.tap('菜单')
+        again.tap('继续游戏')
+        assert(again.shown('菜单')&&!again.shown('继续游戏'),'未回到游戏：'+name)
+        store.clear()
+    }
     const game=open(menu.cards[0].href)
     assert.strictEqual(game.canvas.style.width,'320px')
     game.tap('开始游戏')
@@ -117,5 +136,5 @@ function verifyBrowser(entry, read, assert) {
 const {readFileSync}=require('node:fs'), assert=require('node:assert/strict')
 for (const entry of ['index.html','试玩.html']) {
     verifyBrowser(entry,p=>readFileSync(p,'utf8'),assert)
-    console.log('通过：'+entry+' 横竖屏、触控、继续和重开')
+    console.log('通过：'+entry+' 十款入口与读档，横竖屏、触控、继续和重开')
 }
