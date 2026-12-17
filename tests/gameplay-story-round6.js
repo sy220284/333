@@ -210,3 +210,31 @@ function letterChoice() {
 }
 letterChoice()
 console.log('日记 · 16 条回信路径及残缺旧档的双页边注与回响通过')
+
+function familyChoice() {
+    const g=launch('我死后成了祖宗')
+    g.tap(438)
+    const set = (w,money,people,fire,job) => {
+        Object.assign(g.s,{w,g:money,p:people,f:fire,sel:-1})
+        g.s.kids[0]={name:'沈长川',t:job}
+        g.resume()
+    }
+    set(1,18,2,4,0)
+    assert(g.line('救宅靠务农',415),'旱年人丁紧缺，应让玩家直接识别可救宅的改行')
+    g.tap(402)
+    assert(g.line('失宅',402)&&g.line('听劝后',457)&&g.line('失宅',568))
+    set(1,1,2,4,0)
+    assert(g.line('三路皆失宅',415),'无论怎样都失宅时不展示诱导改行的概率')
+    g.tap(402);g.tap(568)
+    assert(g.s.end[1].includes('人丁耗尽'),'一项归零时明说原因')
+    const h=launch('我死后成了祖宗')
+    h.tap(438)
+    Object.assign(h.s,{w:1,g:1,p:2,f:0,sel:-1})
+    h.s.kids[0]={name:'沈长川',t:1}
+    h.resume()
+    assert(h.line('香火不足',415))
+    h.tap(402);h.tap(568)
+    assert(h.s.end[1].includes('家产与人丁耗尽'),'两项损耗都需明示')
+}
+familyChoice()
+console.log('祖宗 · 救宅分路、无路可救、香火不足与具体失宅原因通过')
