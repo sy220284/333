@@ -538,7 +538,7 @@ function panel(r) {
         const key = 'rev' + r.round + '-' + (r.deadline || 0) + '-' + (S.room || '')
         if (fx.revealKey !== key) {
             fx.revealKey = key
-            // 只在首次揭晓时定位，手动翻页后刷新不跳走。同机没有私人席位。
+            // 同一轮的重绘、房间同步保留手动翻页；重新打开时定位本人。同机不标本人。
             fx.revealPage = S.room && r.i>=0 && r.i<n ? Math.floor(r.i/seatsPerPage) : 0
             delete fx.trialSeat
             delete fx.scorePage
