@@ -791,7 +791,7 @@ function play() {
         ? (study !== undefined ? '记住：' + details[S.gallery || 0][study + 1] : '点物件查看观察重点') + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
         : (!S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
             S.twin ? ['先看轮廓，两处都醒目','一处醒目，一处藏在细节里','再找一大一小两处变化','两处都藏在细节里了'][S.i%4] : mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
-        180, 604, 13.5, remain && remain <= 5 ? '#ff8a7a' : dim)
+        180, 604, S.view && !opening ? 15 : 13.5, remain && remain <= 5 ? '#ff8a7a' : S.view && !opening ? ink : dim)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640

@@ -23,7 +23,7 @@ function launch(name, old) {
     read(fs.readFileSync(name + '/client/game.js', 'utf8'))
     const [ox, oy, scale] = read('[ox,oy,scale]')
     return {
-        read, strokes,
+        read,
         roomTrace: () => strokes.slice(strokes.findIndex(v => v[0] === 'roomStart') + 1, strokes.findIndex(v => v[0] === 'roomEnd')),
         get s() { return read('S') },
         has: str => labels.some(v => v.includes(str)),
@@ -55,6 +55,7 @@ g.read("const drawRoom = room; room = (...args) => { c.roomStart(); drawRoom(...
 g.tap(85, 590)
 assert(g.s.review.baseline)
 g.tick(80)
+assert(g.roomTrace().length > 100)
 const before = JSON.stringify(g.roomTrace())
 g.tick(633)
 assert.equal(JSON.stringify(g.roomTrace()), before, '原图复盘定帧，尘埃、光线和时钟不再动')
@@ -67,4 +68,3 @@ assert.equal(JSON.stringify(g.roomTrace()), after, '现场复盘也应使用稳�
 assert.equal(g.s.i,1)
 assert.equal(g.s.hp,2)
 console.log('第13层：原图陈设触控提示、两面静帧对照、轻触不扣灯油通过')
-
