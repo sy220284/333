@@ -252,6 +252,18 @@ function reply(path, age) {
     q.sender = sender
     return q
 }
+// 信物改变了第十站的题面。按各页原本的身份回读，缺失的旧选择不能反推成另一项。
+function oppositePath() {
+    return (S.path || []).map(k => k == null ? null : 1-k)
+}
+function choiceAt(path,i) {
+    const base = (S.island ? island : years)[i]
+    if (i === 9 && S.letter?.open) {
+        if (path[S.letter.source] == null) return '回信的字迹已淡去'
+        return reply(path,base[0])[2+path[i]]
+    }
+    return base[2+path[i]]
+}
 function drawLetter() {
     const draft = envelope()
     if (draft) {
@@ -264,7 +276,7 @@ function drawLetter() {
     }
     if (!S.letter || S.i === 9) return false
     const item = gift(S.letter)[0]
-    label('寄出的' + item + (S.i < 9 ? ' · 第十站有回信' : S.letter.joined ? ' · 已赴约' : ' · 错过了约定'),
+    label('寄出的' + item + (S.i < 9 ? ' · 第十站有回信' : !S.letter.open ? ' · 回信已收起' : S.letter.joined ? ' · 已赴约' : ' · 错过了约定'),
         180, 582, 13, accent)
     return false
 }
@@ -274,7 +286,7 @@ function fork(path=S.path||[]){
  if(!branch||path[branch[0]]==null)return base.slice()
  const idx=path[branch[0]],prior=(S.island?island:years)[branch[0]]
  const q=[base[0],...branch[1+idx]]
- q.memory=prior[0]+'岁那年，'+prior[2+idx]
+ q.memory=prior[0]+'岁那年，'+choiceAt(path,branch[0])
  return q
 }
 function destiny(a,p){
@@ -671,6 +683,7 @@ function entryAt(path, i) {
     const k = path?.[i]
     if (k == null) return ''
     if (i === 9 && S.letter?.open) {
+        if (path[S.letter.source] == null) return '回信的字迹已淡去。'
         const sender = path[S.letter.source] === S.letter.choice
         return S.letter.joined
             ? (sender ? '我签了名，墨水渗到了另一页。' : '我在那行墨迹旁，添上自己的名字。')
@@ -697,7 +710,7 @@ function pageDelta(before,after) {
     }).filter(Boolean).join(' ') || '不变'
 }
 function go(k) {
-    let q = fork(),other=fork((S.path||[]).map(v=>1-v));
+    let q = fork(),other=fork(oppositePath());
     const {letter,a,b} = pathsFor(k,q,other)
     S.path = S.path || [];
     S.path.push(k);
@@ -717,7 +730,7 @@ function go(k) {
     S.b = b
     lastChoice = k;
     const mine = entryAt(S.path,S.i-1)
-    const theirs = entryAt(S.path.map(v=>1-v),S.i-1)
+    const theirs = entryAt(oppositePath(),S.i-1)
     setFx('choice');
     setFx('stats');
     burst(94, 164, 'rgba(255,185,134,.50)', 12);
@@ -726,7 +739,7 @@ function go(k) {
     markStop()
     if (S.i === years.length) {
         until = 0;
-        const [endA,story]=destiny(S.a,S.path),[endB,parallel]=destiny(S.b,S.path.map(v=>1-v))
+        const [endA,story]=destiny(S.a,S.path),[endB,parallel]=destiny(S.b,oppositePath())
         log('另一页 · '+endB+'。'+parallel)
         finish(endA,story+'\n积蓄、亲密、自由 '+S.a.join(' / ')+'。\n另一页《'+endB+'》 · '+S.b.join(' / ')+'。\n翻开记录，看另一种选择的代价。')
     }
@@ -739,12 +752,12 @@ const routeMotifs = [
     ['海滩漂来的信箱','父亲的海图','旧船的去处','灯塔与海缆','台风里的船']
 ]
 function marginFor(side) {
-    const path = side ? (S.path||[]).map(k=>1-k) : S.path||[]
-    const book = +!!S.island, original = book ? island : years
+    const path = side ? oppositePath() : S.path||[]
+    const book = +!!S.island
     return Object.entries(echoes[book]).map(([target,[from]],index) => {
         const to = +target, picked = path[from]
         if (picked==null) return null
-        return {from,to,title:routeMotifs[book][index],choice:original[from][2+picked],
+        return {from,to,title:routeMotifs[book][index],choice:choiceAt(path,from),
             effect:to<S.i?entryAt(path,to):'', now:to===S.i}
     }).filter(Boolean)
 }
@@ -784,7 +797,7 @@ function play() {
         booted = true;
         setFx('choice')
     }
-    const opposite = (S.path||[]).map(v=>1-v)
+    const opposite = oppositePath()
     const q = fork(), other = fork(opposite)
     const previous = entryAt(S.path,S.i-1)
     drawScene(q);
@@ -816,7 +829,7 @@ function play() {
             sfx('good');
             buzz();
             S.swap = S.i;
-            S.path = (S.path || []).map(v => 1 - v);
+            S.path = oppositePath();
             prevA = before;
             prevB = S.a.slice();
             lastChoice = -1;

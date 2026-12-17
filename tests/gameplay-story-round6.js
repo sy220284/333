@@ -168,3 +168,45 @@ function covenants() {
 }
 covenants()
 console.log('当神 · 议会分路、两种资源交换同预估、取消/余额不足/重复/继续旧档通过')
+
+// R7：回信替题后，两个视角都要记住真正做过的选择。
+function letterChoice() {
+    for (const send of [3,6]) for (const swap of [false,true]) for (const open of [false,true]) for (const pick of [0,1]) {
+        const g=launch('如果那天')
+        g.tap(555)
+        for(let i=0;i<9;i++) {
+            if (i===send) g.tap(535)
+            g.tap(409)
+        }
+        assert(g.s.letter)
+        g.tap(580)
+        if(!open) g.tap(580)
+        if(swap) g.tap(522)
+        const chosen=copy(g.read('[fork()['+(2+pick)+'],fork(S.path.map(v=>1-v))['+(3-pick)+']]'))
+        g.tap(pick?465:409)
+        g.resume()
+        const before = copy(g.s)
+        for(const side of [0,1]){
+            g.tap(143,side?260:79)
+            assert(g.line('当年：'+chosen[side]),'边注按该页真实回信记载：'+chosen[side])
+            g.tap(596)
+        }
+        assert.deepEqual(copy(g.s),before)
+        g.tap(409)
+        g.resume()
+        assert(g.line('49岁那年，'+chosen[0]),'终站回响读原题或打开后的回信')
+        g.tap(409)
+        assert(g.s.end)
+    }
+    const old=launch('如果那天')
+    old.tap(555)
+    Object.assign(old.s,{i:11,path:[null,0,0,0,0,0,0,0,0,0,0],letter:{source:0,choice:0,open:true,joined:true}})
+    old.resume()
+    assert(!old.line('捐船给邮路救援队')&&!old.line('捐船后封存旧事')&&!old.line('把船捐给救援队'),'残缺旧档不猜当年身份')
+    old.tap(140,79)
+    assert(!old.line('当年：捐船')&&!old.line('当年：把船捐给救援队'))
+    old.tap(123,255)
+    assert(!old.line('当年：收回信物')&&!old.line('当年：循着呼号出海')&&!old.line('当年：开船寻找失联的人'))
+}
+letterChoice()
+console.log('日记 · 16 条回信路径及残缺旧档的双页边注与回响通过')
