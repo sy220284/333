@@ -247,18 +247,25 @@ function interference(strength) {
     c.restore()
 }
 
-// 不把词汇差异当作逻辑矛盾；核验依据见推演台。
+function selectLine(k) {
+    if (S.k !== k) vFx('flip')
+    S.k = k
+    S.seen |= 1 << k
+}
+
+// 摘要卡和顶部线路标签打开同一份证词；点击读卡不消耗信号。
 function board(q) {
     lineMeta.forEach((m, k) => {
         const x = 18 + k * 110, seen = S.seen & (1 << k), cur = S.k === k
+        hit(x, 268, 102, 62, () => selectLine(k))
         if (cur) box(x - 2, 266, 106, 66, m[2], 12)
         box(x, 268, 102, 62, cur ? '#27436e' : shade, 11)
-        dot(x + 13, 281, 4.6, m[2])
-        label(m[0] + (seen ? ' ✓' : ''), x + 24, 281, 12, ink, 'left', 70, true)
+        dot(x + 12, 281, 4, m[2])
+        label(m[0] + ' · ' + (cur ? '正读' : seen ? '已读' : '未读'), x + 21, 281, 12, cur ? ink : dim, 'left', 76, true)
         if (seen) wrap(q[k + 1], 90, 11).slice(0, 3).forEach((s, i) => label(s, x + 8, 299 + i * 13.5, 11, dim, 'left', 90))
         else {
-            for (let i = 0; i < 14; i++) box(x + 8 + (i % 7) * 13, 293 + Math.floor(i / 7) * 14, 9, 8, 'rgba(185,200,213,.22)', 2)
-            label('未接收', x + 51, 322, 11, dim)
+            line(x + 12, 294, x + 90, 294, 'rgba(185,200,213,.28)', 1)
+            label('点读证词 ›', x + 51, 311, 13, m[2], 'center', 94, true)
         }
     })
 }
@@ -354,9 +361,7 @@ const checks = [
 
 function openLab(q) {
     if (S.seen !== 7) {
-        S.k = [0,1,2].find(i => !(S.seen & (1 << i)))
-        S.seen |= 1 << S.k
-        vFx('flip')
+        selectLine([0,1,2].find(i => !(S.seen & (1 << i))))
         return
     }
     // 旧案卷仅在种子和旧题面完全对得上时补演算表；更早的案卷保留手动对照。
@@ -503,10 +508,7 @@ function play() {
     label('提示 ' + (S.hintsUsed || 0), 322, 80, 13, dim)
     waveStrip(90, 21, goodP < 1 ? Math.sin(goodP * Math.PI) : 0) // 三线波形带
     row(lineMeta.map((m, i) => [(S.k === i ? '◆ ' : S.seen & (1 << i) ? '✓ ' : '') + m[0], () => {
-        if (S.k !== i) vFx('flip') // 证词卡翻牌切换
-        S.k = i;
-        S.seen |= 1 << i;
-        fxSfx('click')
+        selectLine(i)
     }]), 115)
     lineMeta.forEach((m, i) => { // 按钮上的线路色点，当前线脉冲
         const bx = 69.3 + i * 110.7
