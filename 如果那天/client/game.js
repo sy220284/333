@@ -603,8 +603,8 @@ function drawScene(q) {
     for(let side=0;side<2;side++){
         const x=17+side*171
         hit(x,58,155,156,()=>{marginRead={run:S,side}})
-        box(x+104,84,49,18,'rgba(26,23,39,.84)',6)
-        label('边注 ›',x+128,93,11,'#ffeccc','center',45,true)
+        box(x+4,84,49,18,'rgba(26,23,39,.84)',6)
+        label('边注 ›',x+28,93,11,'#ffeccc','center',45,true)
     }
 }
 // 两条线数值条对照（动画过渡）

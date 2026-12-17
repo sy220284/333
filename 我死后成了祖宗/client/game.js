@@ -551,7 +551,7 @@ function drawHeirCard(k, i, y) {
         const keep = yearPlan(k,k.t,2)
         const offers = [0,1,2].filter(j=>j!==k.t).map(j=>({j,...talkTerms(k,j,yearPlan(k,j,2),keep)}))
         const best = offers[1].pct>offers[0].pct ? offers[1] : offers[0]
-        label('较肯'+jobs[best.j]+' '+best.pct+'%',282,y+37,10.5,accent,'center',105,true)
+        label(offers[0].pct===offers[1].pct?'改行均 '+best.pct+'%':'较肯'+jobs[best.j]+' '+best.pct+'%',282,y+37,10.5,accent,'center',105,true)
     }
     c.restore()
 }

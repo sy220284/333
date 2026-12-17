@@ -145,8 +145,9 @@ function covenants() {
         for(let i=0;i<2;i++){
             const [p,f,k,b]=next.s.tribes[i], prev=legacy.s.tribes[i]
             if(kind===4){assert.equal(f-prev[1],-4);assert.equal(b-prev[3],5)}
-            else {assert.equal(k-prev[2],-4);assert(p>=prev[0]);assert(f>prev[1])}
+            else {assert.equal(k-prev[2],-4);assert(p>=prev[0]);assert(f>=prev[1])}
         }
+        if (kind===5) assert(next.s.tribes[1][1] > legacy.s.tribes[1][1], '未被甘霖直接选中的岸也增林')
         next.resume()
         assert(next.s.charterUsed && next.s.history.some(n=>n.includes(mode)))
         next.tap(515) // 第二段正常联祷
