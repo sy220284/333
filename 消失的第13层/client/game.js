@@ -876,7 +876,11 @@ function reviewRound() {
             dot(35,526+i*20,8,accent)
             label(String(i+1),35,526+i*20,12,dark,'center',15,true)
         }
-        label(clue,50,526+i*20,14,ink,'left',284)
+        // 第二个目标也可能被先找到。复盘用已命中的物件编号判定，不把漏看和点错混在一起。
+        const partial = r.ids.length === 2 && !r.ok
+        const found = partial && r.ids[i] === S.first
+        const prefix = partial ? (found ? '已找到 · ' : '漏看 · ') : ''
+        label(prefix + clue,50,526+i*20,14,found?'#8ce4bc':ink,'left',284)
     })
     const done = !S.hp || S.i === 12;
     btn(r.baseline ? '切到现场' : '对照原图', 568, () => {r.baseline = !r.baseline}, 18, 152);
@@ -957,7 +961,7 @@ function play() {
         hud()
         heading(S.last.split('——')[0], 539)
         label(clueText(S.gallery||0, S.reveal), 180, 568, 13.5, '#ffb59d')
-        label(legend[Math.min(5, Math.floor((S.i - 1) / 2))], 180, 594, 12, dim)
+        label(S.i % 2 ? '再过一站，拾取下一片传说' : legend[S.i / 2 - 1], 180, 594, 12, dim)
         return
     }
     room(S.view ? -1 : S.bad)
