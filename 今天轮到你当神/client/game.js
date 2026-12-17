@@ -243,7 +243,10 @@ function art() {
         // 森林：随林地数值增减，枯竭时只剩枯桩
         const trees = Math.min(14, Math.max(0, f))
         for (let j = 0; j < trees; j++) {
-            const tx = cx - 54 + (j * 31 + i * 13) % 108, ty = 178 + (j * 19) % 40
+            const tx = cx - 54 + (j * 31 + i * 13) % 108
+            const local = i?360-tx:tx
+            const foothill = local<62 ? 225-(local-15)*.89 : local>118 ? 166+(local-118)*1.12 : 173
+            const ty = Math.max(foothill+3,178+(j*19)%40)
             tree(tx, ty, 7 + (j % 3) * 2.4, f < 4 ? '#a8a86a' : '#3f8f57')
         }
         if (f < 3) for (let j = 0; j < 4; j++) line(cx - 40 + j * 27, 196 + (j % 2) * 14, cx - 42 + j * 27, 184 + (j % 2) * 14, '#8a6a4a', 3)
@@ -379,7 +382,7 @@ function council(){
     if (id === 1) earnSeal()
     S.council = false
     log('两岸合建'+s)
-    gBurst(180,123,accent,10)
+    gBurst(180,123,'rgba(159,233,175,.45)',22)
  }]),440)
  label('工程将写进两族共同的神话',180,566,13,dim)
 }
@@ -448,6 +451,7 @@ function finishMyth(a,b) {
         '群星航路': '最后一把火点亮了观星台。他们终于在星图上找到了彼此的家。',
         '双星文明': '两千年后，两岸灯火在海峡上连成一串星。芦汀的芦苇与燧原的火，写进了同一部神话。'
     }
+    until = 0
     finish(end, '守约 ' + (S.kept || 0) + '/5（需 3） · 知识 ' + know + '/15。\n' + story[end] +
         '\n人口 ' + (a[0] + b[0]) + '，信仰 ' + faith + '，两岸林 ' + S.tribes.map(t=>t[1]).join('/') +
         '。\n完成联祷 ' + (S.rites?.length || 0) + '/3 种。\n' + S.event)
@@ -530,7 +534,7 @@ function age(j) {
         '\n西岸 '+a[0]+'人 林'+a[1]+' · 东岸 '+b[0]+'人 林'+b[1]+' · 知'+(a[2]+b[2])+' 信'+(a[3]+b[3]))
     G.t = Date.now(); G.type = j; G.tribe = S.k; G.cent = Date.now()
     sfx(j === 1 ? 'good' : 'click'); if (j === 1) buzz()
-    gBurst(S.k ? 264 : 96, 186, ['#a8dcff', '#ffb37a', ink][j], 10)
+    gBurst(S.k ? 264 : 96, 186, ['rgba(168,220,255,.55)','rgba(255,179,122,.55)','rgba(255,249,236,.42)'][j], 20)
     if (S.i === 20 || !a[0] && !b[0]) finishMyth(a,b)
 }
 

@@ -547,6 +547,15 @@ function paintGameArt(part, r) {
     return true
 }
 
+function pageFigure(...args) {
+    // 画框缩短后保留人物比例，照片和底景依旧共用同一个裁剪面。
+    c.save()
+    c.translate(0,args[1])
+    c.scale(1,1/.70)
+    args[1]=0
+    figure(...args)
+    c.restore()
+}
 function drawScene(q) {
     paperCover()
     c.save()
@@ -573,14 +582,14 @@ function drawScene(q) {
         }
         // 翻页
         flipCard(120, 70, 120, 164, p, 'rgba(255,249,236,.14)');
-        figure(180 - dx, 232 + dy, q[0], swapFrom[0], 0, 0, Math.sin(ang) * 16, 1);
-        figure(180 + dx, 232 - dy, q[0], swapFrom[1], 1, 0, -Math.sin(ang) * 16, 1);
+        pageFigure(180 - dx, 232 + dy, q[0], swapFrom[0], 0, 0, Math.sin(ang) * 16, 1);
+        pageFigure(180 + dx, 232 - dy, q[0], swapFrom[1], 1, 0, -Math.sin(ang) * 16, 1);
 
     } else {
         // 选项表示方向而非书页；两页同时向前走。
         const hop = lastChoice >= 0 && cp < 1 ? Math.sin(cp * Math.PI) * 8 : 0
-        figure(94, 232 - hop, q[0], S.a, 0, hop, 0, 1);
-        figure(266, 232 - hop, q[0], S.b, 1, hop, 0, 1)
+        pageFigure(94, 232 - hop, q[0], S.a, 0, hop, 0, 1);
+        pageFigure(266, 232 - hop, q[0], S.b, 1, hop, 0, 1)
     }
     c.restore();
     if (q.memory) {
@@ -705,8 +714,8 @@ function go(k) {
     const theirs = entryAt(S.path.map(v=>1-v),S.i-1)
     setFx('choice');
     setFx('stats');
-    burst(94, 164, accent, 6);
-    burst(266, 164, '#cfd8ec', 6);
+    burst(94, 164, 'rgba(255,185,134,.50)', 12);
+    burst(266, 164, 'rgba(207,216,236,.45)', 12);
     log(q[0]+'岁 · '+q[2+k]+'：'+mine+'\n另一页：'+other[3-k]+'。'+theirs)
     markStop()
     if (S.i === years.length) {

@@ -313,7 +313,13 @@ function paintGameArt(part,r) {
     const y=r.y+r.h-(part==='home'?76:64), grave=part==='result'&&S.end[0]==='旧宅易主'
     for (let j=0;j<3;j++) {
         const x=75+105*j, built=part==='home'||(!!S.halls?.[j]&&!grave)
-        if (part==='result') hallGate(x,y,built,jobCol[j],j)
+        if (part==='result') {
+            if (S.end[0]==='三卷传世') {
+                box(x-25,y+11,50,39,jobCol[j],4)
+                line(x-19,y+13,x-19,y+48,'#4a3a40',2)
+                for(let n=0;n<4;n++) line(x-12,y+21+n*6,x+15,y+21+n*6,'#49383a',1.2)
+            } else hallGate(x,y,built,jobCol[j],j)
+        }
         else {
             familyTablet(x-27,y,54,42,{job:j},false)
             jobIcon(x,y+23,11,j)
@@ -665,7 +671,7 @@ function dream(j) {
     const plan = yearPlan(k,job,cost)
     Object.assign(S,plan.next)
     plan.notes.forEach(log)
-    if (S.chain === 3) burst(254,153,accent,10)
+    if (S.chain === 3) burst(254,153,'rgba(248,206,120,.48)',26)
     let line = cost ? (obeyed ? obeyLines[S.i % 3] : disobeyLines[(S.i + S.sel) % 4]) : '没等到托梦，他自己拿了主意。';
     lastDream = {
         kid: k,
@@ -682,12 +688,13 @@ function dream(j) {
         buzz()
     } else {
         sfx('good');
-        burst(266, 155, jobCol[job], 7)
+        burst(266, 155, ['rgba(232,182,76,.47)','rgba(122,184,217,.47)','rgba(138,201,122,.47)'][job], 18)
     }
     if (cost) log(dreamLines[j][S.i % 3])
     log('第' + (S.i + 1) + '代 · ' + weather[S.w] + '年。' + weatherStory[S.w][S.i % 3] + k.name + '（' + traits[k.t] + '）' + (cost ? (obeyed ? '听了托梦' : '没听劝：「' + line + '」') : '顺其自然') + '，选择了' + jobs[job] + '。家产' + S.g + '，人丁' + S.p + '，声望' + S.r + '，香火' + S.f + '。');
 
     if (++S.i === 12 || S.g <= 0 || S.p <= 0) {
+        until = 0;
         const end = S.g <= 0 || S.p <= 0 ? '旧宅易主' :
             halls.every((_, i) => S.halls?.[i]) ? '三堂同春' : S.books?.length === 3 ? '三卷传世' :
             S.relics >= 2 ? '百年世家' : S.r >= 36 ? '天下名门' : S.g >= 50 ? '富甲一方' : '耕读传家'
