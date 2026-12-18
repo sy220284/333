@@ -1,0 +1,48 @@
+name: 小游戏 CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      check_release_readiness:
+        description: '额外检查正式 AppID（当前游客版预期不通过）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 十款小游戏回归
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 工程预检、可复现试玩包和玩法回归
+        run: node tests/verify.js
+
+  release-readiness:
+    name: 正式 AppID 门槛（手动）
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.check_release_readiness }}
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 校验十款正式 AppID
+        run: node tests/preflight.js --release

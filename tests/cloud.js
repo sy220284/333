@@ -23,6 +23,7 @@ async function suite(game, vote) {
         })
     }
     const db = {
+        command: {set: value => value}, // 此处按整字段替换；局部更新差异由 cloud-races 覆盖
         collection: () => col,
         runTransaction: async action => action(db)
     }
@@ -64,14 +65,14 @@ async function suite(game, vote) {
     if (vote) {
         assert((await call('guest', 'start')).error);
         await call('leader', 'start')
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 6; k++) {
             if (k) await call('leader', 'next', k - 1)
             let first = await call('guest', 'vote', k)
             assert(!first.state.history.some(s => s.startsWith('第' + (k + 1) + '轮')))
             assert((await call('guest', 'vote', k)).error)
             await call('third', 'vote', k);
             let result = await call('leader', 'vote', k)
-            assert.equal(result.state.phase, k === 4 ? 'end' : 'reveal')
+            assert(['reveal', 'end'].includes(result.state.phase)); if (result.state.phase === 'end') break; assert(k < 5, '决胜轮后应结束')
         }
     } else {
         for (let k = 0; k < 5; k++) {

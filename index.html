@@ -3,21 +3,133 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>十个小世界 · 本地试玩</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}main{margin:auto;max-width:500px;padding:40px 20px}a{color:#ffe3a5;text-decoration:none}p{color:#bccada;font-size:14px;line-height:1.7}main a{display:block;padding:15px 8px;border-bottom:1px solid #ffffff25;font-weight:bold}small{color:#99b7be;margin-right:18px}canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}#back{position:fixed;left:16px;top:max(8px,env(safe-area-inset-top));z-index:2;font-size:14px;padding:6px}#msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
-main{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;padding:30px 14px}main>*:not(a){grid-column:1/-1;margin:0}main a{display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:1.24;background-size:cover;background-position:center;border-radius:18px;font-size:clamp(13px,3.65vw,21px);padding:12px;color:white;text-shadow:0 1px 4px #101526}main a small{margin-top:3px;font-size:12px;color:#fde3ac}main p{margin-bottom:10px!important}main a:active{transform:scale(.97)}@media(max-width:350px){main{gap:7px;padding:20px 8px}main a{padding:8px}}</style>
-<main><small>LOCAL PLAY　/　10</small><h1>十个小世界</h1><p>选择游戏直接试玩。浏览器进度仅保存在此设备，好友房请在微信版体验。</p></main>
+:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}
+a{color:#ffe3a5;text-decoration:none}
+main{margin:auto;max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;
+ padding:max(22px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + var(--safe-bottom)) max(14px,env(safe-area-inset-left))}
+main>*:not(a){grid-column:1/-1}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,6vw,32px)}
+p{margin:0;color:#bccada;font-size:13px;line-height:1.6}
+#wall{color:#ffe3a5}
+nav{display:grid;grid-template-columns:repeat(3,1fr);background:#080f1e;border-radius:14px;padding:3px}
+button{font:600 14px system-ui;min-height:44px;background:none;border:none;color:#cedbea;border-radius:11px;cursor:pointer}
+button[aria-pressed=true]{background:#ffe3a5;color:#111726}
+button:disabled{color:#91a0b2;cursor:default}
+:focus-visible{outline:3px solid #79e3d8;outline-offset:2px}
+main a:not([hidden]){display:flex}
+main a{position:relative;flex-direction:column;justify-content:flex-end;min-height:226px;background-size:cover;background-position:center;
+ border:1px solid #ffffff1c;border-radius:20px;font-size:22px;line-height:1.3;font-weight:750;padding:18px;color:white;text-shadow:0 1px 4px #101526}
+main a small{margin-top:9px;font-size:13px;font-weight:600;color:#ffe3a5}
+main a p{margin-top:6px;font-size:15px;font-weight:400;line-height:1.5;color:#e5ecf7}
+main a::after{content:'↗';position:absolute;right:18px;bottom:16px;font-size:22px;color:#ffe3a5}
+main a:focus-visible{outline-offset:4px}
+@media(max-width:560px){main{grid-template-columns:1fr}main a{min-height:212px}}
+@media(min-width:561px){main a p{min-height:45px}}
+main a span{order:-1;margin:0 0 auto;align-self:flex-start;border-radius:7px;padding:3px 6px;
+ color:#fff;background:#081124df;line-height:1.4;font-size:12px}
+main a span.resume{background:#a1f1db;color:#122630;text-shadow:none}
+@media(prefers-reduced-motion:no-preference){main a:active{transform:scale(.97)}}
+@media(max-width:350px){main{gap:12px;padding-inline:12px;padding-top:max(16px,env(safe-area-inset-top))}main a{padding:16px;font-size:21px}}
+canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
+#back{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(4px,env(safe-area-inset-top));z-index:2;font-size:14px;
+ min-height:44px;padding:11px 12px}
+#msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
+</style>
+<main>
+ <header><h1>十个小世界</h1><p id="wall"></p></header>
+ <p style="font-size:16px;color:#e5ecf7">画一笔、做选择，或和朋友较量一局。</p>
+ <p>进度保存在本机。支持单人和同机试玩，在线好友房请用微信版。</p>
+ <nav aria-label="筛选游戏">
+  <button id="all">全部</button>
+  <button id="playing">待续</button>
+  <button id="daily">今日</button>
+ </nav>
+</main>
 <a hidden id="back" href="#">‹ 游戏列表</a><div hidden id="msg"></div>
 <script>
 (()=>{
 const names=["如果那天","谁偷了我的时间","全群只有一个正常人","我死后成了祖宗","借我一分钟","消失的第13层","万物有价","今天轮到你当神","未来的我正在求救","你画的它活了"],i=Number(location.hash.slice(1))-1
 const images=names.map(n=>'./'+n+'/client/scene.jpg')
-const tags=['双线叙事','离线经营','好友博弈','家族经营','人生接力','观察解谜','策略竞价','文明演化','推理解谜','手绘竞速']
+const tags=['单人 · 双线叙事','单人 · 经营破案','3 人起 · 同机博弈','单人 · 家族经营','单人 / 同机 · 人生接力','单人 · 观察解谜','单人 · 策略竞价','单人 · 文明演化','单人 · 证词推理','单人 · 手绘竞速']
+const hooks=['做一次选择，看看另一种人生。','生产、办案，把失去的时间找回来。','看秘密任务，预测大家会投给谁。','挑选继承人，让一座旧宅撑过十二代。','轮流做选择，把一个人生接下去。','记住房间，再找出悄悄变化的陈设。','每次举牌都花掉寿命，什么值得换？','点选神迹，照看一河两岸的部族。','听完三条证词，找出矛盾救回未来。','按住画一笔，让它上赛道跑起来。']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
 addEventListener('hashchange',()=>location.reload())
-if(!names[i]){names.forEach((name,j)=>{const a=document.createElement('a');a.innerHTML='<small>'+String(j+1).padStart(2,'0')+'</small>'+name+'　›';a.href='#'+(j+1);a.style.backgroundImage='linear-gradient(0deg,#091221f5,transparent 85%),url("'+images[j]+'")';a.textContent=name;let tag=document.createElement('small');tag.textContent=tags[j];a.appendChild(tag);main.appendChild(a)});return}
+if(!names[i]){
+ const day=new Date().toDateString()
+ const seed=[...day].reduce((a,c)=>a+c.charCodeAt(0),0)
+ const picks=[0,1,2].map(k=>names[(seed+k*3)%10])
+ function readSave(key){
+  try{return JSON.parse(localStorage.getItem(key+'@1'))||{}}catch{return {}}
+ }
+ const col=readSave('collection')
+ const done=col.__day===day&&Array.isArray(col.__today)?col.__today:[]
+ const got=names.filter(k=>Array.isArray(col[k])&&col[k].length)
+ document.querySelector('#wall').textContent='收藏 '+got.length+'/10 · '+got.reduce((s,k)=>s+col[k].length,0)+' 种结局'
+ const cards=names.map((name,j)=>{
+  // 只标记有未完对局的游戏。同机传递时不在大厅透露任务、选择或进度详情。
+  const state=readSave(name)
+  const playing=Array.isArray(state.history)&&!state.end&&(state.active===true||state.paused===true)
+  const daily=picks.includes(name)
+  const a=document.createElement('a')
+  a.href='#'+(j+1)
+  a.style.backgroundImage='linear-gradient(0deg,#091221 0%,#091221e8 30%,#09122130 78%),url("'+images[j]+'")'
+  a.textContent=name
+  const hook=document.createElement('p')
+  hook.textContent=hooks[j]
+  a.appendChild(hook)
+  const tag=document.createElement('small')
+  tag.textContent=tags[j]
+  a.appendChild(tag)
+  if(playing||daily){
+   const badge=document.createElement('span')
+   badge.className=playing?'resume':''
+   badge.textContent=[playing?'待续':'',daily?(done.includes(name)?'今日已完成':'今日任务'):''].filter(Boolean).join(' · ')
+   a.appendChild(badge)
+  }
+  main.appendChild(a)
+  return {a,playing,daily}
+ })
+ const filters=['all','playing','daily'].map(key=>({key,button:document.querySelector('#'+key)}))
+ const pending=cards.filter(c=>c.playing).length
+ filters[0].button.textContent='全部 '+cards.length
+ filters[1].button.textContent='待续 '+pending
+ filters[1].button.disabled=!pending
+ filters[2].button.textContent='今日 '+picks.filter(n=>done.includes(n)).length+'/3'
+ // 只在本标签页记住离开时的分类和位置，不保存对局或同机玩家信息。
+ const returnKey='worlds:return:'+location.pathname
+ let selected='all', origin
+ try{
+  origin=JSON.parse(sessionStorage.getItem(returnKey))
+  sessionStorage.removeItem(returnKey)
+ }catch{}
+ for(const {a} of cards)a.addEventListener('click',()=>{
+  try{sessionStorage.setItem(returnKey,JSON.stringify({filter:selected,y:scrollY}))}catch{}
+ })
+ function select(key){
+  selected=key
+  for(const f of filters)f.button.setAttribute('aria-pressed',String(f.key===key))
+  for(const card of cards)card.a.hidden=key!=='all'&&!card[key]
+ }
+ for(const f of filters)f.button.addEventListener('click',()=>select(f.key))
+ const restore=filters.some(f=>f.key===origin?.filter&&!f.button.disabled)
+ select(restore?origin.filter:'all')
+ if(restore&&Number.isFinite(origin.y)&&origin.y>0){
+  addEventListener('pageshow',()=>requestAnimationFrame(()=>scrollTo(0,origin.y)),{once:true})
+ }
+ return
+}
 main.remove();back.hidden=false;document.title=names[i]
-let cv=document.createElement('canvas'),events={},width=Math.min(innerWidth,480),height=innerHeight
-document.body.append(cv);cv.style.width=width+'px';cv.style.height=height+'px'
+const cv=document.createElement('canvas'),events={}
+let width,height
+function fitCanvas(){
+ width=Math.min(innerWidth,480);height=innerHeight
+ cv.style.width=width+'px';cv.style.height=height+'px'
+}
+document.body.append(cv);fitCanvas()
+addEventListener('resize',()=>{fitCanvas();events.resize?.()},{passive:true})
 for(let t of ['down','move','up','cancel'])cv.addEventListener('pointer'+t,e=>{
 if(!e.isPrimary)return
 if(t==='down')cv.setPointerCapture(e.pointerId)
@@ -26,14 +138,17 @@ events[t]?.({touches:[{clientX:e.clientX-r.left,clientY:e.clientY-r.top}]})
 })
 let timer
 function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);timer=setTimeout(()=>msg.hidden=true,2400)}
-window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
+window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio,safeArea:{bottom:height-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0)}}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
 getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
 onTouchStart:f=>events.down=f,onTouchMove:f=>events.move=f,onTouchEnd:f=>events.up=f,onTouchCancel:f=>events.cancel=f,
-onShow:f=>events.show=f,onHide:f=>events.hide=f,shareAppMessage:({title})=>{if(navigator.share)navigator.share({title,text:title}).catch(()=>{});else info(title)}}
+onShow:f=>events.show=f,onHide:f=>events.hide=f,onWindowResize:f=>events.resize=f,vibrateShort:()=>navigator.vibrate&&navigator.vibrate(18),reportEvent:()=>{},createOffscreenCanvas:()=>document.createElement('canvas'),getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),shareAppMessage:({title,query})=>{const target=new URL(location.href);target.search=query||''
+ const online=/^https?:$/.test(target.protocol)
+ const payload=online?{title,text:title,url:target.href}:{title,text:title}
+ if(!online&&query)return info('离线试玩不支持链接邀请')
+ if(navigator.share)navigator.share(payload).catch(()=>{});else if(online&&navigator.clipboard)navigator.clipboard.writeText(target.href).then(()=>info('已复制链接'),()=>info('请使用浏览器分享菜单'));else info(title)}}
 document.addEventListener('visibilitychange',()=>events[document.hidden?'hide':'show']?.({}))
 addEventListener('pagehide',()=>events.hide?.())
 addEventListener('pageshow',()=>events.show?.({}))
-addEventListener('orientationchange',()=>setTimeout(()=>location.reload(),300))
 window.module={};window.require=()=>window.module.exports
 function load(file,done){let script=document.createElement('script');script.src='./'+names[i]+'/client/'+file+'.js';script.onload=done;script.onerror=()=>info('请保留目录结构，检查本地脚本读取权限');document.body.append(script)}
 if([2,4].includes(i))load('rules',()=>load('game'));else load('game')
