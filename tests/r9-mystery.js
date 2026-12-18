@@ -57,33 +57,18 @@ for(let seed=1;seed<=8;seed++){
 }
 console.log('R9 救援：六份连贯卷宗、唯一解、读线门控、推演、续档与独立结局通过')
 
-// Independent arithmetic from displayed evidence, rather than trusting production truth flags.
+// Independent solver consumes only displayed clues and physical exhibit text (no answer flags).
 {
+ const {publicRescue,solveRescue}=require('./r10-story')
  const g=launch('未来的我正在求救'),signatures=new Set()
- const minutes=s=>{const [h,m]=s.split(':').map(Number);return h*60+m}
  for(let seed=0;seed<128;seed++){
-  const qs=JSON.parse(JSON.stringify(g.read('lighthouseCases('+seed+')')));const q=qs[0]
-  const start=minutes(q[1].match(/\d\d:\d\d/)[0])+3,close=minutes(q[2].match(/\d\d:\d\d/)[0])
-  const candidates=q[9].filter(t=>!q[3].includes(q[4][t.choice])&&start+Number(t.scene.match(/行程 (\d+) 分/)[1])<=close)
-  assert.equal(candidates.length,1);assert.equal(candidates[0].choice,q[5])
-  const signal=qs[1],arrived=minutes(signal[1].match(/\d\d:\d\d/)[0]),duration=Number(signal[2].match(/持续(\d+)分钟/)?.[1]||3),deadline=minutes(signal[3].match(/\d\d:\d\d/)[0])
-  const slots=signal[4].map(minutes).filter(m=>m>=arrived+2&&m+duration<=deadline)
-  assert.deepEqual(slots,[minutes(signal[4][signal[5]])])
-  const power=qs[2],rate=Number(power[1].match(/每分钟耗 (\d+) 格/)[1]),capacity=Number(power[2].match(/(\d+)公斤/)?.[1]||3)
-  const packs=power[9].filter(t=>{const m=t.scene.match(/(\d+) 格电，(\d+) 公斤/);return Number(m[1])>=rate*duration&&Number(m[2])<=capacity})
-  assert.deepEqual(packs.map(t=>t.choice),[power[5]])
-  const door=qs[3],code=door[1].match(/编号 (\d+)/)[1]
-  const doors=door[9].filter(t=>{const m=t.scene.match(/门牌 (\d+)，(\d+) 道/);return [...m[1]].reverse().join('')===code&&Number(m[2])===3})
-  assert.deepEqual(doors.map(t=>t.choice),[door[5]])
-  const sailing=qs[5],trip=Number(sailing[2].match(/需要 (\d+) 分钟/)[1]),cutoff=minutes(sailing[3].match(/\d\d:\d\d/)[0])
-  const departures=sailing[4].map(minutes).filter(t=>t+trip<=cutoff-1)
-  assert.deepEqual(departures,[minutes(sailing[4][sailing[5]])])
-  assert(qs.every(q=>q[9].filter(t=>t.matches.every(Boolean)).length===1))
-  signatures.add(q[4][q[5]]+'|'+signal[4][signal[5]]+'|'+power[9][power[5]].scene)
+  const qs=JSON.parse(JSON.stringify(g.read('lighthouseCases('+seed+')')))
+  qs.forEach((q,i)=>assert.equal(solveRescue(publicRescue(q),i),q[5]))
+  signatures.add(qs.map(q=>q[4][q[5]]).join('|'))
  }
- assert(signatures.size>=12,'seed must vary actual route and resource/time calculation, not only option labels')
+ assert(signatures.size>=12,'seed must vary the evidence and correct actions, not only labels')
 }
-console.log('R9 救援：128种子独立校时/行程/电量求解通过')
+console.log('R9 救援：128种子独立公开证据求解通过')
 
 // Seeded late-game fixture represents an existing new-run save; all interactions use visible buttons.
 for(const choice of ['粮','齿轮']){

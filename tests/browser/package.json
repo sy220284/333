@@ -2,9 +2,10 @@
   "name": "minigames-browser-smoke",
   "private": true,
   "scripts": {
-    "test": "npm run test:smoke && npm run test:r9",
+    "test": "npm run test:smoke && npm run test:r9 && npm run test:r10-social",
     "test:smoke": "node smoke.cjs",
-    "test:r9": "node r9.cjs"
+    "test:r9": "node r9.cjs",
+    "test:r10-social": "node r10-social.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.0"

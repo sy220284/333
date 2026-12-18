@@ -23,6 +23,9 @@ jobs:
           - suite: smoke
             width: ''
             name: 双入口触控与续档
+          - suite: r10-social
+            width: ''
+            name: R10公平交棒 · 双入口双尺寸
           - suite: r9
             width: '320'
             name: R9新玩法 · 320双入口

@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#e7a37b',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。单人和同机可在入口切换海边的一生 / 小城来信；在线房间沿用海边的一生。小城来信的支线开局抽定，续玩不重抽。走完 15 站，在本局记录回看早年选择的后果：经典篇六处，小城篇七处。'
+    help = '新同机 2 至 5 人，15 站分 5 棒，首次接棒优先；旧 6 人局可继续。单人由两位 AI 队友轮流接棒，也可指定队友。微信好友房抢棒，不保证每人都能接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。单人和同机可在入口切换海边的一生 / 小城来信；在线房间沿用海边的一生。小城来信的支线开局抽定，续玩不重抽。走完 15 站，在本局记录回看早年选择的后果：经典篇六处，小城篇七处。'
 
 const kraft='#e9d6af', pale='#f7e6c7', paperInk='#302a23', postDark='#233433',
     postEdge='#857256', postGold='#d9a667', oxblood='#8e4c43', postMetal='#a9c3a9'
@@ -395,6 +395,26 @@ function addCausalTrail(r) {
             effect.stage+'那站，你选了「'+effect.choice+'」。'
         ]),...S.history]
 }
+// 新同机桌优先把接力交给尚未作出任何决定的人。超时不消耗人生站数，
+// 下棒仍按已完成的选择记录分配；在线房、旧档与AI不参与此轮转。
+function localSeatChoices(r) {
+    const seats = Array.from({length:playerCount(r)},(_,i)=>i).filter(i=>i!==r.last)
+    if (S.localRotation!==1) return seats
+    const served = new Set(r.history.flatMap(line=>{
+        const picked = /^(\d+)号 · /.exec(line)
+        return picked?[Number(picked[1])-1]:[]
+    }))
+    const fresh = seats.filter(i=>!served.has(i))
+    return fresh.length?fresh:seats
+}
+function rotateLocalSeat(r, from, dir, seats=localSeatChoices(r)) {
+    const n=playerCount(r)
+    for(let jump=1;jump<n;jump++){
+        const i=(from+n+dir*jump)%n
+        if(seats.includes(i))return i
+    }
+    return from
+}
 function passed(op) {
     let r = S.state
     if (op==='move' || r.owner!==r.i || S.letter && (S.letter.round!==r.round || S.letter.step!==r.step)) delete S.letter
@@ -416,7 +436,7 @@ function passed(op) {
             (trail.length?trail.length+' 组人生回响 · 打开本局记录回看':'')+'\n'+tip)
     }
     if(S.solo){S.cover=false;S.user=0}
-    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % playerCount(r))
+    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser(rotateLocalSeat(r,S.user,1))
 }
 
 function optionEffects(r, choice, fallback) {
@@ -532,6 +552,7 @@ function panel(r) {
             postButton('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
             glyph('key', 52, 426, 12, dark)
             label(['这一站，轮到你替他做决定了', '六十秒，三次选择，手别抖', '人生不等人，顶多等你一分钟'][r.step % 3], 180, 472, 12, dim)
+            if(S.local && playerCount(r)>5)label('旧六人局 · 只有五棒，不一定人人轮到',180,500,13,pale,'center',280)
         }
     } else if (!remaining()) {
         label('一分钟到，胶片先停在这里', 180, 400, 12, '#ff5a4e')
@@ -644,6 +665,8 @@ function aiTurn(fast = false) {
 }
 function local(n) {
     S.local = rules.create(0);
+    if(S.solo)delete S.localRotation
+    else S.localRotation=1
     if(S.chapterChoice==='station')rules.openLocal(S.local,'station');
     for (let i = 1; i < n; i++) rules.act(S.local, i, {
         op: 'join'
@@ -738,7 +761,7 @@ function send(op,v,guess,fund) {
 function enter() {
     illustration();
     heading('选择玩法',271)
-    label('邮路编号 01—15 · 共同写完一生',180,294,12,postMetal,'center',324,true)
+    label('15 站 · 5 棒 · 共同写完一生',180,294,12,postMetal,'center',324,true)
     if (S.invitation) {
         bigCard('接受邀请并替换本局', '接过这根棒，续写他的人生', 380, () => {
             let id = S.invitation;
@@ -749,13 +772,13 @@ function enter() {
         bigCard('取消', '先让胶片停一停', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', '#8ecae6', 1)
         return
     }
-    const n=S.tableSize||seats
-    postButton('－',306,()=>{S.tableSize=n===2?6:n-1},18,58)
-    postButton('＋',306,()=>{S.tableSize=n===6?2:n+1},284,58)
+    const n=clamp(S.tableSize||seats,2,5)
+    postButton('－',306,()=>{S.tableSize=n===2?5:n-1},18,58)
+    postButton('＋',306,()=>{S.tableSize=n===5?2:n+1},284,58)
     label('同机人数   '+n+' 人',180,329,17,'#ffd166','center',184,true)
     bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
-    bigCard('同机传递 · ' + n + ' 人', '轮流拿手机，交棒时可选下一位', 435, () => local(n), 'phone', '#ffd166', 1)
-    bigCard('微信好友 · 创建房间', '发出邀请，好友可在线接棒', 490, () => send('create'), 'heart', '#8ecae6', 2)
+    bigCard('同机传递 · ' + n + ' 人', '15 站分 5 棒，优先没接过的人', 435, () => local(n), 'phone', '#ffd166', 1)
+    bigCard('微信好友 · 创建房间', '好友在线抢棒，不按席位轮流', 490, () => send('create'), 'heart', '#8ecae6', 2)
     postButton('本机篇章 · '+(S.chapterChoice==='station'?'小城来信':'海边的一生')+' ›',548,()=>{
         S.chapterChoice=S.chapterChoice==='station'?undefined:'station'
     },18,324,false,44)
@@ -828,12 +851,9 @@ function curtain() {
     c.restore()
     label('原封递交 · 仅接棒者打开',180,241,14,pale,'center',270,true)
     heading((resume?'请还给 ':'请交给 ')+(S.user+1)+' 号玩家',261)
-    if (!resume && n>2) {
-        const pick=d=>{
-            let next=(S.user+n+d)%n
-            if (next===r.last) next=(next+n+d)%n
-            switchUser(next)
-        }
+    const choices=resume?[]:localSeatChoices(r)
+    if (choices.length>1) {
+        const pick=d=>switchUser(rotateLocalSeat(r,S.user,d,choices))
         postButton('上一位',282,()=>pick(-1),14,79,false,48)
         postButton('下一位',282,()=>pick(1),267,79,false,48)
     }
@@ -842,8 +862,10 @@ function curtain() {
         if (resume && !remaining()) return send('read')
         S.cover=false
     },101,158,true,48)
-    label(resume?'本棒剩 '+remaining()+' 秒':n>2?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
-    label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',192)
+    label(resume?'本棒剩 '+remaining()+' 秒':choices.length>1?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
+    label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',230)
+    if (!resume && S.localRotation===1)label('优先还没做过选择的席位',180,415,13,pale,'center',275)
+    if (n>5)label('旧六人局 · 只有五棒，不一定人人轮到',180,443,13,pale,'center',280)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640

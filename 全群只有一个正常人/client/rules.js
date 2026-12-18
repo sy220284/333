@@ -76,9 +76,12 @@ const localStories = {
 const storyDeltas = [[2,-1,0],[0,2,-1],[-1,0,2]]
 function openLocal(r,id,seed=Math.floor(Math.random()*4294967296)) {
     if(r.phase!=='lobby'||r.round!==0||!localStories[id])throw Error('请在新局选情境')
-    r.story={version:1,id,seed:seed>>>0,a:[3,3,3],previous:'多数票推进故事 · 秘密任务仍各得1分'}
+    r.story={version:2,id,seed:seed>>>0,a:[3,3,3],previous:'多数票推进故事 · 秘密任务仍各得1分'}
 }
-function storyOf(r){return r.story?.version===1 && localStories[r.story.id] ? localStories[r.story.id] : null}
+function storyOf(r){return [1,2].includes(r.story?.version) && localStories[r.story.id] ? localStories[r.story.id] : null}
+function teamLocked(r){
+    return r.story.version===2 && (r.round>=5 || (r.round===4 && r.phase!=='vote'))
+}
 function prepareStory(r) {
     const spec=storyOf(r)
     if(!spec)return
@@ -94,7 +97,8 @@ function prepareStory(r) {
 function question(r){return storyOf(r)&&r.story.current || questions[r.deck[r.round]]}
 function settleStory(r,counts) {
     const spec=storyOf(r)
-    if(!spec)return
+    // 新局团队处境只结算常规五轮。旧存档的加赛仍按原规则。
+    if(!spec || r.story.version===2 && r.round>=5)return
     const max=Math.max(...counts),winners=counts.flatMap((n,i)=>n===max?[i]:[])
     if(!max)r.story.previous='无人投票 · 处境不变'
     else if(winners.length>1)r.story.previous='多数票并列 · 处境不变'
@@ -112,9 +116,14 @@ function sceneView(r) {
     const a=r.story.a
     const changes=d=>d.map((n,i)=>Math.max(0,Math.min(12,a[i]+n))-a[i]).flatMap((n,i)=>n?[spec.axes[i]+(n>0?'+':'')+n]:[]).join(' · ')
     const low=spec.axes.filter((_,i)=>a[i]<3)
+    const locked=teamLocked(r), newStory=r.story.version===2
+    const ending=!r.story.resolved?'未达成共识':Math.min(...a)>=(newStory?3:4)
+        ?(newStory?'共同结局 · 三面都守住':'共同结局 · 三面兼顾')
+        :spec.endings[a.indexOf(Math.max(...a))]
     return {id:r.story.id,title:spec.title,axes:spec.axes,a:a.slice(),previous:r.story.previous,
-        effects:(r.story.order||[0,1,2]).map(i=>'多数选中 → '+(changes(storyDeltas[i])||'处境已到边界')),
-        ending:r.phase==='end'?(!r.story.resolved?'未达成共识':Math.min(...a)>=4?'共同结局 · 三面兼顾':spec.endings[a.indexOf(Math.max(...a))])+(low.length?' · '+low.join('/')+'待补足':''):''}
+        ...(newStory?{teamLocked:locked}:{}),
+        effects:newStory && r.round>=5?[]:(r.story.order||[0,1,2]).map(i=>'多数选中 → '+(changes(storyDeltas[i])||'处境已到边界')),
+        ending:r.phase==='end'||locked?ending+(low.length?' · '+low.join('/')+'待补足':''):''}
 }
 
 function nickname(value,seat){

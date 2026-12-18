@@ -7,17 +7,18 @@ const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const actions = require('../home-actions')
 const titles = Object.keys(actions)
+const {publicRescue,solveRescue}=require('../r10-story')
 // Both real game seeds have two distinct valid warehouses with identical quantities.
 const townFixture = width => width===320?{seed:1125,answer:'坡顶运单'}:{seed:278,answer:'南仓运单'}
 
 function observe() {
- const p=window.r9Probe={labels:new Map(),ledgerNumbers:new Map(),painted:false}
+ const p=window.r9Probe={labels:new Map(),ledgerNumbers:new Map(),logicalRows:[],painted:false}
  const proto=CanvasRenderingContext2D.prototype,{fillText,drawImage}=proto
  proto.fillText=function(text,x,y,...rest){
   fillText.call(this,text,x,y,...rest)
   if(!this.canvas.isConnected)return
-  if(text===document.title){p.labels.clear();p.ledgerNumbers.clear()}
-  const t=String(text),pt=this.getTransform().transformPoint({x,y});p.labels.set(t,[pt.x,pt.y])
+  if(text===document.title){p.labels.clear();p.ledgerNumbers.clear();p.logicalRows=[]}
+  const t=String(text),pt=this.getTransform().transformPoint({x,y});p.labels.set(t,[pt.x,pt.y]);p.logicalRows.push({t,x,y})
   // Identical accounting text can be painted in distinct rows; retain both.
   if(t.startsWith('发出 '))p.ledgerNumbers.set(pt.y,t)
  }
@@ -121,20 +122,41 @@ async function patrol(page,tag){
  await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem(document.title+'@1')).end)
  assert((await saved(page)).end[0].includes('交接'))
 }
+async function visibleText(page,low,high){
+ return page.evaluate(({low,high})=>r9Probe.logicalRows.filter(r=>r.y>=low&&r.y<=high).map(r=>r.t).join(''),{low,high})
+}
+const compact=s=>s.replace(/\s/g,'')
 async function rescue(page,tag){
  const initial=await saved(page),book=initial.rescue
  assert.equal(book.length,6)
  for(let i=0;i<6;i++){
-  await tap(page,'白线');await tap(page,'灰线')
-  if(i===0){await tap(page,'推演台');await shot(page,tag+'-rescue-lab');await tap(page,'返回作答')}
-  if(i===2){const restored=await reload(page,'灰线');assert.equal(restored.rescueSeed,initial.rescueSeed);assert.deepEqual(restored.rescue,book);assert.equal(restored.seen,7)}
-  await tap(page,book[i][4][book[i][5]])
+  const expected=publicRescue(book[i]),visible={question:expected.question,lines:[],options:expected.options,exhibits:[]}
+  for(const [k,line] of ['蓝线','白线','灰线'].entries()){
+   await tap(page,line)
+   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(document.title+'@1')).k===k,k)
+   visible.lines.push(await visibleText(page,226,247))
+   assert.equal(compact(visible.lines[k]),compact(expected.lines[k]),'Full witness text is not visible at '+tag+' case '+(i+1)+' line '+k)
+  }
+  await tap(page,'推演台')
+  for(const [choice,option] of expected.options.entries()){
+   await tap(page,option)
+   await page.waitForFunction(c=>JSON.parse(localStorage.getItem(document.title+'@1')).lab.choice===c,choice)
+   const scene=(await visibleText(page,212,252)).replace(/^假设：/,'')
+   assert.equal(compact(scene),compact(expected.exhibits.find(x=>x.choice===choice).scene),'Complete physical evidence not visible')
+   visible.exhibits.push({choice,scene})
+  }
+  if(i===0)await shot(page,tag+'-rescue-lab')
+  if(i===2){const restored=await reload(page,'返回作答');assert.equal(restored.rescueSeed,initial.rescueSeed);assert.deepEqual(restored.rescue,book);assert.equal(restored.seen,7)}
+  await tap(page,'返回作答')
+  // Derive the answer from rendered witnesses and physical evidence, not stored answer flags.
+  await tap(page,visible.options[solveRescue(visible,i)])
   const after=await saved(page);assert.equal(after.i,i+1);assert.equal(after.hp,initial.hp)
  }
  await shot(page,tag+'-rescue-finale')
  await tap(page,tag.endsWith('320')?'点亮航标 · 给后来者引路':'保存录音 · 留下这次救援')
  assert((await saved(page)).end)
 }
+
 async function readLedger(page){
  await page.waitForFunction(()=>r9Probe.labels.has('钟楼卷三 · 冬粮复核'))
  return page.evaluate(()=>{
@@ -279,7 +301,12 @@ async function party(page,tag){
    await tap(page,q[1][seat===3?1:0])
   }
   const revealed=await saved(page)
-  assert(['reveal','end'].includes(revealed.state.phase));assert(revealed.state.scene.previous.includes(q[1][0]))
+  assert(['reveal','end'].includes(revealed.state.phase))
+  if(before.state.scene.teamLocked){
+   assert.deepEqual(revealed.state.scene.a,before.state.scene.a,'Individual tie-break changed locked team resources')
+   assert.equal(revealed.state.scene.ending,before.state.scene.ending,'Individual tie-break changed locked team ending')
+   assert.equal(revealed.state.scene.previous,before.state.scene.previous,'Individual tie-break replaced public-round result')
+  }else assert(revealed.state.scene.previous.includes(q[1][0]))
   if(!round)assert.notDeepEqual(revealed.state.scene.a,before.state.scene.a,'A majority decision must affect the scene')
   if(!round)await shot(page,tag+'-party-reveal')
   if(revealed.state.phase==='end'){assert(revealed.state.scene.ending);await tap(page,'查看最终结果');assert((await saved(page)).end);return}

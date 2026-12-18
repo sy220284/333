@@ -208,76 +208,129 @@ alternateStation[3]=branchQuestion('怎样接通东线的录音机？',[
     order=>[order[0]==='闩',order.indexOf('地')<order.indexOf('电'),new Set(order).size===3],
     order=>[...order].join(' → '),
     '找两个必须在前的动作，把它们合起来。','东线设备 · 通电前查接地','先解闩、再接地、末尾接电，录音机才会运作。')
-// 新卷存题面快照；种子只在开卷时使用，续档不会重抽证词或证物。
+// V2 的开卷生成器：先确定在案条件，再从选项中求出唯一路径；旧存档继续使用原题面。
+const RESCUE_VERSION = 2
 function lighthouseCases(seed) {
-    const draw=max=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*max)}
-    const n=draw(4),closed=draw(2),duration=2+draw(3),capacity=2+draw(2),base=22*60+draw(10),at=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
-    const routes=['旧栈桥','沿水渠','翻山径'],travel=[6,8,11],safe=1-closed
+    function draw(max) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        return Math.floor(seed / 4294967296 * max)
+    }
+    function shuffle(items) {
+        const a = items.slice()
+        for (let i=a.length-1;i>0;i--) {
+            const j=draw(i+1);
+            [a[i],a[j]]=[a[j],a[i]]
+        }
+        return a
+    }
+    const at = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+    const base = 22*60+draw(10)
+    const routes = ['旧栈桥','沿水渠','翻山径']
+    const closed=draw(3), slow=2+draw(3), trip=6+draw(4), near=draw(2)
+    const outside=trip+(draw(2)?-3:3)
+    const openTrips=shuffle([trip,outside])
+    const travel=routes.map((_,i)=>i===closed?trip+near:openTrips.shift())
+    const gateStart=base+trip-1, gateEnd=base+trip+1
     const rounds=[]
-    const add=(...args)=>{const q=branchQuestion(...args);rounds.push(q);return q}
-    add('走哪条路能赶到水闸？',[
-        '腕表慢三分钟，现在显示 '+at(base-3)+'。',
-        '水闸在 '+at(base+10)+' 关闭，到达不可晚于关闸。',
-        routes[closed]+'已封，别走。另两条路仍通。'
+    const add=(...args)=>{
+        const q=branchQuestion(...args)
+        rounds.push(q)
+        return q[5]
+    }
+    const route=add('走哪条路能赶到水闸？',[
+        '腕表慢'+slow+'分钟，显示 '+at(base-slow)+'。',
+        '闸口 '+at(gateStart)+'—'+at(gateEnd)+' 可通，不能在外等。',
+        routes[closed]+'已封，其余可通。'
     ],routes,travel.map((t,i)=>[t,i!==closed]),
-    ([travel,open])=>[travel>=0,base+travel<=base+10,open],
-    ([travel,open])=>'行程 '+travel+' 分，'+at(base+travel)+' 到达，'+(open?'通行':'封闭'),
-    '先校准慢表，再把每条行程加上去。','灯塔停电 · 潮水正淹进城',
-    routes[safe]+travel[safe]+'分钟到闸；'+routes[closed]+'封闭，山径赶不上。')
-    const arrival=base+travel[safe], start=arrival+2, end=start+duration
-    add('几点开始发送求救？',[
-        '从'+routes[safe]+'抵达 '+at(arrival)+'，架天线还需两分钟。',
-        '求救包持续'+duration+'分钟，中途不能断。',
-        '接收窗在 '+at(end)+' 关闭，最后一秒发完也有效。'
-    ],[at(start-1),at(start),at(start+1)],[start-1,start,start+1],
-    m=>[m>=arrival+2,m+duration<=end,m<=end],
-    m=>'从 '+at(m)+' 发到 '+at(m+duration),
-    '先算最早开播，再算最晚完播。','已确认 · '+routes[safe]+'到达水闸',
-    at(start)+' 开始，'+at(end)+' 恰好发完。')
-    const rate=3+n,need=rate*duration
-    add('带哪块电池去灯塔？',[
-        '求救持续'+duration+'分钟，每分钟耗 '+rate+' 格电。',
-        '绳梯只能带不超过'+capacity+'公斤的电池。',
-        '电池电量都可靠；只带一块，不可拆包。'
-    ],['轻型包','标准包','加厚包'],[[need-1,1],[need,capacity],[need+4,capacity+1]],
-    ([power,kg])=>[power>=need,kg<=capacity,true],
-    ([power,kg])=>power+' 格电，'+kg+' 公斤，可播 '+Math.floor(power/rate)+' 分钟',
-    '比较够不够播完整包，再核对负重。','已确认 · 求救发送窗口 '+at(start)+'—'+at(end),
-    '标准包 '+need+' 格刚够'+duration+'分钟，'+capacity+'公斤不超重。')
-    const shift=n+1,code=['427','538','649','750'][n],reverse=[...code].reverse().join('')
-    add('哪块牌属于避难仓？',[
-        '白线档案编号 '+code+'，现场门牌从右往左刻。',
-        '真门牌有三道压痕，翻刻品只有两道。',
-        '门牌只反转顺序，不把数字倒置。'
-    ],['甲牌','乙牌','丙牌'],[[code,3],[reverse,2],[reverse,3]],
-    ([id,marks])=>[[...id].reverse().join('')===code,marks===3,id.length===3],
-    ([id,marks])=>'门牌 '+id+'，'+marks+' 道压痕',
-    '倒读编号，再辨认压痕，缺一不可。','发信成功 · 回执指向 '+code+' 号避难仓',
-    '丙牌 '+reverse+' 倒读是 '+code+'，并有三道压痕。')
-    add('救援艇按哪条顺序接人？',[
-        '先去避难仓，拿到船用的通行钥匙。',
-        '北码头的人拿着绳梯，要先接他们再去灯塔。',
-        '三处各到一次，最后从灯塔出海。'
-    ],['仓→北→塔','北→仓→塔','仓→塔→北'],['仓北塔','北仓塔','仓塔北'],
-    order=>[order[0]==='仓',order.indexOf('北')<order.indexOf('塔'),order.endsWith('塔')],
-    order=>[...order].map(c=>({仓:'避难仓',北:'北码头',塔:'灯塔'})[c]).join(' → '),
-    '钥匙先拿，绳梯要早于登塔。','避难仓已确认 · 现在接通船长',
-    '先拿钥匙，再接绳梯，最后登塔接守灯人。')
-    const leave=base+25,pass=7+shift,deadline=leave+pass
-    add('最晚几点驶离灯塔？',[
-        '船已按仓、北、塔接齐所有人。',
-        '从灯塔驶过浅滩需要 '+pass+' 分钟。',
-        '潮位在 '+at(deadline)+' 封死浅滩；必须至少提前一分钟通过。'
-    ],[at(leave-1),at(leave),at(leave+1)],[leave-1,leave,leave+1],
-    m=>[true,m+pass<deadline,m>=leave-1],
-    m=>'在 '+at(m)+' 离塔，'+at(m+pass)+' 通过浅滩',
-    '封滩前还要留一分钟，不是压着封滩时刻。','接人顺序已核验 · 船上所有人已齐',
-    at(leave-1)+' 出发，'+at(deadline-1)+' 通过，恰留一分钟。')
+    ([t,open])=>[true,base+t>=gateStart&&base+t<=gateEnd,open],
+    ([t,open])=>'行程 '+t+' 分，校时后 '+at(base+t)+' 到达，'+(open?'通行':'封闭'),
+    '先校准慢表，再对照封路和开放窗口。','灯塔断电 · 请核对闸口地图',
+    '慢表补 '+slow+' 分，再加路程；既不能走封路，也不能早到或晚到。')
+
+    const arrival=base+travel[route], setup=1+draw(3), duration=2+draw(3)
+    const first=arrival+setup, sendStep=1+draw(2), sendRank=draw(3)
+    const close=first+duration+draw(sendStep)
+    const sendOpts=[0,1,2].map(i=>first+(i-sendRank)*sendStep)
+    const sent=add('几点开始发送求救？',[
+        '从'+routes[route]+'在 '+at(arrival)+' 到闸，架天线需 '+setup+' 分钟。',
+        '求救包连续发 '+duration+' 分钟。',
+        '收报窗 '+at(close)+' 关，准时发完有效。'
+    ],sendOpts.map(at),sendOpts,
+    m=>[m>=arrival+setup,m+duration<=close,true],
+    m=>'天线 '+at(first)+' 架好；从 '+at(m)+' 发到 '+at(m+duration),
+    '开播不能早于架好，播完不能晚于关窗。','已确认 · '+routes[route]+'抵达水闸',
+    '核对架好时刻与信号播完时刻，错过任一边都不行。')
+    const sending=sendOpts[sent]
+
+    // 先给出同一套有取舍的实物，再改变耗电/限重条件；不能靠“电量中位数”猜答案。
+    const stock=[0,1,2].map(i=>[(3+2*i)*duration+draw(duration),1+2*i])
+    const selectedStock=draw(3)
+    const rate=selectedStock ? Math.floor(stock[selectedStock-1][0]/duration)+1 : 2+draw(2)
+    const need=duration*rate, capacity=stock[selectedStock][1]+draw(2)
+    const batteries=['苇纹电池','岩纹电池','潮纹电池']
+    const supplies=shuffle(stock)
+    const power=add('带哪块电池去灯塔？',[
+        '连续发 '+duration+' 分钟，每分钟耗 '+rate+' 格电。',
+        '绳梯限重 '+capacity+' 公斤；只带一块。',
+        '三块都能供电；电池不能拆分。'
+    ],batteries,supplies,
+    ([charge,kg])=>[charge>=need,kg<=capacity,true],
+    ([charge,kg])=>charge+' 格电，'+kg+' 公斤；能播 '+Math.floor(charge/rate)+' 分钟',
+    '先乘出所需电量，再看看限重。','已确认 · 开播 '+at(sending)+'，完播 '+at(sending+duration),
+    '所需 '+need+' 格电；轻但电少、或电足却超重，都不能带。')
+
+    // 同一组门牌可在不同档案条件下分别成立，重复属性的交点不再必然是正牌。
+    const baseCode=['427','538','649','750'][draw(4)], reversed=[...baseCode].reverse().join('')
+    const platePool=[[baseCode,2],[baseCode,3],[reversed,2],[reversed,3]]
+    platePool.splice(draw(4),1)
+    const plates=shuffle(platePool),selectedPlate=draw(3),backwards=draw(2)===1
+    const [encoded,marks]=plates[selectedPlate]
+    const code=backwards?[...encoded].reverse().join(''):encoded
+    const plate=add('哪块牌属于避难仓？',[
+        '档案记号 '+code+'；门牌从'+(backwards?'右':'左')+'向'+(backwards?'左':'右')+'读。',
+        '正牌边缘有 '+marks+' 道压痕；翻刻件不符。',
+        '只改读的顺序，不翻转数字本身。'
+    ],['甲牌','乙牌','丙牌'],plates,
+    ([id,notches])=>[id===encoded,notches===marks,true],
+    ([id,notches])=>'按从左到右记为 '+id+'，有 '+notches+' 道压痕',
+    '编号方向与压痕都要对；推演台列出各牌细节。',
+    batteries[power]+'供电 · 收到'+code+'号避难仓回执',
+    '正确顺序读出 '+code+'，还必须有 '+marks+' 道压痕。')
+
+    const names=['避难仓','北码头','灯塔']
+    // 航线池先抽取，再由钥匙/绳梯所在地点确定目标；候选的首尾重复结构不能泄题。
+    const allItineraries=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]
+    const itineraries=shuffle(allItineraries).slice(0,3).sort((a,b)=>a.join('').localeCompare(b.join('')))
+    const [firstStop,secondStop,lastStop]=itineraries[draw(3)]
+    const short=['仓','北','塔']
+    const place=add('救援艇按哪条顺序接人？',[
+        '钥匙在'+names[firstStop]+'，拿到才能办理接人。',
+        '绳梯在'+names[secondStop]+'，最后到'+names[lastStop]+'接人时要用。',
+        '三处各靠岸一次，不可折返。'
+    ],itineraries.map(o=>o.map(i=>short[i]).join('→')),itineraries,
+    o=>[o[0]===firstStop,o.indexOf(secondStop)<o.indexOf(lastStop),new Set(o).size===3],
+    o=>o.map(i=>names[i]).join(' → '),
+    '钥匙必须先拿，绳梯必须早于最后一次接人。','已确认 · '+['甲牌','乙牌','丙牌'][plate]+'开启避难仓',
+    names[firstStop]+'取钥匙，'+names[secondStop]+'拿绳梯，再去'+names[lastStop]+'接人。')
+
+    const dock=itineraries[place][2], reach=sending+duration+9+draw(4)
+    const pass=[5,7,9][dock], leaveStep=1+draw(2), leaveRank=draw(3)
+    const deadline=reach+pass+1+draw(leaveStep)
+    const leaves=[0,1,2].map(i=>reach+(i-leaveRank)*leaveStep)
+    add('何时离岸才能驶过浅滩？',[
+        '在'+names[dock]+'接人，'+at(reach)+'才能全部登船。',
+        '从这里航行 '+pass+' 分钟才能过浅滩。',
+        at(deadline)+' 封滩；必须至少提前一分钟通过。'
+    ],leaves.map(at),leaves,
+    m=>[m>=reach,true,m+pass<deadline],
+    m=>'在 '+at(m)+' 离岸，'+at(m+pass)+' 通过浅滩',
+    '不能早于全员上船，也别卡着封滩时刻过。','最后一站 · '+names[dock],
+    '最早 '+at(reach)+' 离岸，最晚 '+at(deadline-pass-1)+'，才能把所有人带出去。')
     return rounds
 }
 function startRescue() {
     S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],active:true}
-    S.rescueSeed=rnd(0x100000000);S.rescue=lighthouseCases(S.rescueSeed)
+    S.rescueVersion=RESCUE_VERSION;S.rescueSeed=rnd(0x100000000);S.rescue=lighthouseCases(S.rescueSeed)
     log('灯塔救援：三线证词都可信，六次决策决定撤离路线。先读三线，再在推演台查物证。')
     save()
 }
@@ -662,9 +715,9 @@ function play() {
         illustration();
         endScene()
         if(S.rescue){
-            heading('船离开了黑暗的灯塔')
+            heading('救援艇驶进了夜色')
             const last=S.rescue[5],departure=last[4][last[5]]
-            paragraph(departure+'，最后一人踏上甲板。\n守灯人取出备用电芯：只够留下一件东西。',342)
+            paragraph(departure+'，救援艇载着所有人离岸。\n守灯人取出备用电芯：只够留下一件东西。',342)
             choices([
                 ['点亮航标 · 给后来者引路',()=>endGame('海上的路标','备用电芯留在浮标。下一艘船循着光穿过浅滩，你们留下的求救录音随旧电台沉入水中。\n六份卷宗记住了这条路。')],
                 ['保存录音 · 留下这次救援',()=>endGame('被听见的守灯人','备用电芯接到录音机。守灯人讲述了停电那晚的每一个名字。你们画下航线，让下一队人带着地图回来。')]

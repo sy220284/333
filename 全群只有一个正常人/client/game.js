@@ -1,8 +1,8 @@
 const title = "全群只有一个正常人"
 const accent = '#f1c36e',
     seats = 4,
-    intro = '五轮匿名投票，人人揣着秘密任务。\n到底谁在装正常，谁是真·显眼包？',
-    help = '同机 3 至 8 人轮流传递，开局前可调人数，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。每人领一张秘密任务卡，按卡上的小算盘投票，任务达成得一分，最后一席的下一位是 1 号。\n三分钟后可结算未完成投票，缺席不得分。揭晓分别公布参与人数、本轮最多票的选择和任务总积分，翻开全员任务。\n投票时只参考同题材已揭晓的旧票；默契派看下家，镜像派看上家。旧票说的是当时怎么选，不是本题答案。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。「积分走势」能看到每轮得失、追分和并列。同机可选经典题、荒岛一夜或深夜夜市。情境局多数票改变公共处境和下一轮题目，并列或无人投票时处境不变；个人秘密任务仍只得一分。每局选项顺序开局抽定，续玩不重抽。同机终轮可保留战绩同桌再战，优先新题。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
+    intro = '五轮暗投，人人揣着秘密任务。\n到底谁在装正常，谁是真·显眼包？',
+    help = '同机 3 至 8 人轮流传递，开局前可调人数，好友房支持 3 至 20 人，房主开始后锁定座位。\n整场每人能换一次任务，换牌后不能撤回。投票时，任务和选票只给本人看；揭晓后公布各席的任务和选票。每人按秘密任务投票，达成得一分。\n三分钟后可结算未完成投票，缺席不得分。揭晓分别公布参与人数、本轮最多票的选择和任务总积分，翻开全员任务。\n投票时只参考同题材已揭晓的旧票；默契派看下家，镜像派看上家。旧票说的是当时怎么选，不是本题答案。揭晓后点「换票试算」，能看自己和同桌的得分如何联动，不改真实票。「积分走势」能看到每轮得失、追分和并列。同机可选经典题、荒岛一夜或深夜夜市。新开的情境局中，多数票改变处境，五轮后定下共同结局；三项至少各有 3 点就是三面都守住。并列或无人投票时处境不变，加赛只计个人分。每局选项顺序开局抽定，续玩不重抽。同机终轮可保留战绩同桌再战，优先新题。揭晓三十秒后任一席可推进下一轮，好友自动同步，也可点击刷新。揭晓后在菜单的本局记录查看所有身份。'
 
 function fresh() {
     return {}
@@ -130,7 +130,7 @@ function paintGameArt(part,{y,h}) {
             cardBack(116,yy+10,85,104,-.28)
             cardBack(242,yy+13,85,104,.24)
             cardBack(180,yy,109,130)
-            label('匿名圆桌',180,yy+43,16,cream,'center',99,true)
+            label('暗投圆桌',180,yy+43,16,cream,'center',99,true)
         }
         return true
     }
@@ -524,8 +524,8 @@ function panel(r) {
                 local(n)
             },18,324,false,44)
             partyButton('开始五轮博弈',431,()=>send('start'),18,324,true)
-            label(r.scene?'多数票改写处境，任务积分各自争':'独立随机题，每人按秘密任务争分',180,498,14,accent)
-            label('整桌共用 3 分钟 · 投完自动遮屏',180,524,13,dim)
+            label(r.scene?'五轮定共同结局 · 个人任务各自计分':'独立随机题，每人按秘密任务争分',180,498,14,accent)
+            label('投前仅本人可见 · 揭晓后按席公开',180,524,13,dim)
             return
         }
         heading('已有 ' + r.scores.length + ' 人入座');
@@ -594,7 +594,7 @@ function panel(r) {
             if (fx.revealPage > 0) partyButton('上一组', 379, () => fx.revealPage--, 18, 90)
             label('席位 ' + (start + 1) + '–' + Math.min(n, start + seatsPerPage) + ' / ' + n, 180, 402, 13, dim)
             if (fx.revealPage < pages - 1) partyButton('下一组', 379, () => fx.revealPage++, 252, 90)
-        } else label(r.scene?r.scene.previous:'参加但没达成为 0 分 · 缺席记「—」',180,402,13,dim,'center',320)
+        } else label(r.scene?.teamLocked?r.scene.ending:r.scene?r.scene.previous:'参加但没达成为 0 分 · 缺席记「—」',180,402,13,dim,'center',320)
         if (rp > .82 && !fx[key + 'burst']) { setFx(key + 'burst'); burst(180, 242, '#ffd166', 22); sfx('good') }
         if (finalRound) partyButton('查看最终结果', 431, () => finishParty(r), 18, 324, true)
         else if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) partyButton('下一轮', 431, () => send('next'), 18, 324, true)
@@ -608,7 +608,8 @@ function panel(r) {
             ['全员记录', () => openPage('本局记录')]
         ],488)
         if(r.scene && !finalRound && r.round!==4)label(r.scene.axes.map((a,i)=>a+' '+r.scene.a[i]).join(' · '),180,546,14,accent)
-        if (r.round===4&&!finalRound)label('第一名并列 · 下一轮是加赛',180,546,14,accent,'center',320,true)
+        if (r.round===4&&!finalRound)label(r.scene?.teamLocked?'共同结局已定 · 加赛只计个人分':'第一名并列 · 下一轮是加赛',180,546,14,accent,'center',320,true)
+        if (pages>1 && r.scene?.teamLocked)label(r.scene.ending,180,611,13,cream,'center',320,true)
         if (finalRound && S.local) partyButton('保存战绩 · 同桌再战',548,()=>rematch(r))
         return
     }
@@ -635,8 +636,9 @@ function panel(r) {
     fullRing(306, 300, 15, 'rgba(255,249,236,.2)', 4)
     ringArc(306, 300, 15, left / 180, left <= 30 ? '#ff5a76' : accent, 4)
     label(String(left), 306, 300, 13, left <= 30 ? '#ff5a76' : ink, 'center', 28, true)
-    const tips = r.scene?{tip:r.scene.previous,options:r.scene.effects}:voteTips(r)
-    label(r.voted ? '还差 ' + (n-r.total) + ' 票揭晓' : tips.tip, 180, 324, 12, dim)
+    const extra = r.round>=5 && r.scene?.teamLocked
+    const tips = r.scene&&!extra?{tip:r.scene.previous,options:r.scene.effects}:voteTips(r)
+    label(r.voted ? '还差 ' + (n-r.total) + ' 票揭晓' : extra?'加赛只计个人分 · 不改变共同结局':tips.tip, 180, 324, 12, dim)
     if (!left) {
         label('时间到，没投票的自动缺席', 180, 360, 13, '#ff5a76')
         partyButton('结算本轮', 380, () => send('timeout'), 18, 324, true)
@@ -653,7 +655,10 @@ function panel(r) {
         label('已锁定', 0, 0, 19 * sp, '#57d977', 'center', 100, true); c.restore(); c.globalAlpha = 1
         paragraph('票已进箱，想反悔？门都没有。\n等其他人投完，马上翻牌揭晓。', 516)
     } else {
-        if(r.scene)label(r.scene.axes.map((a,i)=>a+' '+r.scene.a[i]).join(' · '),180,581,13,accent)
+        if(r.scene){
+            const axes = r.scene.axes.map((a,i)=>a+' '+r.scene.a[i]).join(' · ')
+            label(extra?r.scene.ending:axes+('teamLocked' in r.scene?' · 目标各3':''),180,581,13,accent)
+        }
         if(r.redraw)partyButton('换一次秘密任务 · 整场仅一次',515,()=>send('redraw'))
         r.q[1].forEach((s, i) => bigCard(s, tips.options[i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
     }
@@ -874,7 +879,7 @@ function curtain() {
         S.cover=false
     },72,216,true,48)
     label('已投 '+r.total+'/'+r.scores.length+' · 全桌剩 '+left+' 秒',180,356,15,left<=30?'#ffb09d':'#ffd166')
-    label(left?'其他人请转身，投票后自动遮屏':'未投票的席位本轮缺席',180,391,13,ink,'center',192)
+    label(left?'投完自动遮屏 · 揭晓按席公开':'未投票的席位本轮缺席',180,391,13,ink,'center',192)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640

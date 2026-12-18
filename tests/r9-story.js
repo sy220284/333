@@ -44,7 +44,7 @@ function notebook(){
     g.tap(180,412);g.tap(180,412)
     assert.equal(g.s.i,2)
     assert(g.line('旧物来信'),'visible invitation, not hidden-only gameplay')
-    const old=clone(g.s);g.tap(180,96);assert(g.line(island?'旧船':'相机'))
+    const old=clone(g.s);g.tap(180,96);assert(g.line(island?'小渡船':'相机'))
     g.tap(180,599);assert.deepEqual(clone(g.s),old,'closing invitation changes no resources')
     const before=g.s.a[0]
     g.tap(180,96);g.tap(180,458)

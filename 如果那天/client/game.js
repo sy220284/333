@@ -1,7 +1,7 @@
 const title = "如果那天"
 const accent = '#ffb986',
     intro = '一张车票，两种人生。\n今夜，把日记递给另一个你。',
-    help = '第三至第五站可打开旧物来信：每局旧物不同，修复花2至3积蓄，或转让得2至3。第八站起，修好的旧物可共用（自由−2、亲密+3，此人往后选第一项亲密再+1）或转让得6至8积蓄，来信写明本局价钱。旧物跟着人物换页；不处理也能写完人生。\n日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。点任一张照片可翻读因果边注：只展示已发生的后果，未写的旧事留一个站点。\n三项数值是积蓄、亲密和自由，左右对照着涨落。按钮右侧是两页净变化（蓄、亲、自）。积蓄不够用自由补，结算后亲密不足 2 再扣 1 自由。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
+    help = '第三至第五站可打开旧物来信：每局旧物不同，修复花2至3积蓄，或转让得2至3。第八站起，修好的旧物可共用（自由−2、亲密+3，往后实际用到旧物的选择可再得亲密）或转让得6至8积蓄，来信写明本局价钱。旧物跟着人物换页；不处理也能写完人生。\n日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。点任一张照片可翻读因果边注：只展示已发生的后果，未写的旧事留一个站点。\n三项数值是积蓄、亲密和自由，左右对照着涨落。按钮右侧是两页净变化（蓄、亲、自）。积蓄不够用自由补，结算后亲密不足 2 再扣 1 自由。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
 // —— 双线日记文案：每站题面（日记体）+ 选项 + 选项后果短文 ——
 const years = [
     [17, '十七岁。校报只剩最后一版，编辑在等我。', '把我的小说登上去', '替同桌登寻人启事', [0, 0, 3],
@@ -137,7 +137,8 @@ function fresh() {
         a: [5, 5, 5],
         b: [5, 5, 5],
         swap: 0,
-        storySeed: rnd(1000000)
+        storySeed: rnd(1000000),
+        promiseVersion: 2
     }
 }
 
@@ -169,6 +170,7 @@ function markStop() {
     S.stops = S.stops || {}
     S.stops[S.i] = {
         i: S.i, island: !!S.island, swap: S.swap, storySeed:S.storySeed||0,
+        promiseVersion: S.promiseVersion||1,
         letter: S.letter ? {...S.letter} : null, promise: S.promise ? {...S.promise} : null,
         a: S.a.slice(), b: S.b.slice(), path: S.path.slice(), history: S.history.slice()
     }
@@ -180,6 +182,7 @@ function rewrite(i) {
     S.stops = i === 9 ? {...S.replay} : {5: saved}
     Object.assign(S, saved, {
         active: true, a: saved.a.slice(), b: saved.b.slice(),
+        promiseVersion: saved.promiseVersion||1,
         letter: saved.letter ? {...saved.letter} : null, promise: saved.promise ? {...saved.promise} : null,
         path: saved.path.slice(), history: saved.history.slice()
     })
@@ -258,6 +261,8 @@ function oppositePath() {
     return (S.path || []).map(k => k == null ? null : 1-k)
 }
 function choiceAt(path,i) {
+    const used=promiseReceipt(path,i)
+    if(used)return used.action
     const base = (S.island ? island : years)[i]
     if (i === 9 && S.letter?.open) {
         if (path[S.letter.source] == null) return '回信的字迹已淡去'
@@ -288,7 +293,7 @@ function fork(path=S.path||[]){
  const idx=path[branch[0]],prior=(S.island?island:years)[branch[0]]
  const q=[base[0],...branch[1+idx]]
  q.memory=prior[0]+'岁那年，'+choiceAt(path,branch[0])
- return q
+ return promiseAction(q,path,idx)
 }
 function destiny(a,p){
  if(S.letter?.joined && Math.min(S.a[1],S.b[1]) >= 10) {
@@ -683,6 +688,8 @@ const echoNotes = [
 function entryAt(path, i) {
     const k = path?.[i]
     if (k == null) return ''
+    const used=promiseReceipt(path,i)
+    if(used)return used.receipt
     if (i === 9 && S.letter?.open) {
         if (path[S.letter.source] == null) return '回信的字迹已淡去。'
         const sender = path[S.letter.source] === S.letter.choice
@@ -702,7 +709,7 @@ function stepPage(before, change, postage = 0) {
 }
 // 旧物支线属于第一站的那个人；换页只换视角，重写会还原当时的约定。
 let promiseRead = null
-function promiseObject() { return S.island ? '旧船' : '相机' }
+function promiseObject() { return S.island ? (S.promiseVersion===2?'小渡船':'旧船') : '相机' }
 function promiseTerms() {
     const variant=S.promise?.variant ?? ((S.storySeed||0)%2)
     return {variant,cost:variant?3:2,immediate:variant?3:2,sale:variant?8:6}
@@ -728,7 +735,8 @@ function choosePromise(k) {
         if (!k) { page[2]-=2;page[1]+=3;S.promise.stage='shared' }
         else { page[0]+=terms.sale;S.promise.stage='sold' }
         log((owner==='a'?'这页':'另一页')+'兑现旧约 · '+(k?'转让'+promiseObject()+'，积蓄+'+terms.sale+'。':
-            (S.island?'旧船改成渡海课堂':'相机留给街坊照相馆')+'：自由−2、亲密+3；往后此人选第一项，亲密再+1。'))
+            (S.island?promiseObject()+'改成渡海课堂':'相机留给街坊照相馆')+
+             '：自由−2、亲密+3。'+(S.promiseVersion===2?'之后标有「旧约」的实际用途可再得1亲密。':'往后此人选第一项，亲密再+1。')))
     }
     promiseRead=null
     sfx('good')
@@ -741,7 +749,9 @@ function drawPromise() {
     const story=stage==='offer' ? (S.island?'修船师傅退休了，船坞里留下一条漏水的小船。':'照相馆关门了，老师问你要不要留下那台旧相机。') :
         stage==='ready' ? (S.island?'当年修好的船还在。岛上的孩子想借它去另一岸上课。':'修好的相机还在。街坊想请你把空屋改成照相馆。') :
         stage==='waiting' ? '旧物修好了。第八站，另一封来信会接上这个约定。' :
-        stage==='shared' ? '旧物有人共用了。此人往后选第一项，额外获得 1 亲密。' : '旧物已经转让。所得积蓄留在收信人的那页。'
+        stage==='shared' ? (S.promiseVersion===2
+             ? '旧物有人共用了。第九、十一站可遇见实际用途，选带「旧约」的一项才额外得 1 亲密。'
+             : '旧物有人共用了。此人往后选第一项，额外获得 1 亲密。') : '旧物已经转让。所得积蓄留在收信人的那页。'
     // 此页采用深底文字区，让通用 paragraph 的浅字保持对比。
     box(30,180,300,218,'#543e39',12)
     paragraph(story,211,266,16)
@@ -750,20 +760,54 @@ function drawPromise() {
         btn('修好留下 · 积蓄 −'+terms.cost,436,()=>choosePromise(0))
         btn('现在转让 · 积蓄 +'+terms.immediate,491,()=>choosePromise(1))
     } else if(stage==='ready') {
-        paragraph('共用：自由 −2、亲密 +3，往后选第一项亲密再 +1。转让：积蓄 +'+terms.sale+'。都只影响收信人。',289,266,14)
+        paragraph('共用：自由 −2、亲密 +3，'+(S.promiseVersion===2?'此后「旧约」用途亲密再 +1。':'往后选第一项亲密再 +1。')+
+            '转让：积蓄 +'+terms.sale+'。都只影响收信人。',289,266,14)
         btn('留给大家共用 · 兑现旧约',436,()=>choosePromise(0))
         btn('交给收藏者 · 积蓄 +'+terms.sale,491,()=>choosePromise(1))
     }
     btn('收好来信 · 返回日记',577,()=>{promiseRead=null},18,324,false,42)
 }
-function promiseBonus(change,choice,owner) {
-    const delta=change.slice()
-    if(S.promise?.stage==='shared' && promiseOwner()===owner && choice===0) delta[1]++
+// 语义 ID 随动作挂在题面上，不由按钮显示位置推断。只改原有分支中的相关行动，不加新站。
+const promiseUses = [
+    {
+        8:[['street-news',0,'辞职办报，拍下街坊','旧相机拍下街坊，照片登上他们办的小报。'],
+            ['reunite-partner',1,'带相机找回老伙伴','照相馆冲洗的新照片，让老搭档认出了工作室那扇窗。']],
+        10:[['film-hands',0,'用旧相机拍下她的手','那台旧相机留下了她开店以来的第一张特写。'],
+            ['keep-photo',1,'把街坊合影写进小说','旧相机拍下的合影，成了小说最后那一页。']]
+    },
+    {
+        8:[['open-box',1,'在小渡船上打开木盒','渡船带两家人在海上相聚，木盒终于当面打开。'],
+            ['ferry-class',0,'用小渡船接孩子上课','没处上课的孩子搭渡船来到书屋，教室坐满了。']],
+        10:[['ferry-keeper',1,'载下一任守塔人到岛上','新守塔人下了渡船，拿走钥匙，塔灯没有熄。'],
+            ['ferry-recording',0,'乘渡船循电缆找声音','渡船载着岛民去寻访旧电台，大家一起听见了那声报潮。']]
+    }
+]
+function promiseAction(q,path,branchChoice) {
+    if(S.promiseVersion!==2 || S.promise?.stage!=='shared' || path[0]!==S.promise.owner) return q
+    const use=promiseUses[+!!S.island][S.i]?.[branchChoice]
+    if(!use) return q
+    const [id,slot,action,receipt]=use
+    q[2+slot]=action
+    q.promiseActions={[slot]:{id,receipt}}
+    return q
+}
+// 只记下真正结算过的用途；晚些共用不会改写早年的边注。按人物身份跟随换页。
+function promiseReceipt(path,i) {
+    if(S.promiseVersion!==2 || path?.[0]!==S.promise?.owner)return
+    const used=S.promise?.receipts?.[i]
+    return used && used.choice===path?.[i] ? used : undefined
+}
+function promiseBonus(q,choice,owner) {
+    const delta=q[4+choice].slice()
+    if(S.promise?.stage==='shared' && promiseOwner()===owner) {
+        if(S.promiseVersion===2 ? Boolean(q.promiseActions?.[choice]) : choice===0) delta[1]++
+    }
     return delta
 }
 function pathsFor(k, q, other) {
     const letter = S.post && S.a[2] >= 2 && envelope()
-    return {letter, a:stepPage(S.a,promiseBonus(q[k+4],k,'a'),letter?2:0), b:stepPage(S.b,promiseBonus(other[5-k],1-k,'b'))}
+    return {letter, a:stepPage(S.a,promiseBonus(q,k,'a'),letter?2:0),
+        b:stepPage(S.b,promiseBonus(other,1-k,'b')), useA:q.promiseActions?.[k], useB:other.promiseActions?.[1-k]}
 }
 function pageDelta(before,after) {
     return after.map((v,i) => {
@@ -773,9 +817,15 @@ function pageDelta(before,after) {
 }
 function go(k) {
     let q = fork(),other=fork(oppositePath());
-    const {letter,a,b} = pathsFor(k,q,other)
+    const {letter,a,b,useA,useB} = pathsFor(k,q,other)
     S.path = S.path || [];
     S.path.push(k);
+    if(useA||useB) {
+        const use=useA||useB,choice=useA?k:1-k
+        // 用不可变新记录保存，避免后续用途污染第六/十站的回放快照。
+        S.promise={...S.promise,receipts:{...S.promise.receipts,
+            [S.i]:{...use,choice,action:(useA?q:other)[2+choice]}}}
+    }
     S.i++;
     prevA = S.a.slice();
     prevB = S.b.slice();
@@ -798,6 +848,7 @@ function go(k) {
     burst(94, 164, 'rgba(255,185,134,.50)', 12);
     burst(266, 164, 'rgba(207,216,236,.45)', 12);
     log(q[0]+'岁 · '+q[2+k]+'：'+mine+'\n另一页：'+other[3-k]+'。'+theirs)
+    if(useA||useB) log('旧约 · '+(useA?'这页：':'另一页：')+(useA||useB).receipt+' · 亲密 +1')
     markStop()
     if (S.i === years.length) {
         until = 0;
@@ -875,7 +926,8 @@ function play() {
         const gain = q[k + 4].indexOf(Math.max(...q[k + 4]))
         btn('', y, () => go(k), 18, 324, false);
         line(218,y+6,218,y+39,'rgba(225,190,178,.33)',1)
-        if (q.sender == null) statIcon(40,y+23,11,gain)
+        if (result.useA || result.useB) label('旧约',40,y+23,12,accent,'center',36,true)
+        else if (q.sender == null) statIcon(40,y+23,11,gain)
         else label(q.sender === (k===0) ? '赴约' : '告别',40,y+23,13,accent,'center',36,true)
         label(q[k+2], 61, y+14, 15, ink, 'left', 159, true)
         label('另一页·'+other[3-k], 61, y+33, 12.5, dim, 'left', 159)
