@@ -217,11 +217,12 @@ async function town(page,tag){
 async function diary(page,tag){
  await logicalTap(page,180,412);await logicalTap(page,180,412)
  assert.equal((await saved(page)).i,2)
- await tap(page,await matching(page,'旧物来信 · '));await shot(page,tag+'-diary-letter')
+ const letter=await matching(page,'旧物来信 · ')
+ await tap(page,letter);await shot(page,tag+'-diary-letter')
  const label=await matching(page,'修好留下 · 积蓄 −'),cost=Number(label.split('−')[1]),before=await saved(page)
  await tap(page,label)
  const accepted=await saved(page);assert.equal(accepted.promise.stage,'waiting');assert.equal(accepted.a[0],before.a[0]-cost)
- const resumed=await reload(page,'旧物的去处');assert.deepEqual(resumed.promise,accepted.promise);assert.equal(resumed.storySeed,accepted.storySeed)
+ const resumed=await reload(page,letter.replace('旧物来信','已修好'));assert.deepEqual(resumed.promise,accepted.promise);assert.equal(resumed.storySeed,accepted.storySeed)
  for(let n=0;n<8&&(await saved(page)).i<7;n++){const old=(await saved(page)).i;await logicalTap(page,180,412);assert.equal((await saved(page)).i,old+1,'Diary first choice did not advance')}
  assert.equal((await saved(page)).i,7)
  await tap(page,await matching(page,'旧约待兑现 · '));await shot(page,tag+'-diary-payoff')
