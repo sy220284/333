@@ -137,7 +137,7 @@ async function rescue(page,tag){
    visible.lines.push(await visibleText(page,226,247))
    assert.equal(compact(visible.lines[k]),compact(expected.lines[k]),'Full witness text is not visible at '+tag+' case '+(i+1)+' line '+k)
   }
-  await tap(page,'推演台')
+  await tap(page,['查路线图','查时刻表','查电池','查门牌','查航线','查时刻表'][i])
   for(const [choice,option] of expected.options.entries()){
    await tap(page,option)
    await page.waitForFunction(c=>JSON.parse(localStorage.getItem(document.title+'@1')).lab.choice===c,choice)
@@ -217,14 +217,15 @@ async function town(page,tag){
 async function diary(page,tag){
  await logicalTap(page,180,412);await logicalTap(page,180,412)
  assert.equal((await saved(page)).i,2)
- await tap(page,'旧物来信');await shot(page,tag+'-diary-letter')
+ const letter=await matching(page,'旧物来信 · ')
+ await tap(page,letter);await shot(page,tag+'-diary-letter')
  const label=await matching(page,'修好留下 · 积蓄 −'),cost=Number(label.split('−')[1]),before=await saved(page)
  await tap(page,label)
  const accepted=await saved(page);assert.equal(accepted.promise.stage,'waiting');assert.equal(accepted.a[0],before.a[0]-cost)
- const resumed=await reload(page,'旧物的去处');assert.deepEqual(resumed.promise,accepted.promise);assert.equal(resumed.storySeed,accepted.storySeed)
+ const resumed=await reload(page,letter.replace('旧物来信','已修好'));assert.deepEqual(resumed.promise,accepted.promise);assert.equal(resumed.storySeed,accepted.storySeed)
  for(let n=0;n<8&&(await saved(page)).i<7;n++){const old=(await saved(page)).i;await logicalTap(page,180,412);assert.equal((await saved(page)).i,old+1,'Diary first choice did not advance')}
  assert.equal((await saved(page)).i,7)
- await tap(page,'旧约待兑现');await shot(page,tag+'-diary-payoff')
+ await tap(page,await matching(page,'旧约待兑现 · '));await shot(page,tag+'-diary-payoff')
  const due=await saved(page);await tap(page,'留给大家共用 · 兑现旧约')
  const after=await saved(page);assert.equal(after.promise.stage,'shared');assert.equal(after.a[1],due.a[1]+3);assert.equal(after.a[2],due.a[2]-2)
  for(let n=0;n<12&&!(await saved(page)).end;n++)await logicalTap(page,180,412)

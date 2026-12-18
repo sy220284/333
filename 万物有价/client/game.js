@@ -123,6 +123,19 @@ function counterHint() {
 }
 // 只有主动连放才返寿。预览和结账共用判断，不抽取本槌暗价。
 function passBonus() { return S.night && S.skips === 1 ? 3 : 0 }
+function auctionEnding() {
+    const acquired = S.wins.map(i=>lotAt(i)[0]);
+    const names = acquired.length
+        ? '带走「' + acquired.slice(0,2).join('」「') + '」' + (acquired.length>2 ? '等 ' + acquired.length + ' 件。' : '。')
+        : '这场没有买下拍品。';
+    const net = (S.night ? 68 : 80) - S.life;
+    const years = net > 0 ? '净用 ' + net + ' 年' : net < 0 ? '净返 ' + -net + ' 年' : '余寿没有净变化';
+    // 老局可没有前几槌的独立账单；此时只呈现有依据的藏品、净寿命和剩余寿命。
+    const passed = S.ledger?.length === S.i && S.ledger.every((e,i)=>e.i===i)
+        ? S.ledger.filter(e=>e.bid===0).length : null;
+    const trade = years + '，余 ' + S.life + ' 年' + (passed == null ? '。' : ' · 主动放弃 ' + passed + ' 件。');
+    return [names,trade,'每项成交款与返寿，见本局记录。'].join('\n');
+}
 function bid(b) {
     const before = S.life, i = S.i;
     let q = cur(),
@@ -192,8 +205,7 @@ function bid(b) {
     else if (res === 'lose') burst(-4096, 212, '#9aa7bd', 10)
     delete S.buyer
     if (++S.i === 10 || S.life < 2) return finish(Math.min(...S.a) >= 12 && S.life >= 10 ? (S.night?'午夜收藏家':'圆满人生') : S.wins.length ? '珍藏有价' : '守时人',
-        (Math.min(...S.a) >= 12 && S.life >= 10 ? '槌声落定，你抱着满怀的故事走出拍卖行——爱、创造与见识一样不少，余生还长。' : S.wins.length ? '没能集齐圆满，却带走了几件真正想要的东西。拍卖行关灯时，你还在笑。' : '十件拍品擦肩而过，你的寿命几乎原封不动。只是夜里偶尔会想：那件东西，现在归谁了？')
-        + '\n成交 ' + S.wins.length + ' 件，还剩 ' + S.life + ' 年。爱情、创造、见识分别为 ' + S.a.join(' / ') + '。\n' + S.last)
+        auctionEnding())
     S.bid = Math.min(S.life - 1, 7)
 }
 
@@ -1185,6 +1197,8 @@ function shareText() {
 
 function render() {
     buttons = [];
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1196,9 +1210,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1237,8 +1254,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],

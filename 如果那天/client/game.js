@@ -797,6 +797,16 @@ function promiseReceipt(path,i) {
     const used=S.promise?.receipts?.[i]
     return used && used.choice===path?.[i] ? used : undefined
 }
+// 顶栏只呈现刚结算的实际用途。由原始人物与已落笔的选择对上收据，换页和重写无需写额外状态。
+function drawPromiseReceipt() {
+    const i=S.i-1
+    const own=promiseReceipt(S.path,i), used=own || promiseReceipt(oppositePath(),i)
+    if (!used) return
+    box(14,5,251,44,'#f5e4ce',11)
+    box(20,14,3,26,own?'#ad5a37':'#5d718e',1.5)
+    label((own?'这页':'另一页')+' · 旧约已兑现 · 亲密 +1',31,17,12.5,'#614330','left',224,true)
+    label(used.action,31,35,15,'#3e2930','left',224,true)
+}
 function promiseBonus(q,choice,owner) {
     const delta=q[4+choice].slice()
     if(S.promise?.stage==='shared' && promiseOwner()===owner) {
@@ -906,6 +916,7 @@ function drawMargins() {
 function play() {
     if (promiseRead?.run===S) return drawPromise()
     if (marginRead?.run===S) return drawMargins()
+    drawPromiseReceipt()
     if (!S.i && lastChoice >= 0) clearPage()
     if (!booted) {
         booted = true;
@@ -986,8 +997,8 @@ function play() {
         }
     }
     if (promiseAvailable() || S.promise) {
-        const name=promiseStage()==='ready'?'旧约待兑现':promiseStage()==='offer'?'旧物来信':promiseStage()==='shared'?'旧物共用中':'旧物的去处'
-        btn(name,76,()=>{promiseRead={run:S}},118,124,false,40)
+        const status={offer:'旧物来信',waiting:'已修好',ready:'旧约待兑现',shared:'已共用',sold:'已转让'}
+        btn(status[promiseStage()]+' · '+promiseObject(),76,()=>{promiseRead={run:S}},110,140,false,40)
     }
     if (S.i === 9 && S.letter) {
         btn(S.letter.open ? '合上回信 · 回到原题' : '拆开回信 · ' + gift(S.letter)[0], 558, () => {
@@ -1574,6 +1585,8 @@ function shareText() {
 
 function render() {
     buttons = [];
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1585,9 +1598,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1626,8 +1642,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],

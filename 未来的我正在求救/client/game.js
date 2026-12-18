@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。新卷《灯塔救援》把校时、赶路、发送窗口、电池负重和撤离顺序连成一条救援链。三线证词都可信，接齐三线后作答；物证细节可免费到推演台看。新卷的题面开局保存，重进不会换题。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。新卷《灯塔救援》把校时、赶路、发送窗口、电池负重和撤离顺序连成一条救援链。三线证词都可信，接齐三线后点「查路线图」「查电池」等入口免费核对物证；已查数量会保留，查阅不扣信号。新卷的题面开局保存，重进不会换题。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -331,7 +331,7 @@ function lighthouseCases(seed) {
 function startRescue() {
     S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],active:true}
     S.rescueVersion=RESCUE_VERSION;S.rescueSeed=rnd(0x100000000);S.rescue=lighthouseCases(S.rescueSeed)
-    log('灯塔救援：三线证词都可信，六次决策决定撤离路线。先读三线，再在推演台查物证。')
+    log('灯塔救援：三线证词都可信，六次决策决定撤离路线。先读三线，再点查阅入口核对物证。')
     save()
 }
 
@@ -421,8 +421,50 @@ function channelTrace(k,x,y,w,amp,phase) {
     c.stroke(); c.restore()
 }
 
+// 救援的结尾用同一张可复用海图构图，不再让咖啡馆承接海上撤离。
+function rescueArt({x,y,w,h}) {
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    const night=c.createLinearGradient(0,0,0,190)
+    night.addColorStop(0,'#101d36');night.addColorStop(.6,'#24465d');night.addColorStop(1,'#0d2335')
+    c.fillStyle=night;c.fillRect(0,0,360,190)
+    for(let i=0;i<19;i++)dot(18+(i*67)%333,16+(i*23)%68,i%4===0?1.2:.6,'#bcd2dc')
+    dot(283,35,13,'#bed4d4');dot(288,31,12,'#1a3147')
+    poly([0,115,32,106,48,116,83,102,112,113,136,105,161,118,360,113,360,190,0,190],'#163a4e')
+    for(let j=0;j<7;j++) {
+        const y=119+j*10
+        for(let k=0;k<5;k++){const x=11+k*79+Math.sin(T*.5+j)*4;line(x,y,x+38-j*2,y,'#386274',.9)}
+    }
+    poly([0,154,36,132,85,130,125,158,95,177,0,184],'#152b38')
+    poly([42,133,50,48,69,48,80,133],'#c0d5d2')
+    poly([61,48,69,48,80,133,66,133],'#7899a4')
+    box(46,42,29,9,'#9fb8ba',2);box(49,26,23,17,'#365569',2)
+    poly([46,27,60,15,76,27],'#1e3448')
+    const interrupted=S.end?.[0]==='信号中断',recording=S.end?.[0]==='被听见的守灯人',beacon=S.end?.[0]==='海上的路标'
+    box(54,30,12,9,interrupted?'#456070':'#ffe2a0',2)
+    if(!interrupted&&!recording)poly([64,32,244,62,249,8,64,38],'rgba(255,219,139,.17)')
+    box(55,112,14,21,'#233b4b',3)
+    for(let i=0;i<3;i++)box(57,58+i*17,7,8,'#e2c997',2)
+    // 船与航标只反映叙事选择，不读取试题答案或消耗玩法随机数。
+    if(!interrupted) {
+        c.save();c.translate(244+Math.sin(T*.3)*3,135+Math.sin(T*.8)*1.4)
+        poly([-50,0,45,0,34,15,-32,15],'#abc7cb');poly([-43,3,39,3,33,8,-35,8],'#446b7c')
+        box(-26,-23,42,23,'#7799a4',3);box(-21,-18,12,10,'#ffe0a1',2);box(-5,-18,12,10,'#ffe0a1',2)
+        line(-2,-24,-2,-43,'#c6d6d5',2);line(-2,-41,19,-36,'#87b7c4',2)
+        for(const px of [22,31]){dot(px,-10,3,'#e8cba7');box(px-3,-7,6,7,'#234457',2)}
+        if(recording){box(-22,-32,28,12,'#152c42',2);for(let k=0;k<5;k++)line(-17+k*4,-27,-17+k*4,-23-k%3,'#a9e4e5',1.4)}
+        c.restore()
+        for(let j=0;j<3;j++)line(194-j*9,153+j*4,270+j*11,153+j*4,'#6b929d',1)
+    }
+    box(148,149,7,18,'#648e9a',2);poly([139,168,163,168,158,175,144,175],'#81a5ad')
+    dot(151.5,147,beacon?5:3,beacon?'#ffe19a':'#a0bfbd')
+    if(beacon)for(let j=0;j<4;j++)line(147-j*5,178+j*3,157+j*5,178+j*3,'#ccbd83',1.4)
+    const fade=c.createLinearGradient(0,160,0,190);fade.addColorStop(0,'rgba(13,35,53,0)');fade.addColorStop(1,dark);box(0,160,360,30,fade)
+    c.restore()
+}
+
 function paintGameArt(part,{x,y,w,h}) {
     if(!['scene','home','result'].includes(part))return
+    if(S.rescue && (part==='result' || (part==='scene' && S.i===6))){rescueArt({x,y,w,h});return true}
     const end=part==='result', cy=y+h-(part==='home'?38:21)
     const panel=c.createLinearGradient(0,cy-32,0,cy+17)
     panel.addColorStop(0,'rgba(8,18,39,0)');panel.addColorStop(1,dark)
@@ -604,6 +646,21 @@ const checks = [
     ]
 ]
 
+// 展示物证的入口直接说清能查什么；查阅状态不参与判题。
+function rescueEvidence() {
+    return ['路线图','时刻表','电池','门牌','航线','时刻表'][S.i] || '物证'
+}
+function evidenceMask() {
+    const lab=S.lab
+    if(!lab)return 0
+    const seen=Number.isInteger(lab.inspected)?lab.inspected&7:0
+    return seen | (Number.isInteger(lab.choice)&&lab.choice>=0&&lab.choice<3?1<<lab.choice:0)
+}
+function evidenceStatus() {
+    const mask=evidenceMask()
+    return '已查 '+[0,1,2].filter(i=>mask&(1<<i)).length+'/3'
+}
+
 function openLab(q) {
     if (S.seen !== 7) {
         selectLine([0,1,2].find(i => !(S.seen & (1 << i))))
@@ -622,12 +679,13 @@ function showLab(q) {
     const lab = S.lab, choice = lab.choice, selected = choice >= 0
     const possible = q[9] ? q[9].filter(t => t.choice === choice) : []
     const trial = possible[lab.way]
-    heading('推演台 · 卷宗 ' + (S.i+1), 74)
+    heading((S.rescue?rescueEvidence():'推演台') + ' · 卷宗 ' + (S.i+1), 74)
     label(q[0], 180, 109, 17, ink, 'center', 318, true)
     S.order[S.i].forEach((id, pos) => {
-        btn(q[4][id], 139, () => {lab.choice = id; lab.way = 0}, 18+110*pos, 104, id === choice)
+        btn(q[4][id], 139, () => {if(S.rescue)lab.inspected=evidenceMask()|(1<<id);lab.choice = id; lab.way = 0}, 18+110*pos, 104, id === choice)
     })
-    const note = !selected ? '选一个假设，看看三条线怎么说。' :
+    if(S.rescue)label(evidenceStatus()+' · 点上方项目查细节',180,195,13,accent)
+    const note = !selected ? (S.rescue?'逐项查阅，再与三条证词核对。':'选一个假设，看看三条线怎么说。') :
         trial ? '假设：' + trial.scene : S.city ? '假设：' + q[4][choice] :
         '试算：' + checks[S.train ? 1 : 0][S.i](q[4][choice], choice)
     const wide = possible.length < 2, w = wide ? 310 : 200
@@ -756,13 +814,15 @@ function play() {
     dispatch(q)
     board(q)
     label(q[0], 18, 356, 18, ink, 'left', 224, true)
-    btn(S.seen === 7 ? '推演台' : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
+    btn(S.seen === 7 ? (S.rescue?'查'+rescueEvidence():'推演台') : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
     const hintP = vAnim('hintfx', 700)
     // 旧旁路档可能购买了主卷提示。按已获得的等级显示新题提示，不重扣信号或改写记录。
-    const hint = S.hint && !S.city && S.edition === 1 && (S.i === 2 || S.i === 3)
+    const rawHint = S.hint && !S.city && S.edition === 1 && (S.i === 2 || S.i === 3)
         ? (S.hintLv === 1 ? weakHint(q) : '强信号：' + q[6]) : S.hint
+    // 冻结题面和旧存档保留原文，只让救援提示指向当前实际入口。
+    const hint = S.rescue && rawHint ? rawHint.replace(/推演台/g,'「查'+rescueEvidence()+'」') : rawHint
     if (hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    const guide = S.rescue ? (S.seen===7?'三线都可信 · 可到推演台查物证细节':'先接通三线，再决定救援行动') : S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
+    const guide = S.rescue ? (S.seen===7?evidenceStatus()+' · 点「查'+rescueEvidence()+'」免费核对':'先接通三线，再决定救援行动') : S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
         q===alternateChapters[2] ? (S.seen===7 ? '点推演台，查三张底片的时间和框色' : '接通三线后，去推演台查底片细节') :
         S.seen===7 ? '可直接作答，也可免费试算' : '切换三线核对证词 · 误判扣 1 格信号'
     label(hint || guide,180,395,13.5,hint?'#ffe9b0':S.hp<=1?'#ffab98':dim)
@@ -1363,6 +1423,8 @@ function shareText() {
 
 function render() {
     buttons = [];
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1374,9 +1436,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1415,8 +1480,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],

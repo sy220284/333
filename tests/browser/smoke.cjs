@@ -51,7 +51,9 @@ async function saved(page) {
 
 async function rotate(page, viewport) {
     const origin = await page.evaluate(() => performance.timeOrigin)
-    for (const size of [{ width: 844, height: 390 }, viewport]) {
+    const landscape = { width: viewport.height, height: viewport.width }
+    const notice = page.locator('#rotate-tip')
+    for (const [size, showTip] of [[landscape, true], [viewport, false]]) {
         await page.setViewportSize(size)
         await page.waitForFunction(({ width, height }) => {
             const canvas = document.querySelector('canvas')
@@ -59,13 +61,23 @@ async function rotate(page, viewport) {
                 canvas.height === height * devicePixelRatio && probe.labels.has('继续游戏')
         }, size)
         assert.equal(await page.evaluate(() => performance.timeOrigin), origin, '转屏触发重载')
+        assert.equal(await notice.isVisible(), showTip, '横屏时才应在游玩页提示竖屏')
+        if (showTip) {
+            assert.match(await notice.innerText(), /竖屏/)
+            assert.equal(await notice.evaluate(el => getComputedStyle(el).pointerEvents), 'none', '横屏提示不应吞触控')
+            const back = await page.locator('#back').boundingBox()
+            const tip = await notice.boundingBox()
+            assert(tip.x >= back.x + back.width, '横屏提示覆盖返回入口')
+        }
         await tap(page, '继续游戏')
         await tap(page, '菜单')
     }
 }
 
 async function checkReturn(page, filter) {
+    const selected = page.locator('#' + filter + '[aria-pressed="true"]')
     await page.locator('#' + filter).tap()
+    await selected.waitFor()
     const selection = await page.locator('main a:visible').allTextContents()
     const tile = page.locator('main a:visible').last()
     await tile.scrollIntoViewIfNeeded()
@@ -73,7 +85,7 @@ async function checkReturn(page, filter) {
     await tile.tap()
     await page.waitForFunction(() => probe.labels.has(document.title))
     await page.locator('#back').tap()
-    await page.locator('#' + filter).waitFor()
+    await selected.waitFor()
     assert.equal(await page.locator('nav [aria-pressed=true]').getAttribute('id'), filter, '回大厅时筛选被清空')
     assert.deepEqual(await page.locator('main a:visible').allTextContents(), selection)
     await page.waitForFunction(y => Math.abs(scrollY - y) < 2, top)
@@ -210,6 +222,9 @@ async function run(browser, entry, viewport) {
         await page.goto(pathToFileURL(path.resolve(__dirname, '../..', entry)).href)
         const visible = page.locator('main a:visible')
         assert.equal(await visible.count(), 10)
+        await page.setViewportSize({ width: viewport.height, height: viewport.width })
+        assert.equal(await page.locator('#rotate-tip').isVisible(), false, '大厅不应显示游玩旋转提示')
+        await page.setViewportSize(viewport)
         assert(await page.locator('#playing').isDisabled(), '空档不应打开空列表')
         await page.locator('#daily').tap()
         assert.equal(await visible.count(), 3)

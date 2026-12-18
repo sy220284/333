@@ -49,7 +49,7 @@ for(let seed=1;seed<=8;seed++){
   const previous=g.s.i;g.tap(180,438);assert.equal(g.s.i,previous,'未读三线不能抢答救援卷')
   g.tap(182,300);g.tap(292,300)
   if(i===2){g.resume();assert.equal(JSON.stringify(g.s.rescue),original);assert.equal(g.s.seen,7)}
-  g.press('推演台');g.tap(70,162);assert(g.has('假设'));g.press('返回作答')
+  g.press(['查路线图','查时刻表','查电池','查门牌','查航线','查时刻表'][i]);g.tap(70,162);assert(g.has('假设'));g.press('返回作答')
   g.tap(180,438+55*g.s.order[i].indexOf(q[5]));assert.equal(g.s.i,i+1)
  }
  assert(g.has('灯塔'));g.tap(180,455+55*(seed%2));assert(g.s.end);assert.equal(g.s.hp,4);assert.equal(g.s.end[0],seed%2?'被听见的守灯人':'海上的路标')

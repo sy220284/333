@@ -489,6 +489,24 @@ function fundingCard(r,letter,offer,next,on,modern) {
     }
 }
 
+// 本机把常用交棒与可选玩法分开；选项只留在本席草稿，截止时刻沿用本棒。
+function quickHandoff(r,letter,offer,modern) {
+    filmStrip(r,r.step)
+    postPaper(18,110,324,338,'#263a36',8)
+    label('第 '+(r.step+1)+' / 15 站 · 交给下一棒',180,137,14,dim)
+    waxEnvelope(120,170,120,78,false)
+    dot(180,220,8,oxblood)
+    heading('这站选好了',282)
+    label('「'+copyOf(r)[1+letter.v]+'」',180,322,18,pale,'center',294,true)
+    if (offer) label('直交后积蓄 '+(offer.cash+Number(modern))+(letter.fund?' · 不含托付':''),180,358,16,postGold)
+    label('本棒剩 '+remaining()+' 秒',180,403,14,remaining()<=10?'#ffae89':dim)
+    postButton('返回修改选择',459,()=>{if(!busy)delete S.letter},70,220,false,40)
+    postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v),18,324,true)
+    postButton(letter.fund?'更多交棒选项 · 有托付草稿':'更多交棒选项 · 预测 / 托付',574,()=>{
+        if(!busy)letter.options=true
+    },18,324,false,40)
+}
+
 function choiceTitle(r,cp,v) {
     if (r.gaps && r.wish) {
         const gap=r.gaps[v], axis=statMeta[r.wish[1]][0]
@@ -504,6 +522,12 @@ function panel(r) {
     const letter=S.letter
     if(letter && (letter.round!==r.round||letter.step!==r.step||letter.seat!==r.i||r.owner!==r.i||!r.upcoming||!remaining()))delete S.letter
     const offer=S.letter && r.offers?.[letter.v]
+    const modern=r.letterMode===2 && letter?.letterMode===2
+    if (S.letter && S.local && !S.room && !(letter.options??Boolean(letter.fund||letter.bot))) {
+        floats.length=0
+        quickHandoff(r,letter,offer,modern)
+        return true
+    }
     if (!offer) {
         lifeScene(r)
         statCards(r)
@@ -513,7 +537,6 @@ function panel(r) {
         floats.length = 0
         const next=copyOf({q:r.upcoming})
         const fund=!!(offer && offer.cash>=2 && letter.fund)
-        const modern=r.letterMode===2 && letter.letterMode===2
         if (offer) fundingCard(r,letter,offer,next,fund,modern)
         heading('猜猜下一位怎么选',317)
         if (S.solo) {
@@ -533,8 +556,9 @@ function panel(r) {
             hit(18,y,324,46,()=>send('move',letter.v,j,fund))
         }
         postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
-        postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
+        postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 112, S.room ? 194 : 230, false, 40)
         if (S.room) postButton('刷新进度', 573, () => send('read'), 222, 120, false, 40)
+        else postButton('收起选项',573,()=>{if(!busy)letter.options=false},18,86,false,40)
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
@@ -1441,6 +1465,8 @@ function shareText() {
 
 function render() {
     buttons = [];
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1452,9 +1478,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1493,8 +1522,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],

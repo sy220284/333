@@ -469,8 +469,17 @@ function finishMyth(a,b) {
         '群星航路': '最后一把火点亮了观星台。他们终于在星图上找到了彼此的家。',
         '双星文明': '两千年后，两岸灯火在海峡上连成一串星。芦汀的芦苇与燧原的火，写进了同一部神话。'
     }
+    const kept = S.kept || 0, lands = a[1]+'/'+b[1]
+    const missed = [!alive?'两族未共同存活':'',kept<3?'守约 '+kept+'/3':'',know<15?'知识 '+know+'/15':''].filter(Boolean)
+    const reason = {
+        '海上遗迹': '未达成：'+missed.join('、'),
+        '两岸长青': '联祷 3/3 · 两岸林 '+lands+'（各需 6）',
+        '白羽神国': '信仰 '+faith+'/24 · 白羽结盟',
+        '群星航路': '知识 '+know+'/55 · 星路开启',
+        '双星文明': '两族存活 · 守约 '+kept+'/3 · 知识 '+know+'/15'
+    }
     until = 0
-    finish(end, '守约 ' + (S.kept || 0) + '/5（需 3） · 知识 ' + know + '/15。\n' + story[end] +
+    finish(end, reason[end] + '。\n' + story[end] +
         '\n人口 ' + (a[0] + b[0]) + '，信仰 ' + faith + '，两岸林 ' + S.tribes.map(t=>t[1]).join('/') +
         '。\n海路通航 '+(S.voyages||[]).filter(v=>v.result==='arrived').length+'/2。\n完成联祷 ' + (S.rites?.length || 0) + '/3 种。\n' + S.event)
 }
@@ -679,7 +688,7 @@ function miracleRow(j,y) {
         74,y+33,13,plan.danger?col:ink,'left',257)
 }
 // 祈愿只看顺序和余下的世纪数。给出紧迫程度，不代施法、不改变进度。
-function prayerCue() {
+function prayerCue(compact) {
     const queue = prayer(), done = S.promised || 0
     const steps = 4-S.i%4, need = queue.length-done
     const marks = queue.map(([k,j],i)=>(i<done?'✓':'')+'西东'[k]+'岸'+'雨火鸭'[j]).join(' → ')
@@ -698,10 +707,16 @@ function prayerCue() {
         cue = S.k===shore ? '步步必应' : '先切'+'西东'[shore]+'岸'
     }
     const detail = lost || need>steps ? cue : marks+(cue?' · '+cue:'')
-    label('祈愿剩 '+steps+' 步 · '+detail,180,382,14,urgent?'#ffb39a':accent,'center',326,true)
+    if (compact && urgent) {
+        box(18,371,324,23,'#57392f',6)
+        label(lost || need>steps ? cue : cue+' · '+marks,180,382,16,'#ffe3c4','center',308,true)
+    } else {
+        label('祈愿剩 '+steps+' 步 · '+detail,180,382,14,urgent?'#ffb39a':accent,'center',326,true)
+    }
 }
 function play() {
     if(voyageRead?.run===S) return drawVoyage()
+    const compact = W <= 350
     sky(['#2b4a6b', '#3a5a7a', '#54486e', '#1d2f4a'][S.i % 4]);
     art();
     S.tribes.forEach((t, i) => {
@@ -716,22 +731,26 @@ function play() {
         label(tr.name, px + 8, 267, 13, sel ? accent : dim, 'left', 88, true)
         label('人口 ' + t[0], px + 148, 267, 13, ink, 'right', 44, true)
         ;[['林', t[1], 15, '#7fd8b0'], ['知', t[2], 22, '#ffe29a'], ['信', t[3], 15, '#ffb3d9']].forEach(([n, v, mx, col], r) => {
-            label(n, px + 12, 284 + r * 12, 11, dim, 'center', 20)
-            gBar(px + 24, 280 + r * 12, 104, v / mx, col)
-            label(String(v), px + 146, 284 + r * 12, 11, col, 'right', 24, true)
+            const danger = compact && r===0 && t[0]>0 && v<3
+            const tint = danger?'#ffbf9b':col
+            label(n, px + 12, 284 + r * 12, danger?13:11, danger?tint:dim, 'center', 20,danger)
+            gBar(px + 24, 280 + r * 12, 104, v / mx, tint)
+            label(String(v), px + 146, 284 + r * 12, danger?13:11, tint, 'right', 24, true)
         })
     })
     if (S.council) return council()
     const side = S.k ? '东岸' : '西岸'
     heading(S.pledge ? side+'联祷 · 选神迹用 1 印' : '第 '+(S.i+1)+' / 20 世纪 · 施法'+side,336)
     label(omen(),180,361,13,(S.i+1)%3===0?accent:dim,'center',328)
-    prayerCue()
+    prayerCue(compact)
     let know=S.tribes[0][2]+S.tribes[1][2],faith=S.tribes[0][3]+S.tribes[1][3]
     const both = S.tribes.every(t => t[0] > 0)
     label('通关 · ' + (both ? '两族存活' : '已有部族消亡') + ' · 守约 ' + (S.kept || 0) + '/3 · 知识 ' + know + '/15',
         180, 403, 13, both ? ink : '#ffb198', 'center', 326, true)
     const charter = charterLine()
-    label(charter || (S.pledge ? '可选 · 集齐三祷且两岸林各达 6 → 两岸长青' :
+    const lowForest = compact && !S.pledge ? S.tribes.map(([people,forest],i)=>people&&forest<3?'西东'[i]+'岸林 '+forest:'').filter(Boolean) : []
+    if (lowForest.length) label(lowForest.join('、')+' · 饥荒风险',180,423,15,'#ffccb2','center',326,true)
+    else label(charter || (S.pledge ? '可选 · 集齐三祷且两岸林各达 6 → 两岸长青' :
         '可选 · 白羽神国 信仰 ' + faith + '/24 · 群星航路 知识 ' + know + '/55'),
         180,422,12,charter?accent:dim,'center',326)
     ;[459, 514, 569].forEach((cy, i) => {
@@ -1326,6 +1345,8 @@ function shareText() {
 
 function render() {
     buttons = [];
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1337,9 +1358,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1378,8 +1402,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],

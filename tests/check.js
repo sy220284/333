@@ -129,6 +129,7 @@ function run(name, i, mode="经典") {
                    assert(!s.cover&&s.user===0)
                    if(r.owner>0||r.owner<0&&r.last===0){now+=1000;f();break}
                 }
+                if(s.letter&&!s.cover&&!s.letter.options){tap(594);break}
                 tap(s.cover ? 304 : r.owner < 0 ? 420 : 424);
                 break
             case 6:
