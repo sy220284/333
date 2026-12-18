@@ -132,6 +132,7 @@ function letterScoring() {
     const modern=boot(relay)
     modern.tap(437);modern.tap(405)
     for(let i=0;i<4;i++) modern.tap(425)
+    modern.tap(594)
     assert(modern.has('稳妥直交')&&modern.has('未猜中不加分'))
     modern.tap(545)
     assert.equal(modern.s.state.direct,1)
@@ -324,6 +325,7 @@ function handoffBalances() {
         const g=boot(relay)
         g.tap(437);g.tap(455)
         for(let i=0;i<4;i++) g.tap(425)
+        g.tap(594)
         const before=copy(g.s.state)
         assert.equal(before.a[0],11)
         assert(g.has('坐船去远方看看')&&g.has('封存预测 · 租带院子的房子'),'交棒页应沿用两位玩家看到的选择原文')
@@ -339,6 +341,7 @@ function handoffBalances() {
     }
     const draft=boot(relay)
     draft.tap(437);draft.tap(455);draft.tap(425);draft.tap(425);draft.tap(480);draft.tap(425)
+    draft.tap(594)
     assert(draft.has('积蓄不足 2')&&draft.has('封存后积蓄 1')&&draft.has('直交后积蓄 2'))
     draft.tap(206)
     assert(!draft.s.letter.fund,'直交奖励不能提前用于托付')

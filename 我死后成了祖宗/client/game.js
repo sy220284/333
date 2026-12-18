@@ -698,11 +698,16 @@ function buildCommission(next,job,notes) {
 function drawCommission() {
     const offer=commissionOffer()
     box(16,308,328,318,'#291f23',14)
-    heading('乡约工程 · '+offer.name,340)
-    paragraph('两代各做一次'+offer.jobs.map(j=>jobs[j]).join('、')+'，让两种本领接上。',374,302,15)
-    label('开工先付 '+offer.cost+' 家产 · 两代内完成',180,418,14,ink)
-    label('落成返 '+offer.reward+' 家产，声望+4、香火+2',180,442,14,accent)
-    label('未完工退2家产；托梦改行仍可能不听劝',180,466,13,dim)
+    heading('乡约工程 · '+offer.name,329)
+    label('先付 '+offer.cost+' 家产 · 两代各做一次'+offer.jobs.map(j=>jobs[j]).join('、'),180,354,14,ink,'center',300)
+    label('落成返 '+offer.reward+' 家产，声望+4、香火+2；未成退2',180,375,13.5,accent,'center',304)
+    label('本代候选 · 下代人选未定',180,400,13.5,ink,'center',300,true)
+    S.kids.forEach((k,i)=>{
+        const fits=offer.jobs.includes(k.t)
+        label(k.name+' · 顺志'+jobs[k.t]+(crafts[k.skill]?' · '+crafts[k.skill][0]:''),34,420+i*17,13,ink,'left',184)
+        label(fits?'可接一项':'需托梦改行',326,420+i*17,12.5,fits?accent:dim,'right',102)
+    })
+    label('托梦改行可能不听劝',180,474,12.5,dim,'center',300)
     btn('出资开工 · 家产 −'+offer.cost,490,()=>acceptCommission())
     btn('先不接 · 回到家议',570,()=>{commissionRead=null})
 }
@@ -747,6 +752,16 @@ function ledgerLine(plan, labelText) {
     const s = plan.next
     return (plan.lost ? '失宅·' : '') + labelText + ' '+household(s)+' 望'+s.r+' 香'+s.f
 }
+function drawSuccessionReceipt() {
+    const settled=S.succession
+    if (!settled || settled.generation!==S.i || !jobs[settled.job]) return
+    const natural = settled.asked == null, outcome = natural ? '顺志：'+jobs[settled.job] :
+        '托梦：'+jobs[settled.asked]+'  →  '+(settled.accepted?'听劝 · 改行':'未听劝 · 仍')+jobs[settled.job]
+    box(14,5,251,44,'#f3e7ce',11)
+    box(20,14,3,26,settled.accepted===false?'#a56247':'#62724a',1.5)
+    label('第'+settled.generation+'代 · '+settled.name,31,17,12.5,'#66513a','left',224,true)
+    label(outcome,31,35,14,'#3b2b26','left',224,true)
+}
 function dream(j) {
     let k = S.kids[S.sel],
         cost = j === 3 || j === k.t ? 0 : 2;
@@ -758,6 +773,8 @@ function dream(j) {
     const job = obeyed&&cost ? j : k.t
     const plan = obeyed&&offer ? offer : refuse
     Object.assign(S,plan.next)
+    // 记真实结算而非预览；不从表情、概率或风味台词反推原因。
+    S.succession={generation:S.i+1,name:k.name,asked:cost?j:null,accepted:cost?obeyed:null,job}
     plan.notes.forEach(log)
     if (S.chain === 3) burst(254,153,'rgba(248,206,120,.48)',26)
     let line = cost ? (obeyed ? obeyLines[S.i % 3] : disobeyLines[(S.i + S.sel) % 4]) : '没等到托梦，他自己拿了主意。';
@@ -806,6 +823,7 @@ function play() {
         setFx('cards');
         setFx('weather')
     }
+    drawSuccessionReceipt();
     drawScene();
     drawRes();
     if(commissionRead?.run===S && S.offer) return drawCommission()
@@ -1451,6 +1469,8 @@ function shareText() {
 
 function render() {
     buttons = [];
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1462,9 +1482,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1503,8 +1526,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],

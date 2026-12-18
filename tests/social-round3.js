@@ -133,6 +133,7 @@ function relayUI() {
         const g = boot(relay)
         g.tap(437);g.tap(solo?404:455);g.tap(425)
         g.tap(425);g.tap(425);g.tap(425)
+        g.tap(594) // 展开可选的预测与托付
         assert(g.labels.some(t=>t.includes('托付 2 积蓄')))
         assert(!g.labels.some(t=>/^(积蓄|亲情|梦想) [+-]\d/.test(t)), '上一站的飘字不能挡住新托付卡')
         const cash = g.s.state.a[0]
@@ -146,7 +147,7 @@ function relayUI() {
         assert(!g.s.letter)
         g.tap(425)
         assert(!g.s.letter.fund)
-        g.tap(206);g.tap(545)
+        g.tap(594);g.tap(206);g.tap(545)
         assert.equal(g.s.state.a[0],8,'新版跳过预测返还 1 积蓄，已托付金额不变')
         assert.equal(g.s.state.fund.choice,0)
         assert(!g.s.state.waiting)

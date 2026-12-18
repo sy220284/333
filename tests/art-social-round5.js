@@ -84,6 +84,7 @@ function relayArt(){
     assert(g.has('邮路'))
     g.tap(455);g.tap(425)
     for (let i=0;i<3;i++)g.tap(425)
+    g.tap(594)
     assert(g.has('下一棒') && g.has('封存预测'))
     g.tap(425)
     assert(g.s.cover&&g.s.state.waiting)

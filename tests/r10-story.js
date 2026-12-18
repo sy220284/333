@@ -131,7 +131,7 @@ function checkRescueTouches() {
     for(let i=0;i<6;i++) {
       const answer=solveRescue(publicRescue(book[i]),i)
       g.tap(180,438);assert.equal(g.s.i,i,'unread witnesses must block answering')
-      g.press('白线');g.press('灰线');g.press('推演台')
+      g.press('白线');g.press('灰线');g.press(['查路线图','查时刻表','查电池','查门牌','查航线','查时刻表'][i])
       for(let pos=0;pos<3;pos++) {g.tap(70+110*pos,162);assert(g.has('假设'))}
       const snapshot=copy(g.s);g.resume();assert.deepEqual(copy(g.s),snapshot,'cold resume must preserve hints, evidence and open lab')
       g.press('返回作答')

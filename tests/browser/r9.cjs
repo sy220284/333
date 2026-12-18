@@ -137,7 +137,7 @@ async function rescue(page,tag){
    visible.lines.push(await visibleText(page,226,247))
    assert.equal(compact(visible.lines[k]),compact(expected.lines[k]),'Full witness text is not visible at '+tag+' case '+(i+1)+' line '+k)
   }
-  await tap(page,'推演台')
+  await tap(page,['查路线图','查时刻表','查电池','查门牌','查航线','查时刻表'][i])
   for(const [choice,option] of expected.options.entries()){
    await tap(page,option)
    await page.waitForFunction(c=>JSON.parse(localStorage.getItem(document.title+'@1')).lab.choice===c,choice)
