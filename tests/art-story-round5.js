@@ -63,7 +63,7 @@ assert.deepEqual(copy(diary.s.end),end)
 diary.paint("result")
 assert(diary.line('卷末留存') || diary.line('两页合订'))
 diary.tap(545,266)
-assert(diary.line('开始游戏'))
+assert(diary.line('翻开第一篇日记'))
 
 const family = launch('我死后成了祖宗',0)
 family.tap(438)

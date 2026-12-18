@@ -59,7 +59,7 @@ for(const load of [true,false]){
         for(const app of [a,b])setScreen(app,part)
         const before=a.snap(), after=b.snap()
         const expected={
-            home:[['hook','home',0,0,360,244]],
+            home:[['hook','home',0,0,360,190]],
             scene:[['hook','scene',0,70,360,190]],
             result:[['hook','result',0,57,360,190],['hook','resultBody',14,254,332,210]]
         }[part]

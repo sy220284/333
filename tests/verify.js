@@ -25,6 +25,7 @@ try{
  }
  run('tests/preview.js',temp)
  same('试玩.html')
+ run('tests/home-onboarding.js')
  run('tests/check.js')
  run('tests/cloud.js')
  run('tests/rooms.js')

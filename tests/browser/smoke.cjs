@@ -5,6 +5,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright')
 
+const homeActions = require('../home-actions')
 const titles = ['如果那天', '谁偷了我的时间', '全群只有一个正常人', '我死后成了祖宗', '借我一分钟',
     '消失的第13层', '万物有价', '今天轮到你当神', '未来的我正在求救', '你画的它活了']
 const small = { width: 320, height: 568 }
@@ -220,9 +221,9 @@ async function run(browser, entry, viewport) {
             const tile = page.locator('main a[href="#' + (i + 1) + '"]')
             assert((await tile.textContent()).includes(title), '卡片错位：' + title)
             await tile.tap()
-            await page.waitForFunction(name => document.title === name && probe.painted &&
-                probe.labels.has(name) && probe.labels.has('开始游戏'), title)
-            await tap(page, '开始游戏')
+            await page.waitForFunction(({name, action}) => document.title === name && probe.painted &&
+                probe.labels.has(name) && probe.labels.has(action), {name: title, action: homeActions[title]})
+            await tap(page, homeActions[title])
             assert.equal((await saved(page)).active, true, title + ' 未开局')
             await tap(page, '菜单')
             if (i === 0) await rotate(page, viewport)

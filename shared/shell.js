@@ -519,13 +519,37 @@ function illustration(y=57,h=190,part='scene'){
  c.globalAlpha=1
  artLayer(y,h)
 }
+// 首屏只交代当前这一局和第一步；详细规则仍按需查看，不插入教学弹窗。
+const homeGuides = {
+ '如果那天':['翻开第一篇日记','用选择写出两种人生','读这一页，选一个你想走的方向'],
+ '谁偷了我的时间':['接管钟楼小镇','养活小镇，查出时间窃贼','先看粮食，再点麦田安排生产'],
+ '全群只有一个正常人':['选择人数与玩法','按秘密任务投票，五轮争分','准备三人，选同机传递试一局'],
+ '我死后成了祖宗':['挑选第一代继承人','守住旧宅，传承十二代','先看志向，再点一位继承人'],
+ '借我一分钟':['选择接力方式','接力做选择，共写一个人生','一个人就选单人接力'],
+ '消失的第13层':['先记住这间展厅','找出异常，平安走过十二站','先记住陈设，再开门找变化'],
+ '万物有价':['查看第一件拍品','用寿命换取值得的人生','先看收益，再调报价或放弃'],
+ '今天轮到你当神':['照看两岸部族','让两族一起活过二十世纪','点一岸选部族，再选下方神迹'],
+ '未来的我正在求救':['接通第一条求救','交叉核对证词，改写未来','依次接通蓝、白、灰三条线'],
+ '你画的它活了':['画出你的选手','让你的涂鸦跑完三条赛道','在纸上按住画一笔，松手看它醒来']
+}
 function home(){
- illustration(0,244,'home')
- label(title,180,241,29,ink,'center',334,true)
- label(genre,180,282,13,accent)
- paragraph(intro,322)
- if(S.paused) label('已保存进度  ·  '+(S.history[0]||'旅程刚刚开始'),180,384,13,dim,'center',299)
- btn(S.paused?'继续本局':'开始游戏',413,()=>{if(!S.paused&&title==='谁偷了我的时间')S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
+ const guide=homeGuides[title]
+ illustration(0,190,'home')
+ label(title,180,208,28,ink,'center',328,true)
+ label(genre,180,240,14,accent)
+ if(S.paused){
+  box(18,266,324,126,shade,18)
+  label('上次停在这里',36,290,14,accent,'left',288,true)
+  wrap(S.history[0]||'旅程刚刚开始',286,17).slice(0,3).forEach((l,i)=>label(l,36,319+i*23,17,ink,'left',288))
+ }else{
+  label('这一局的目标',180,269,13,dim)
+  label(guide[1],180,294,18,ink,'center',324,true)
+  box(18,313,324,53,shade,12)
+  box(18,326,3,27,accent,1)
+  label('先做这一步',33,328,12,accent,'left',294,true)
+  label(guide[2],33,350,15,ink,'left',294)
+ }
+ btn(S.paused?'继续本局':guide[0],413,()=>{if(!S.paused&&title==='谁偷了我的时间')S.time=Date.now();S.active=true;S.paused=false;track('start');save()},18,324,true,54)
  row([['玩法说明',()=>openPage('玩法说明')],['结局收藏  '+(S.album||[]).length,()=>openPage('结局收藏')]],480)
  if(S.paused)row([['本局记录',()=>openPage('本局记录')],['重新开始',()=>openPage('重新开始')]],538)
  else if(typeof extras==='function') extras()

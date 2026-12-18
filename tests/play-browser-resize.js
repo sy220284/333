@@ -1,3 +1,4 @@
+const homeActions = require('./home-actions')
 
 function verifyBrowser(entry, read, assert) {
     const store = new Map()
@@ -76,6 +77,7 @@ function verifyBrowser(entry, read, assert) {
     }
     const menu=open('')
     assert.strictEqual(menu.cards.length,10,'合集应有 10 个入口')
+    assert(menu.cards.every(card=>card.children.some(child=>child.tag==='p'&&child.textContent.length>8)),'每款游戏必须有直接解释玩法的卡片文案')
     // 从实际生成的合集卡片出发，核对跳转、存档键、重入及菜单，不只检查第一款。
     const names=new Set(menu.cards.map(card=>card.textContent))
     assert.equal(names.size,10,'合集有重复名称')
@@ -107,7 +109,7 @@ function verifyBrowser(entry, read, assert) {
         const first=open(card.href)
         assert.equal(first.title,name,'路由与卡片名称不符：'+name)
         assert(first.shown(name),'标题与卡片名称不符：'+name)
-        first.tap('开始游戏')
+        first.tap(homeActions[name])
         assert(first.state().active,'开局未保存：'+name)
         first.advance(-3600000)
         first.advance(100)
@@ -122,7 +124,7 @@ function verifyBrowser(entry, read, assert) {
     }
     const game=open(menu.cards[0].href)
     assert.strictEqual(game.canvas.style.width,'320px')
-    game.tap('开始游戏')
+    game.tap(homeActions[game.title])
     assert(game.state().active,'窄屏点击应该进入对局')
     game.tap('菜单')
     assert(game.shown('继续游戏'),'打开的暂停菜单应可见')
@@ -150,14 +152,14 @@ function verifyBrowser(entry, read, assert) {
     resumed.tap('菜单')
     resumed.tap('重新开始')
     resumed.tap('确定重开')
-    assert(resumed.shown('开始游戏'),'确认重开后回到新局入口')
+    assert(resumed.shown(homeActions[resumed.title]),'确认重开后回到新局入口')
 
     // 兼容旧键和部分损坏的公共字段，不重置仍然可玩的游戏数据。
     const old={...resumed.state(),clears:null,album:['旧结局',null,2],record:5,end:'中断的结局',history:['保留的旧选择',{}]}
     store.set('如果那天@1',JSON.stringify(old))
     const recovered=open(collection.cards[0].href)
-    assert(recovered.shown('开始游戏'),'坏掉的结局字段不应阻止读档')
-    recovered.tap('开始游戏')
+    assert(recovered.shown(homeActions[recovered.title]),'坏掉的结局字段不应阻止读档')
+    recovered.tap(homeActions[recovered.title])
     const repaired=recovered.state()
     assert(JSON.stringify(repaired.album)===JSON.stringify(['旧结局']),'合法收藏仍然可用')
     assert(JSON.stringify(repaired.history)===JSON.stringify(['保留的旧选择']),'合法操作记录仍然可用')

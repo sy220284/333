@@ -7,7 +7,7 @@
 *{box-sizing:border-box}
 body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}
 a{color:#ffe3a5;text-decoration:none}
-main{margin:auto;max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+main{margin:auto;max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;
  padding:max(22px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + var(--safe-bottom)) max(14px,env(safe-area-inset-left))}
 main>*:not(a){grid-column:1/-1}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
@@ -20,14 +20,19 @@ button[aria-pressed=true]{background:#ffe3a5;color:#111726}
 button:disabled{color:#91a0b2;cursor:default}
 :focus-visible{outline:3px solid #79e3d8;outline-offset:2px}
 main a:not([hidden]){display:flex}
-main a{flex-direction:column;justify-content:flex-end;aspect-ratio:1.32;min-height:110px;background-size:cover;background-position:center;
- border-radius:16px;font-size:clamp(14px,3.8vw,21px);font-weight:bold;padding:12px;color:white;text-shadow:0 1px 4px #101526}
-main a small{margin-top:3px;font-size:12px;color:#fde3ac}
+main a{position:relative;flex-direction:column;justify-content:flex-end;min-height:226px;background-size:cover;background-position:center;
+ border:1px solid #ffffff1c;border-radius:20px;font-size:22px;line-height:1.3;font-weight:750;padding:18px;color:white;text-shadow:0 1px 4px #101526}
+main a small{margin-top:9px;font-size:13px;font-weight:600;color:#ffe3a5}
+main a p{margin-top:6px;font-size:15px;font-weight:400;line-height:1.5;color:#e5ecf7}
+main a::after{content:'↗';position:absolute;right:18px;bottom:16px;font-size:22px;color:#ffe3a5}
+main a:focus-visible{outline-offset:4px}
+@media(max-width:560px){main{grid-template-columns:1fr}main a{min-height:212px}}
+@media(min-width:561px){main a p{min-height:45px}}
 main a span{order:-1;margin:0 0 auto;align-self:flex-start;border-radius:7px;padding:3px 6px;
  color:#fff;background:#081124df;line-height:1.4;font-size:12px}
 main a span.resume{background:#a1f1db;color:#122630;text-shadow:none}
 @media(prefers-reduced-motion:no-preference){main a:active{transform:scale(.97)}}
-@media(max-width:350px){main{gap:8px;padding-inline:9px;padding-top:max(16px,env(safe-area-inset-top))}main a{padding:8px}}
+@media(max-width:350px){main{gap:12px;padding-inline:12px;padding-top:max(16px,env(safe-area-inset-top))}main a{padding:16px;font-size:21px}}
 canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
 #back{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(4px,env(safe-area-inset-top));z-index:2;font-size:14px;
  min-height:44px;padding:11px 12px}
@@ -35,7 +40,8 @@ canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
 </style>
 <main>
  <header><h1>十个小世界</h1><p id="wall"></p></header>
- <p>进度仅存本机浏览器，好友房请在微信版体验。</p>
+ <p style="font-size:16px;color:#e5ecf7">画一笔、做选择，或和朋友较量一局。</p>
+ <p>进度保存在本机。支持单人和同机试玩，在线好友房请用微信版。</p>
  <nav aria-label="筛选游戏">
   <button id="all">全部</button>
   <button id="playing">待续</button>
@@ -47,7 +53,8 @@ canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
 (()=>{
 const names=["如果那天","谁偷了我的时间","全群只有一个正常人","我死后成了祖宗","借我一分钟","消失的第13层","万物有价","今天轮到你当神","未来的我正在求救","你画的它活了"],i=Number(location.hash.slice(1))-1
 const images=names.map(n=>'./'+n+'/client/scene.jpg')
-const tags=['双线叙事','离线经营','好友博弈','家族经营','人生接力','观察解谜','策略竞价','文明演化','推理解谜','手绘竞速']
+const tags=['单人 · 双线叙事','单人 · 经营破案','3 人起 · 同机博弈','单人 · 家族经营','单人 / 同机 · 人生接力','单人 · 观察解谜','单人 · 策略竞价','单人 · 文明演化','单人 · 证词推理','单人 · 手绘竞速']
+const hooks=['做一次选择，看看另一种人生。','生产、办案，把失去的时间找回来。','看秘密任务，预测大家会投给谁。','挑选继承人，让一座旧宅撑过十二代。','轮流做选择，把一个人生接下去。','记住房间，再找出悄悄变化的陈设。','每次举牌都花掉寿命，什么值得换？','点选神迹，照看一河两岸的部族。','听完三条证词，找出矛盾救回未来。','按住画一笔，让它上赛道跑起来。']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
 addEventListener('hashchange',()=>location.reload())
 if(!names[i]){
@@ -68,8 +75,11 @@ if(!names[i]){
   const daily=picks.includes(name)
   const a=document.createElement('a')
   a.href='#'+(j+1)
-  a.style.backgroundImage='linear-gradient(0deg,#091221fa,transparent 85%),url("'+images[j]+'")'
+  a.style.backgroundImage='linear-gradient(0deg,#091221 0%,#091221e8 30%,#09122130 78%),url("'+images[j]+'")'
   a.textContent=name
+  const hook=document.createElement('p')
+  hook.textContent=hooks[j]
+  a.appendChild(hook)
   const tag=document.createElement('small')
   tag.textContent=tags[j]
   a.appendChild(tag)
