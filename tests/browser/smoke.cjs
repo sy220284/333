@@ -275,14 +275,17 @@ async function run(browser, entry, viewport) {
 }
 
 async function main() {
-    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
-    try {
-        console.log('Chromium', browser.version())
-        for (const entry of ['index.html', '试玩.html']) {
-            for (const viewport of [small, phone]) await run(browser, entry, viewport)
+    // 离线 file:// 验收按入口与尺寸隔离进程；保存、点击、断言和原超时都不变。
+    for (const entry of ['index.html', '试玩.html']) {
+        for (const viewport of [small, phone]) {
+            const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+            try {
+                console.log('Chromium', browser.version(), entry, viewport.width + '×' + viewport.height)
+                await run(browser, entry, viewport)
+            } finally {
+                await browser.close()
+            }
         }
-    } finally {
-        await browser.close()
     }
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })
