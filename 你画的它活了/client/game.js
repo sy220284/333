@@ -1,7 +1,7 @@
 const title = "你画的它活了"
 const accent = '#f9d262',
     intro = '你随手画的那团线条，睁开眼睛了。\n它说：「带我去赛跑吧，我跑得可快了！」',
-    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。成功越过第 2、4 栏能接到顺风。点借风冲刺抢时间，不点则留作护盾，下次撞栏不后退、减速缩短。护盾最多一层。\n画好可直接起跑，也可进试跑对照，看看原稿和拉高／拉宽版的落点与滞空。试跑不写成绩。画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
+    help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。成功越过第 2、4 栏能接到顺风。点借风冲刺抢时间，不点则留作护盾，下次撞栏不后退、减速缩短。护盾最多一层。\n赛前可点右上角策略：轻装保留两次空中机会；护符用掉一次机会，换开局一层护盾。每次起跑重新补给，已经在跑的比赛不受配装影响。策略页还可选择变奏赛道：六种栏位节奏，本局三段、重试和续玩固定；它单独结算，不写标准最佳，也不分享标准配速。好友挑战固定使用标准赛道。\n画好可直接起跑，也可进试跑对照，看看原稿和拉高／拉宽版的落点与滞空。试跑不写成绩。画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
 
 function fresh() {
     return {
@@ -174,7 +174,7 @@ function pet(x, y, z, col) {
 }
 function bestKey(){return title+'@best'}
 function loadBest(){try{return JSON.parse(wx.getStorageSync(bestKey())||'[]')}catch(e){return[]}}
-function saveBest(){let b=loadBest();S.best.forEach((v,i)=>{if(v&&(!b[i]||v<b[i]))b[i]=v});try{wx.setStorageSync(bestKey(),JSON.stringify(b))}catch(e){}return b}
+function saveBest(){if(variableCourse())return loadBest();let b=loadBest();S.best.forEach((v,i)=>{if(v&&(!b[i]||v<b[i]))b[i]=v});try{wx.setStorageSync(bestKey(),JSON.stringify(b))}catch(e){}return b}
 // 以固定长度的整数坐标传递整条轮廓，限制分享参数长度。
 function encodePts(){
     const n=Math.min(60,S.pts.length)
@@ -199,13 +199,13 @@ function challengePrompt(){
     paragraph('保留自己的画稿，和好友的怪兽赛跑。\n有成绩按配速跑，否则按轮廓估算。',351)
     choices([['接受好友挑战',()=>{
       S.seenPet=pending.id;delete S.pendingPet
-      if(S.end||S.race){S.nextRival=pending;toast('已保留，下次新开局生效');return}
-      S.rival=pending;S.active=true;S.paused=false;toast('画下你的选手，与好友同场竞速')
+      if(S.end||S.race||(variableCourse() && S.best?.length)){S.nextRival=pending;toast('已保留，下次新开局生效');return}
+      S.rival=pending;S.variableCourse=false;S.active=true;S.paused=false;toast('画下你的选手，与好友同场竞速')
     }],['保留原局，不挑战',()=>{S.seenPet=pending.id;delete S.pendingPet}]],424)
 }
 function petChallenge(m) {
-    const scores = (S.best || []).slice(0, 3), complete = scores.length === 3;
-    const lines = complete
+    const scores = variableCourse()?[]:(S.best || []).slice(0, 3), complete = scores.length === 3;
+    const lines = variableCourse()?['变奏赛道 · 本局独立计时','点开用相同轮廓挑战标准赛道']:complete
         ? scores.map((time, i) => lanes[i] + ' · ' + time.toFixed(2) + ' 秒').concat('三段实跑配速 · 点开挑战')
         : ['已完成 ' + scores.length + '/3 段 · 点开挑战我的怪兽'];
     return {
@@ -271,8 +271,8 @@ function start() {
         race: true,
         retry: false,
         slow: 0,
-        windWindow: 0, windDash: 0, windGuard: false,
-        passed: 0, stars: 0, double: 2, glide: 0, dive: 0, rush: 0, collisions: 0, lastRace: null
+        windWindow: 0, windDash: 0, windGuard: S.prep === 'guard',
+        passed: 0, stars: 0, double: S.prep === 'guard' ? 1 : 2, glide: 0, dive: 0, rush: 0, collisions: 0, lastRace: null
     })
     setFx('go'); fx.prevH = 0
 }
@@ -282,8 +282,18 @@ const courses=[
     [145,302,530,675,907],
     [189,338,500,735,878]
 ]
-function hurdle(i){return courses[S.stage]?.[i]??Infinity}
-function fence(i){return 23+S.stage*4+((i+S.stage)%3)*3}
+function variableCourse(){return !!S.variableCourse && !S.rival}
+function courseShift(i){
+    return variableCourse()?[-18,-12,-6,6,12,18][((S.courseSeed || 1)-1+S.stage*2+i)%6]:0
+}
+function hurdle(i){return (courses[S.stage]?.[i]??Infinity)+courseShift(i)}
+function fence(i){return 23+S.stage*4+((i+S.stage)%3)*3+(variableCourse()?[-3,0,3][((S.courseSeed || 1)+S.stage+i)%3]:0)}
+function toggleCourse(){
+    if(S.rival || S.stage || S.best?.length)return
+    if(!S.courseSeed)S.courseSeed=1+rnd(6)
+    S.variableCourse=!S.variableCourse
+}
+
 function ground(x) {
     return 330 + Math.sin(x / 65) * (6 + S.stage * 9)
 }
@@ -382,14 +392,14 @@ function tick(dt) {
             S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 看起跳提示再试' :
             '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速', '试试多足点', '可用集星冲刺'][S.stage];
         if (won) { burst(180, 210, '#ffd166', 30); burst(110, 250, '#79ccca', 18); burst(250, 250, '#ef8e86', 18); sfx('good') }
-        log(lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
+        log((variableCourse()?'变奏 '+S.courseSeed+' · ':'')+lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
         if (won) {
             S.best.push(S.time);S.totalStars=(S.totalStars||0)+(S.stars||0);
             saveBest();
             if (++S.stage === 3) {
                 S.card = petChallenge(S.m);
                 return finish(S.rally ? (S.totalStars >= 10 ? '星光车神' : '遗落的星星') : S.rival ? '好友挑战冠军' : '三冠小怪兽',
-                    S.card.lines.slice(0, 3).join(' / ') + '\n收集 ' + S.totalStars + ' / 15 颗星。三场总用时 '
+                    S.best.map((t,i)=>lanes[i]+' · '+t.toFixed(2)+' 秒').join(' / ') + (variableCourse()?'\n变奏 '+S.courseSeed+' · 独立计时，不写标准纪录。':'') + '\n收集 ' + S.totalStars + ' / 15 颗星。三场总用时 '
                     + S.best.reduce((a, b) => a + b, 0).toFixed(2) + ' 秒。\n领奖时，那团线条回头眨了眨眼。');
             }
             S.retry = false
@@ -591,14 +601,50 @@ function practicePage() {
     btn('回画板',579,practiceClose,18,324,false,50)
 }
 
+// 配装只在起跑时分配现有的两次机会；切换菜单不改正在进行的比赛。
+function prepPage() {
+    heading('赛前折纸策略',91)
+    label('把同一份补给，留在空中还是折成护符？',180,124,14,dim,'center',323)
+    const choices = [
+        ['light','轻装起跑','空中技巧 × 2 · 开局无护盾','多一次二段跳或尾招，适合抢星与补救'],
+        ['guard','护符起跑','空中技巧 × 1 · 开局护盾 × 1','首撞不后退、减速更短；少一次空中招式']
+    ]
+    choices.forEach(([key,name,stock,note],i)=>{
+        const y=154+i*139, selected=(S.prep || 'light')===key
+        box(18,y,324,121,selected?'#335b58':shade,13)
+        label((selected?'✓ ':'')+name,37,y+29,20,selected?'#a5f0d2':ink,'left',288,true)
+        label(stock,37,y+62,16,accent,'left',286,true)
+        label(note,37,y+94,13.5,ink,'left',286)
+        hit(18,y,324,121,()=>{S.prep=key})
+    })
+    const varied=variableCourse(), locked=S.rival || S.stage || S.best?.length
+    box(18,431,324,123,'#283b4a',10)
+    label(varied?'变奏 '+S.courseSeed+' · 随机赛道 ✓':'标准赛道'+(locked?'':' · 点此换成变奏 ›'),180,451,15,accent,'center',305,true)
+    label(varied?'本局固定 · 重试不重抽 · 不写标准纪录':S.rival?'好友配速只用标准赛道':locked?'三段中途不能换赛道':'六种栏位节奏；选完回画板起跑',180,476,13,ink,'center',305)
+    label('本段首栏 '+hurdle(0)+' 米 / 高 '+fence(0)+' · 共五栏',180,500,13,dim,'center',305)
+    line(41,538,319,538,'#8095a1',1.4)
+    for(let i=0;i<5;i++){
+        const x=41+hurdle(i)/1020*278
+        line(x,538,x,538-fence(i)*.55,i===1||i===3?'#8addc9':'#f5c884',3)
+    }
+    if(!locked)hit(18,431,324,123,toggleCourse)
+    btn('回到画板',577,()=>{delete S.prepOpen},18,324,true,51)
+}
+
 function play() {
+    if(S.prepOpen && !S.race) return prepPage()
     if(S.practiceOpen) return practicePage()
     const colour = ['#e8e9b9','#f6ceb2','#d8dcf1'][S.stage];
     box(18,59,324,42,'#263147',7)
     dot(34,75,6,colour)
     label(lanes[S.stage],48,75,17,colour,'left',147,true)
-    label(laneStory[Math.min(2,S.stage)],48,92,11.5,'#cdd7e4','left',280)
-    label('赛段 '+(S.stage+1)+' / 3',324,75,13,ink,'right',90,true)
+    label(variableCourse()?'变奏 '+S.courseSeed+' · 首栏 '+hurdle(0)+' 米 / 高 '+fence(0):laneStory[Math.min(2,S.stage)],48,92,11.5,'#cdd7e4','left',168)
+    if (!S.race && !S.redrawPrompt) {
+        box(224,62,111,35,shade,6)
+        label((S.prep==='guard'?'护符起跑':'轻装起跑')+' ›',279,74,13,accent,'center',104,true)
+        label('赛段 '+(S.stage+1)+' / 3 · 策略',279,89,11.5,ink,'center',104)
+        hit(224,62,111,35,()=>{S.prepOpen=true})
+    } else label('赛段 '+(S.stage+1)+' / 3',324,75,13,ink,'right',90,true)
     if (S.redrawPrompt) {
         illustration();
         heading('为新的怪兽重新起跑？');
@@ -672,7 +718,7 @@ function play() {
             label('它叫「' + petName(m) + '」', 97, 134, 12.5, accent, 'center', 130, true)
         }
         let bb = loadBest()
-        if (bb.length) label('最佳 ' + bb.map(v => v ? v.toFixed(2) + 's' : '-').join(' / '), 334, 134, 11, '#8a6d3b', 'right', 150, true)
+        if (bb.length) label('标准最佳 ' + bb.map(v => v ? v.toFixed(2) + 's' : '-').join(' / '), 334, 134, 11, '#8a6d3b', 'right', 150, true)
         // 胜负结算横幅（赛后回到画布时播放）
         let sp = anim('settle', 2300)
         if (sp < 1 && fx.resultText && !drag) {

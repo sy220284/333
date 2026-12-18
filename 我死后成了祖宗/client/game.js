@@ -1,7 +1,7 @@
 const title = "我死后成了祖宗"
 const accent = '#f8ce78',
     intro = '牌位前香火未冷，族谱才翻开第一页。\n你只能托梦，子孙却各有主意。',
-    help = '沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。右侧列出顺志后家产和人丁。选中后对比听劝、没听劝和顺志三种结果（产、丁、望、香）；失宅表示家产或人丁耗尽。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向。听劝以香火作底；能救急或发挥所长更肯听，可能失宅或舍弃所长更难。选人卡先排除听劝后会失宅的职业，再标出较肯听的改行；救宅旁的百分比是听劝概率。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
+    help = '家议时可选择乡约工程：本局工程先付6或8家产，接下来两代实际职业各完成指定的一项。落成返12或16家产、声望+4、香火+2，未完成退2家产。预测已算进工程回款；只看方案不会推进工程。\n沈氏祖田一块，子孙十二代。你已作古，只能在梦里指点：每代先挑一位继承人。右侧列出顺志后家产和人丁。选中后对比听劝、没听劝和顺志三种结果（产、丁、望、香）；失宅表示家产或人丁耗尽。顺其自然，子孙会免费照自己的志向择业。只有想让他改行才需托梦，花费 2 点香火，即使没听劝也不退还。\n子孙有自己的志向。听劝以香火作底；能救急或发挥所长更肯听，可能失宅或舍弃所长更难。选人卡先排除听劝后会失宅的职业，再标出较肯听的改行；救宅旁的百分比是听劝概率。经商积财，求学扬名，务农稳家；丰收、大旱、开市、科举改变年景。家产或人丁归零则旧宅易主。每三代修订一次祖训、结一门姻亲；同一行当连传三代可得传家宝。第四代起连做同一行每代少收 14。转行可激活旧业的投资。选带星的子孙可与上一代合著，首版得 5 家产和 4 声望，重印仅得 1 声望。集齐三卷并传承十二代可达成三卷传世。\n听劝改行会留下原来的心愿。两代内选同志向的后人「顺其自然」，圆愿得 3 家产并创立家业；同业只建一次。商会助求学，义塾助务农，义仓保旱年。陆、顾、裴三家分别加强对应家业。三业俱全传到十二代可达成「三堂同春」。'
 const jobs = ['经商', '求学', '务农'],
     traits = ['精明', '好学', '勤恳'],
     weather = ['丰收', '大旱', '开市', '科举']
@@ -134,7 +134,7 @@ function familyLedger() {
     const legacy = S.legacy ? decreeRows[S.legacy - 1][0] : '祖训未立'
     const trade = S.trade == null ? '同行三代得传家宝' : jobs[S.trade] + '传' + (S.chain || 1) + '代' +
         (S.chain >= 3 ? '·再传−14' : S.work ? '·转行兑现' : '')
-    label(legacy + ' · ' + trade + (S.relics ? ' · 宝物' + S.relics + '件' : ''), 180, 560, 12.5, ink)
+    label(S.commission ? S.commission.name+' · 剩'+S.commission.left+'代，待'+S.commission.jobs.filter(j=>!S.commission.seen.includes(j)).map(j=>jobs[j]).join('、') : legacy + ' · ' + trade + (S.relics ? ' · 宝物' + S.relics + '件' : ''), 180, 560, 12.5, ink)
     const wishes = S.wishes || []
     wishes.forEach((w, i) => {
         label(w.name + '盼' + jobs[w.job] + ' · 选「愿」顺其自然立' + halls[w.job] + ' · 剩' + (w.due + 1 - S.i) + '代',
@@ -143,7 +143,7 @@ function familyLedger() {
     if (!wishes.length) label(S.i === 11 ? '最后一代 · 家产和人丁都要保住' : '听劝改行后，子孙有两代机会替长辈圆愿', 180, 582, 12.5, dim)
     if (wishes.length < 2) {
         const built = halls.map((h,i) => S.halls?.[i] ? h + '·' + hallBonus(i).label : '').filter(Boolean)
-        label(built.length ? built.join('  ') : '圆愿可立商会、义塾或义仓，世代受益', 180, 604, 12, dim)
+        label(S.commissionReceipt || (built.length ? built.join('  ') : '圆愿可立商会、义塾或义仓，世代受益'), 180, 604, 12, dim)
     }
 }
 function heirs(i, t) {
@@ -163,16 +163,19 @@ function heirs(i, t) {
 }
 
 function fresh() {
+    const kids=heirs(0,0), w=rnd(4)
     return {
         i: 0,
         g: 12,
         p: 5,
         r: 1,
         f: 4,
-        kids: heirs(0, 0),
-        w: rnd(4),
+        kids,
+        w,
         sel: -1,
-        legacy: 0
+        legacy: 0,
+        // 从已抽到的家族开局派生支线种子，不挪动原来的听劝/子孙随机流。
+        storySeed: kids.reduce((n,k)=>n*31+(k.skill+1)*7+k.t,w)>>>0
     }
 }
 
@@ -654,6 +657,55 @@ function kinship() {
     })));
     label('盟约持续三代，姻亲会照拂沈氏子孙', 180, 566, 12.5, dim)
 }
+// 乡约要求两代交接不同手艺；每代的试算也显示到期的回款，未完工有明确退路。
+let commissionRead=null
+const commissions=[
+    ['渡口书市','商人铺货，读书人编书，两代各做一次经商、求学。'],
+    ['乡学试田','先生记录，农人试种，两代各做一次求学、务农。'],
+    ['水磨粮行','农人改渠，商人接货，两代各做一次务农、经商。']
+]
+function commissionOffer() {
+    const variant=(S.storySeed||0)%2,job=S.trade
+    return {variant,cost:variant?8:6,reward:variant?16:12,jobs:[job,(job+1+variant)%3],
+        name:variant?['渡口粮行','乡学书市','水磨义学'][job]:commissions[job][0]}
+}
+function acceptCommission() {
+    if(!S.offer || S.commission || S.i>10 || ![0,1,2].includes(S.trade))return
+    const offer=commissionOffer()
+    if(S.g<=offer.cost)return toast('工程花 '+offer.cost+' 家产，至少留 1 份安家')
+    S.g-=offer.cost
+    S.commission={...offer,seen:[],left:2}
+    S.offer=false;commissionRead=null
+    log('承接'+S.commission.name+' · 先付'+offer.cost+'家产，两代完成'+S.commission.jobs.map(j=>jobs[j]).join('与')+'。')
+}
+function buildCommission(next,job,notes) {
+    if(!next.commission)return
+    const project={...next.commission,seen:next.commission.seen.slice()}
+    if(project.jobs.includes(job) && !project.seen.includes(job))project.seen.push(job)
+    project.left--
+    if(project.left>0){
+        next.commission=project
+        notes.push(project.name+'进度 '+project.seen.length+'/2 · 下代还需'+project.jobs.filter(j=>!project.seen.includes(j)).map(j=>jobs[j]).join('、'))
+        return
+    }
+    const done=project.seen.length===2
+    next.g+=done?(project.reward||12):2
+    if(done){next.r+=4;next.f+=2}
+    next.commissionReceipt=project.name+(done?'落成 · 家产+'+(project.reward||12)+' 声望+4 香火+2':'未完工 · 退回 2 家产')
+    notes.push(next.commissionReceipt)
+    next.commission=null
+}
+function drawCommission() {
+    const offer=commissionOffer()
+    box(16,308,328,318,'#291f23',14)
+    heading('乡约工程 · '+offer.name,340)
+    paragraph('两代各做一次'+offer.jobs.map(j=>jobs[j]).join('、')+'，让两种本领接上。',374,302,15)
+    label('开工先付 '+offer.cost+' 家产 · 两代内完成',180,418,14,ink)
+    label('落成返 '+offer.reward+' 家产，声望+4、香火+2',180,442,14,accent)
+    label('未完工退2家产；托梦改行仍可能不听劝',180,466,13,dim)
+    btn('出资开工 · 家产 −'+offer.cost,490,()=>acceptCommission())
+    btn('先不接 · 回到家议',570,()=>{commissionRead=null})
+}
 // 只推演指定职业，不掷骰、不写档。手艺和心愿在需要写入时复制子集合。
 function yearPlan(k, job, cost) {
     const next = {...S}, notes = []
@@ -685,6 +737,7 @@ function yearPlan(k, job, cost) {
     next.r += [1, 6, 2][job];
     next.p += (job === 2 ? 3 : 1) - (next.w === 1 ? 3 : 0);
     next.f += 1 + Math.floor(next.r / 12) - cost
+    buildCommission(next,job,notes)
     return {next, notes, lost:next.g <= 0 || next.p <= 0}
 }
 function household(s) {
@@ -755,6 +808,7 @@ function play() {
     }
     drawScene();
     drawRes();
+    if(commissionRead?.run===S && S.offer) return drawCommission()
     if(S.offer){
         const k=S.trade, name=['河港商号','族学书楼','山间水库'][k]
         heading(name+' · 第 '+S.i+' 代家议',345)
@@ -763,6 +817,7 @@ function play() {
             if(S.g<=4)return toast('至少留一份家产')
             S.g-=4;S.work={job:k,name};S.offer=false;log('合办'+name)
         }],['出租一年 · 立得 3 家产',()=>{S.g+=3;S.offer=false;log(name+'收租')}]],462)
+        if(!S.commission && S.i<=10) btn('乡约工程 · 两代合办，查看条件',575,()=>{commissionRead={run:S}},18,324,false,44)
         return
     }
     if (S.betrothal) return kinship();

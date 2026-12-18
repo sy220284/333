@@ -57,6 +57,7 @@ try{
  run('tests/gameplay-mystery-round6.js')
  run('tests/gameplay-social-round6.js')
  run('tests/gameplay-story-round6.js')
+ for(const lane of ['craft','mystery','story','social'])run('tests/r9-'+lane+'.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})

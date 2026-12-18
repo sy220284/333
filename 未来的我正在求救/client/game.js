@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。新卷《灯塔救援》把校时、赶路、发送窗口、电池负重和撤离顺序连成一条救援链。三线证词都可信，接齐三线后作答；物证细节可免费到推演台看。新卷的题面开局保存，重进不会换题。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -208,8 +208,82 @@ alternateStation[3]=branchQuestion('怎样接通东线的录音机？',[
     order=>[order[0]==='闩',order.indexOf('地')<order.indexOf('电'),new Set(order).size===3],
     order=>[...order].join(' → '),
     '找两个必须在前的动作，把它们合起来。','东线设备 · 通电前查接地','先解闩、再接地、末尾接电，录音机才会运作。')
+// 新卷存题面快照；种子只在开卷时使用，续档不会重抽证词或证物。
+function lighthouseCases(seed) {
+    const draw=max=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*max)}
+    const n=draw(4),closed=draw(2),duration=2+draw(3),capacity=2+draw(2),base=22*60+draw(10),at=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+    const routes=['旧栈桥','沿水渠','翻山径'],travel=[6,8,11],safe=1-closed
+    const rounds=[]
+    const add=(...args)=>{const q=branchQuestion(...args);rounds.push(q);return q}
+    add('走哪条路能赶到水闸？',[
+        '腕表慢三分钟，现在显示 '+at(base-3)+'。',
+        '水闸在 '+at(base+10)+' 关闭，到达不可晚于关闸。',
+        routes[closed]+'已封，别走。另两条路仍通。'
+    ],routes,travel.map((t,i)=>[t,i!==closed]),
+    ([travel,open])=>[travel>=0,base+travel<=base+10,open],
+    ([travel,open])=>'行程 '+travel+' 分，'+at(base+travel)+' 到达，'+(open?'通行':'封闭'),
+    '先校准慢表，再把每条行程加上去。','灯塔停电 · 潮水正淹进城',
+    routes[safe]+travel[safe]+'分钟到闸；'+routes[closed]+'封闭，山径赶不上。')
+    const arrival=base+travel[safe], start=arrival+2, end=start+duration
+    add('几点开始发送求救？',[
+        '从'+routes[safe]+'抵达 '+at(arrival)+'，架天线还需两分钟。',
+        '求救包持续'+duration+'分钟，中途不能断。',
+        '接收窗在 '+at(end)+' 关闭，最后一秒发完也有效。'
+    ],[at(start-1),at(start),at(start+1)],[start-1,start,start+1],
+    m=>[m>=arrival+2,m+duration<=end,m<=end],
+    m=>'从 '+at(m)+' 发到 '+at(m+duration),
+    '先算最早开播，再算最晚完播。','已确认 · '+routes[safe]+'到达水闸',
+    at(start)+' 开始，'+at(end)+' 恰好发完。')
+    const rate=3+n,need=rate*duration
+    add('带哪块电池去灯塔？',[
+        '求救持续'+duration+'分钟，每分钟耗 '+rate+' 格电。',
+        '绳梯只能带不超过'+capacity+'公斤的电池。',
+        '电池电量都可靠；只带一块，不可拆包。'
+    ],['轻型包','标准包','加厚包'],[[need-1,1],[need,capacity],[need+4,capacity+1]],
+    ([power,kg])=>[power>=need,kg<=capacity,true],
+    ([power,kg])=>power+' 格电，'+kg+' 公斤，可播 '+Math.floor(power/rate)+' 分钟',
+    '比较够不够播完整包，再核对负重。','已确认 · 求救发送窗口 '+at(start)+'—'+at(end),
+    '标准包 '+need+' 格刚够'+duration+'分钟，'+capacity+'公斤不超重。')
+    const shift=n+1,code=['427','538','649','750'][n],reverse=[...code].reverse().join('')
+    add('哪块牌属于避难仓？',[
+        '白线档案编号 '+code+'，现场门牌从右往左刻。',
+        '真门牌有三道压痕，翻刻品只有两道。',
+        '门牌只反转顺序，不把数字倒置。'
+    ],['甲牌','乙牌','丙牌'],[[code,3],[reverse,2],[reverse,3]],
+    ([id,marks])=>[[...id].reverse().join('')===code,marks===3,id.length===3],
+    ([id,marks])=>'门牌 '+id+'，'+marks+' 道压痕',
+    '倒读编号，再辨认压痕，缺一不可。','发信成功 · 回执指向 '+code+' 号避难仓',
+    '丙牌 '+reverse+' 倒读是 '+code+'，并有三道压痕。')
+    add('救援艇按哪条顺序接人？',[
+        '先去避难仓，拿到船用的通行钥匙。',
+        '北码头的人拿着绳梯，要先接他们再去灯塔。',
+        '三处各到一次，最后从灯塔出海。'
+    ],['仓→北→塔','北→仓→塔','仓→塔→北'],['仓北塔','北仓塔','仓塔北'],
+    order=>[order[0]==='仓',order.indexOf('北')<order.indexOf('塔'),order.endsWith('塔')],
+    order=>[...order].map(c=>({仓:'避难仓',北:'北码头',塔:'灯塔'})[c]).join(' → '),
+    '钥匙先拿，绳梯要早于登塔。','避难仓已确认 · 现在接通船长',
+    '先拿钥匙，再接绳梯，最后登塔接守灯人。')
+    const leave=base+25,pass=7+shift,deadline=leave+pass
+    add('最晚几点驶离灯塔？',[
+        '船已按仓、北、塔接齐所有人。',
+        '从灯塔驶过浅滩需要 '+pass+' 分钟。',
+        '潮位在 '+at(deadline)+' 封死浅滩；必须至少提前一分钟通过。'
+    ],[at(leave-1),at(leave),at(leave+1)],[leave-1,leave,leave+1],
+    m=>[true,m+pass<deadline,m>=leave-1],
+    m=>'在 '+at(m)+' 离塔，'+at(m+pass)+' 通过浅滩',
+    '封滩前还要留一分钟，不是压着封滩时刻。','接人顺序已核验 · 船上所有人已齐',
+    at(leave-1)+' 出发，'+at(deadline-1)+' 通过，恰留一分钟。')
+    return rounds
+}
+function startRescue() {
+    S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],active:true}
+    S.rescueSeed=rnd(0x100000000);S.rescue=lighthouseCases(S.rescueSeed)
+    log('灯塔救援：三线证词都可信，六次决策决定撤离路线。先读三线，再在推演台查物证。')
+    save()
+}
+
 function activeCases(){
-    return S.city || (S.train ? (S.edition===1?alternateStation:station) : (S.edition===1?alternateChapters:chapters))
+    return S.rescue || S.city || (S.train ? (S.edition===1?alternateStation:station) : (S.edition===1?alternateChapters:chapters))
 }
 function startBook(mode,edition=0){
     S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],train:mode==='train',hp:mode==='photo'?4:3,active:true}
@@ -224,7 +298,8 @@ function startBook(mode,edition=0){
     fxTrack('start',{mode:mode==='train'?'vol2':mode,edition});vFx('flip');save()
 }
 function extras(){
-    btn('旁路录音 · 三卷新案',374,()=>{S.branchPick=true;S.active=true},76,208,false,34)
+    btn('旁路录音 · 三卷新案',374,()=>{S.branchPick=true;S.active=true},18,208,false,34)
+    btn('灯塔救援',374,startRescue,234,108,false,34)
     row([['第二卷 · 末班车',()=>startBook('train')],['随机案 · 午夜失城',()=>startBook('city')]],538)
 }
 function branchPicker(){
@@ -406,6 +481,11 @@ function endScene() {
         for(const x of [-8,0,8])box(x,261,4,5,dark)
         c.restore()
         label('午夜渡口 · 最后一班船',254,265,14,ink,'center',160,true)
+    } else if(S.rescue) {
+        box(46,247,18,35,'#b9d5d6',2);box(41,244,28,9,'#ffdc91',3)
+        poly([56,247,160,254,160,239],'rgba(255,220,145,.26)')
+        for(let j=0;j<3;j++)line(24,280+j*3,181,280+j*3,'#528193',1)
+        label('灯塔 · 最后的救援艇',254,265,14,ink,'center',160,true)
     } else if(S.train) {
         line(26,278,188,278,dim,2)
         const x=51-20*t
@@ -431,7 +511,7 @@ function endGame(name, desc) {
     fxSfx(name === '信号中断' ? 'bad' : 'win')
     if (name === '信号中断') { fxBuzz(); vFx('badfx') } else vBurst(180, 276, accent, 28)
     fxTrack('finish', { ending: name, train: S.train ? 1 : 0, hp: S.hp, hints: S.hintsUsed || 0 })
-    fxShare(title + ' · ' + name, [...desc.split('\n'), '信号剩余 ' + S.hp + ' · 使用提示 ' + (S.hintsUsed || 0) + ' 次', S.city?'午夜失城':S.train ? '第二卷 · 没有终点的末班车' : '第一卷'])
+    fxShare(title + ' · ' + name, [...desc.split('\n'), '信号剩余 ' + S.hp + ' · 使用提示 ' + (S.hintsUsed || 0) + ' 次', S.rescue?'灯塔救援':S.city?'午夜失城':S.train ? '第二卷 · 没有终点的末班车' : '第一卷'])
     finish(name, desc)
 }
 
@@ -536,7 +616,7 @@ function showDossiers() {
 
 function reply(d) {
     let q = activeCases()[S.i];
-    if(S.city&&S.seen!==7)return toast("先接通三线，核对全部证词")
+    if((S.city||S.rescue)&&S.seen!==7)return toast("先接通三线，核对全部证词")
     let j = S.order && S.order[S.i] ? S.order[S.i][d] : d; // 显示位映射回原始下标判分
     if ((S.rejected || []).includes(j)) return
     log('档案 ' + (S.i + 1) + ' · ' + q[0] + ' ' + q[4][j] + ' / ' + q[1] + ' ' + q[2] + ' ' + q[3])
@@ -549,13 +629,13 @@ function reply(d) {
         if (!--S.hp) endGame('信号中断', '最后一条消息停在半句：“别去——”\n你留下的线索：' + q[6] + '\n三条时间线，一条接一条暗了下去。');
         return
     }
-    if(S.city || (S.edition===1 && q[9]))toast("已确认 · "+q[4][j])
+    if(S.rescue || S.city || (S.edition===1 && q[9]))toast("已确认 · "+q[4][j])
     else if (S.train) toast(['站牌上浮出旧字：白桥', '检票机“嘀”地亮了', '第四站的门，在黑暗里打开', '箱底躺着一只录音笔', '广播在空站台里回响', '蓝线传来最后的声音'][S.i]);
     else toast(['“拾光”的招牌重新亮起', '监控时间校准，事故尚未发生', '门后的合影里，多出一个人', '信封里是你自己的笔迹', '灰线撤回了第一条消息', '投递成功，时间开始对齐'][S.i]);
     fxSfx('good')
     vFx('goodfx'); vFx('flip') // 信号增强波 + 新证词卡翻入
     vBurst(52 + S.i * 51.2, 100, lineMeta[S.k][2], 18)
-    if (!S.city && !S.train && S.i === 4) log('揭晓：灰线不是敌人——它是已经循环过很多次的你。每次循环它都想改一个细节，每次都让事情更糟；它撒谎，是怕你重蹈它的覆辙。')
+    if (!S.rescue && !S.city && !S.train && S.i === 4) log('揭晓：灰线不是敌人——它是已经循环过很多次的你。每次循环它都想改一个细节，每次都让事情更糟；它撒谎，是怕你重蹈它的覆辙。')
     if (S.train && S.i === 5) log('揭晓：蓝线从来不是人，是站台广播设备把你的声音存了二十年，一遍遍替你求救。')
     S.i++;
     delete S.rejected
@@ -565,7 +645,7 @@ function reply(d) {
     S.hint = '';
     S.hintLv = 0;
     if (S.i === 6) vFx('finale')
-    if (S.i === 6 && !S.city && !S.train) log('你回到了合影里，身旁却空了一把椅子。灰线的位置，空了。')
+    if (S.i === 6 && !S.rescue && !S.city && !S.train) log('你回到了合影里，身旁却空了一把椅子。灰线的位置，空了。')
 }
 
 function play() {
@@ -581,7 +661,15 @@ function play() {
     if (S.i === 6) { // —— 卷末：双结局画面 + 叙事收束（选项坐标不变）——
         illustration();
         endScene()
-        if(S.city){
+        if(S.rescue){
+            heading('船离开了黑暗的灯塔')
+            const last=S.rescue[5],departure=last[4][last[5]]
+            paragraph(departure+'，最后一人踏上甲板。\n守灯人取出备用电芯：只够留下一件东西。',342)
+            choices([
+                ['点亮航标 · 给后来者引路',()=>endGame('海上的路标','备用电芯留在浮标。下一艘船循着光穿过浅滩，你们留下的求救录音随旧电台沉入水中。\n六份卷宗记住了这条路。')],
+                ['保存录音 · 留下这次救援',()=>endGame('被听见的守灯人','备用电芯接到录音机。守灯人讲述了停电那晚的每一个名字。你们画下航线，让下一队人带着地图回来。')]
+            ],432)
+        }else if(S.city){
             const [street,shop,guide,item,gate,time]=S.city.map(q=>q[4][q[5]])
             heading('船上还剩最后一个位置')
             paragraph(time+'，'+guide+'带着'+item+'赶到'+gate+'。你认出了那张脸，和镜子里的一模一样。',342)
@@ -621,7 +709,7 @@ function play() {
     const hint = S.hint && !S.city && S.edition === 1 && (S.i === 2 || S.i === 3)
         ? (S.hintLv === 1 ? weakHint(q) : '强信号：' + q[6]) : S.hint
     if (hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    const guide = S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
+    const guide = S.rescue ? (S.seen===7?'三线都可信 · 可到推演台查物证细节':'先接通三线，再决定救援行动') : S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
         q===alternateChapters[2] ? (S.seen===7 ? '点推演台，查三张底片的时间和框色' : '接通三线后，去推演台查底片细节') :
         S.seen===7 ? '可直接作答，也可免费试算' : '切换三线核对证词 · 误判扣 1 格信号'
     label(hint || guide,180,395,13.5,hint?'#ffe9b0':S.hp<=1?'#ffab98':dim)
@@ -632,7 +720,7 @@ function play() {
             label(q[4][orig] + ' · 已排除', 180, y + 23, 15, dim)
         } else {
             btn(q[4][orig], y, () => reply(d))
-            const locked=S.city && S.seen!==7
+            const locked=(S.city||S.rescue) && S.seen!==7
             if(locked) {
                 box(18,y,324,46,'rgba(8,20,37,.32)',12)
                 ring(44,y+20,5,dim,2)

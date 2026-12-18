@@ -1,7 +1,7 @@
 const title = "今天轮到你当神"
 const accent = '#9fe9af',
     intro = '山海初开，两支小小的部族隔海相望。\n西岸拜青芦，东岸敬燧石——而你，是他们头顶唯一的神。',
-    help = '点星球或下方两岸数值卡选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。每个神迹下的箭头显示本世纪结算后的两岸人口、森林和总知识、信仰。人口达 14 会耗林 1，未达则回林 1。生长时森林不足 3 会饿死 6 人；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，每四世纪有一份祈愿，按顺序在指定岸施展两次神迹，守约奖励两岸森林和 1 枚盟印（最多存 2 枚），失约损失森林。五份至少完成三份，知识合计达到 15，神话才算写完。信仰不是通关条件。\n点「联祷」后，下一次神迹花 1 印，额外连续两世纪影响两岸：雨护林（林+2 信−1）、火烧陶（知+2 林−1）、鸭朝圣（信+2 知−1）。第二世纪仍可自由施法。最后一世纪无法新启。第三次议会额外立一项备选盟约；只有盟印联祷、选对应神迹且两岸付得起才生效，每局限一次。\n通关时三种联祷都完成且两岸各有 6 森林，优先解锁「两岸长青」；否则信仰达 24 解锁「白羽神国」；其余知识达 55 解锁「群星航路」。'
+    help = '第三至第十七世纪可点海路装船：每局轻载或满载船成本3或4。树种船花出发岸森林，到另一岸降雨接应（该岸林+4或6、人+2，出发岸知+1）；学者船花出发岸知识，到另一岸赐火（该岸知+4或6，出发岸知+2或3），装船页明示本局价钱与收益。三世纪内未接应退回1份资源，每种船每局一次。\n点星球或下方两岸数值卡选中部族：西岸芦汀族以青芦为图腾，东岸燧原族以赤燧为图腾。赐下甘霖、火种或白鸭，每次神迹推进一百年。\n甘霖唤回森林，火种点亮知识却吞食林木，白鸭带来信仰与食物——鸭先知的话，听一半就好。每个神迹下的箭头显示本世纪结算后的两岸人口、森林和总知识、信仰。人口达 14 会耗林 1，未达则回林 1。生长时森林不足 3 会饿死 6 人；一族信仰远胜另一族时，会有人渡海朝圣。\n让两族共同活过 20 个世纪，每四世纪有一份祈愿，按顺序在指定岸施展两次神迹，守约奖励两岸森林和 1 枚盟印（最多存 2 枚），失约损失森林。五份至少完成三份，知识合计达到 15，神话才算写完。信仰不是通关条件。\n点「联祷」后，下一次神迹花 1 印，额外连续两世纪影响两岸：雨护林（林+2 信−1）、火烧陶（知+2 林−1）、鸭朝圣（信+2 知−1）。第二世纪仍可自由施法。最后一世纪无法新启。第三次议会额外立一项备选盟约；只有盟印联祷、选对应神迹且两岸付得起才生效，每局限一次。\n通关时三种联祷都完成且两岸各有 6 森林，优先解锁「两岸长青」；否则信仰达 24 解锁「白羽神国」；其余知识达 55 解锁「群星航路」。'
 
 function fresh() {
     return {
@@ -12,6 +12,7 @@ function fresh() {
             [12, 7, 1, 0]
         ],
         event: '神谕未至：点星球左侧或右侧，选中一族',
+        storySeed: rnd(1000000),
         seed: Math.floor(Date.now()/86400000)
     }
 }
@@ -471,7 +472,7 @@ function finishMyth(a,b) {
     until = 0
     finish(end, '守约 ' + (S.kept || 0) + '/5（需 3） · 知识 ' + know + '/15。\n' + story[end] +
         '\n人口 ' + (a[0] + b[0]) + '，信仰 ' + faith + '，两岸林 ' + S.tribes.map(t=>t[1]).join('/') +
-        '。\n完成联祷 ' + (S.rites?.length || 0) + '/3 种。\n' + S.event)
+        '。\n海路通航 '+(S.voyages||[]).filter(v=>v.result==='arrived').length+'/2。\n完成联祷 ' + (S.rites?.length || 0) + '/3 种。\n' + S.event)
 }
 // 只试算眼前一世纪。复制所有会被施法写入的数组和联祷对象，动画、记录、音效只在落子时触发。
 function charterFor(state) {
@@ -487,6 +488,66 @@ function charterLine() {
     if (!S.pledge || !canPray()) return '可选 · '+book.name+'需'+spell+'联祷，各岸'+book.resource+'至少 4'
     return canPay(S,book) ? book.name+' · '+spell+'联祷，两岸各 '+book.effects :
         book.name+'：有岸'+book.resource+'不足 4，本次照常联祷'
+}
+// 海路由玩家接通：装船岸付费，另一岸用指定神迹接应；三世纪未到就返航。
+let voyageRead=null
+const cargoes=[
+    {name:'树种船',resource:1,spell:0},
+    {name:'学者船',resource:2,spell:1}
+]
+function voyageTerms(kind,variant=(S.storySeed||0)%2) {
+    const gain=variant?6:4
+    return {variant,cost:variant?4:3,gain,returnKnow:kind?(variant?3:2):1,
+        arrival:kind?'目的岸知+'+gain+'；出发岸知+'+(variant?3:2):'目的岸林+'+gain+'、人+2；出发岸知+1'}
+}
+function canLaunchVoyage(kind) {
+    const cargo=cargoes[kind]
+    return !!cargo && S.i>=2 && S.i<=16 && !S.voyage && !S.voyages?.some(v=>v.kind===kind) &&
+        S.tribes.every(t=>t[0]>0) && S.tribes[S.k][cargo.resource]>=voyageTerms(kind).cost
+}
+function launchVoyage(kind) {
+    if(!canLaunchVoyage(kind))return toast('航行条件未齐，先回去照顾两岸')
+    const cargo=cargoes[kind],terms=voyageTerms(kind)
+    S.tribes[S.k][cargo.resource]-=terms.cost
+    S.voyage={kind,variant:terms.variant,source:S.k,target:1-S.k,due:S.i+3}
+    log(cargo.name+'从'+'西东'[S.k]+'岸出发 · '+(kind?'知识':'森林')+'−'+terms.cost+'；第'+S.voyage.due+'世纪结束前在'+'西东'[1-S.k]+'岸施'+(kind?'火':'雨')+'接应。')
+    voyageRead=null
+}
+function resolveVoyage(state,spell) {
+    const v=state.voyage
+    if(!v)return ''
+    const cargo=cargoes[v.kind],terms=voyageTerms(v.kind,v.variant||0), target=state.tribes[v.target],source=state.tribes[v.source]
+    const arrived=target[0]>0 && state.k===v.target && spell===cargo.spell
+    if(!arrived && state.i+1<v.due && target[0]>0 && source[0]>0)return ''
+    const result=arrived?'arrived':'returned'
+    if(arrived){
+        if(v.kind===0){target[1]+=terms.gain;target[0]+=2;if(source[0])source[2]++}
+        else{target[2]+=terms.gain;if(source[0])source[2]+=terms.returnKnow}
+    } else if(source[0]) source[cargo.resource]++
+    state.voyages=(state.voyages||[]).concat({kind:v.kind,result})
+    state.voyage=null
+    return cargo.name+(arrived?'抵岸 · '+terms.arrival:source[0]?'返航 · 出发岸退回1'+(v.kind?'知识':'森林'):'失散 · 两岸失去这条航线')
+}
+function drawVoyage() {
+    box(16,72,328,548,'#173337',14)
+    heading('两岸海路 · '+(S.k?'东岸':'西岸')+'装船',112)
+    paragraph((S.storySeed%2?'本局是满载船，成本与收获较高。':'本局是轻载船，成本与收获较低。')+'航行三世纪以内，在另一岸施展对应神迹接应。施法仍推进世纪，也能同时回应祈愿。每种船每局只发一次。',151,294,15)
+    if(S.voyage){
+        const v=S.voyage,cargo=cargoes[v.kind],terms=voyageTerms(v.kind,v.variant||0)
+        heading(cargo.name+'正在过海',290)
+        paragraph('第'+v.due+'世纪结束前，切到'+'西东'[v.target]+'岸，'+(v.kind?'赐予火种':'降下甘霖')+'。\n'+terms.arrival+'。\n未接应则返航，原岸退回1份资源。',327,290,15)
+    } else {
+        label('装船会立即扣资源；未接应只退回 1 份',180,278,13,accent)
+        cargoes.forEach((cargo,kind)=>{
+            const y=436+kind*55,ready=canLaunchVoyage(kind),terms=voyageTerms(kind)
+            const used=S.voyages?.find(v=>v.kind===kind)
+            const reason=used?(used.result==='arrived'?'已通航':'已返航'):S.i<2?'第三世纪开放':S.i>16?'已过发船期':!S.tribes.every(t=>t[0])?'有岸消亡':ready?'出发':'资源不足'
+            label(cargo.name+'：'+terms.arrival,180,318+kind*35,13,ink,'center',302)
+            if(ready)btn(cargo.name+' · '+(kind?'知':'林')+'−'+terms.cost+' · '+reason,y,()=>launchVoyage(kind))
+            else {box(18,y,324,46,'#293d40',13);label(cargo.name+' · '+reason,180,y+23,15,dim)}
+        })
+    }
+    btn('回到两岸 · 继续施法',577,()=>{voyageRead=null},18,324,false,42)
 }
 function century(j) {
     const state = {...S, tribes:S.tribes.map(t=>t.slice()), rites:S.rites?.slice(),
@@ -525,6 +586,8 @@ function century(j) {
         msg = '三人抱羽渡海：「神在对岸睁眼」'
         migrated = true
     }
+    const voyageNote=resolveVoyage(state,j)
+    if(voyageNote)msg+='；'+voyageNote
     for (let t of state.tribes) {
         if (!t[0]) continue;
         t[1] = clamp(t[1] + (t[0] < 14 ? 1 : -1), 0, 15);
@@ -638,6 +701,7 @@ function prayerCue() {
     label('祈愿剩 '+steps+' 步 · '+detail,180,382,14,urgent?'#ffb39a':accent,'center',326,true)
 }
 function play() {
+    if(voyageRead?.run===S) return drawVoyage()
     sky(['#2b4a6b', '#3a5a7a', '#54486e', '#1d2f4a'][S.i % 4]);
     art();
     S.tribes.forEach((t, i) => {
@@ -683,6 +747,7 @@ function play() {
             gDuck(52, cy + 2 * Math.sin(T * 3), .85, T * 14, 1)
         }
     })
+    btn(S.voyage?'海路 · 待接应':'海路 · 互通',204,()=>{voyageRead={run:S}},126,108,false,40)
     if (both) prayerBar()
     else btn('为遗迹合上神话',598,()=>finishMyth(...S.tribes),74,212,false,40)
 }

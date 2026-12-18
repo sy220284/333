@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#e7a37b',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。走完 15 站可在本局记录回看六处早年选择如何改变后来的故事。'
+    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。单人和同机可在入口切换海边的一生 / 小城来信；在线房间沿用海边的一生。小城来信的支线开局抽定，续玩不重抽。走完 15 站，在本局记录回看早年选择的后果：经典篇六处，小城篇七处。'
 
 const kraft='#e9d6af', pale='#f7e6c7', paperInk='#302a23', postDark='#233433',
     postEdge='#857256', postGold='#d9a667', oxblood='#8e4c43', postMetal='#a9c3a9'
@@ -249,7 +249,16 @@ function lifeScene(r) {
     const tint=['#b8b68a','#dbc190','#d5a779','#b2bec0'][step%4]
     postcardScene(10,101,340,153,step,tint)
     const city=step/14
-    if(step<5)house(59,213,16,'#ab7255')
+    if(r.chapterTitle) {
+        // 老站台跟着年龄变化，不把新篇章画成海边生活的同一张房子。
+        box(26,164,92,49,'#82644d',2);box(20,156,104,10,'#465c51',2)
+        for(let x=31;x<118;x+=26){box(x,177,18,30,'#344940',1);line(x,179,x+18,179,postGold,1)}
+        line(18,216,116,216,'#74604d',3);line(18,222,116,222,'#74604d',2)
+        for(let x=22;x<118;x+=11)line(x,214,x,224,'#a78e67',2)
+        dot(72,158,12,pale);fullRing(72,158,12,postMetal,2)
+        line(72,158,72,150,paperInk,1.5);line(72,158,79,161,paperInk,1.5)
+        if(step>=6)box(37,167,69,5,'#c9aa6e',1)
+    } else if(step<5)house(59,213,16,'#ab7255')
     else for(let k=0;k<4;k++) {
         const y=213-city*(17+k*6),x=35+k*18
         box(x,y,13,213-y,k%2?'#435747':'#4a5141',1)
@@ -262,7 +271,7 @@ function lifeScene(r) {
     box(124,115,64,18,'#243b32',3)
     label(age+' 岁 · '+sea.name,156,124,11,pale,'center',61,true)
     // 回响/主题物品图标，发光呼吸
-    let cp = copyOf(r), echo = !!cp[4]
+    let cp = copyOf(r), echo = !!(cp[4]||r.origin)
     let ix = 258, iy = 172 + Math.sin(T * 2.6) * 4
     if (echo) {
         let key = 'echo' + r.step + '-' + r.q[0]
@@ -282,7 +291,7 @@ function lifeScene(r) {
     }
     // 历史字幕条
     box(14, 228, 332, 24, 'rgba(9,13,25,.78)', 11)
-    label(r.wish?'约定 · '+r.wish[0]+'  '+['积蓄','亲情','梦想'][r.wish[1]]+' '+r.a[r.wish[1]]+'/'+(r.wish[2]+3):r.history.length ? r.history[0] : '胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
+    label(r.wish?'约定 · '+r.wish[0]+'  '+['积蓄','亲情','梦想'][r.wish[1]]+' '+r.a[r.wish[1]]+'/'+(r.wish[2]+3):r.history.length ? r.history[0] : r.chapterTitle?'小城来信 · 从一把旧钥匙开始':'胶片刚刚开机，第一格是六岁的雨巷。', 180, 240, 12, ink, 'center', 316)
 }
 function playerCount(r) {
     return r.count || S.local?.ids?.length || Math.max(2, r.i + 1, r.owner + 1, r.last + 1)
@@ -393,8 +402,8 @@ function passed(op) {
         let best = r.a.indexOf(Math.max(...r.a))
         let title2 = r.matches===4?'隔空知己 · 四次猜中':r.opened===4&&!r.matches?'每次都出乎意料':r.fulfilled===4?'四封回信 · 一生守约':r.sent>=2&&r.sent===r.followed?'双向奔赴 · 不负托付':r.business>=4&&best===0?'从学徒到掌柜':['小城首富 · 账本里的人生', '团圆之家 · 热气腾腾的人生', '追梦旅人 · 向远方的人生'][best]
         const last=r.history.find(s=>/^\d+号 · 八十岁/.test(s)) || ''
-        const letter=last.includes('写给家人')?'写给家人':last.includes('写给世界')?'写给世界':'落笔'
-        const recap=['最多的积蓄，给了他选择的底气。','最深的牵挂，是饭桌上多留的那副碗筷。','那封海边的信，成了他一生的远方。'][best]
+        const letter=r.chapterTitle?(last.split('，')[1]||'落笔'):last.includes('写给家人')?'写给家人':last.includes('写给世界')?'写给世界':'落笔'
+        const recap=r.chapterTitle?['修好的不只是物件，还有一家店的生计。','小站一直有人等你，灯也为你留着。','那把旧钥匙，最终打开了更远的世界。'][best]:['最多的积蓄，给了他选择的底气。','最深的牵挂，是饭桌上多留的那副碗筷。','那封海边的信，成了他一生的远方。'][best]
         const tip=r.matches===4?'下次试试四棒都守约。':r.sent>=2 && r.followed===r.sent?'下次试试猜中四棒，成为隔空知己。'
             :r.fulfilled===4?'下次试试托付两次，都由下一棒接下。'
             :r.sent?'下次托付至少两次，全部接下。':'下次交棒时，留 2 积蓄托付给队友。'
@@ -403,7 +412,7 @@ function passed(op) {
         const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
         floats.length=0
         burst(180,150,accent,26)
-        return finish(title2,'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+
+        return finish(title2,(r.chapterTitle?r.chapterTitle+' · ':'')+'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+
             (trail.length?trail.length+' 组人生回响 · 打开本局记录回看':'')+'\n'+tip)
     }
     if(S.solo){S.cover=false;S.user=0}
@@ -514,7 +523,7 @@ function panel(r) {
     label(cp[0], 180, 316, 21, ink, 'center', 302, true)
     const message = r.fund ? playerName(r,r.fund.seat)+'托付给「'+cp[1+r.fund.choice]+'」 · '+statMeta[r.fund.axis][0]+' +3'
         : r.step%3===1 && r.receipt
-    label(message || cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, message || cp[4] ? '#ffd166' : dim, 'center', 302)
+    label(message || r.origin || cp[3] || ('第 ' + (r.step + 1) + ' / 15 站 · 你是 ' + (r.i + 1) + ' 号'), 180, 336, 12, message || cp[4] ? '#ffd166' : dim, 'center', 302)
     relayRow(r)
     if (S.solo && (r.owner > 0 || r.owner < 0 && r.last === r.i)) busyAI(r)
     else if (r.owner < 0) {
@@ -635,6 +644,7 @@ function aiTurn(fast = false) {
 }
 function local(n) {
     S.local = rules.create(0);
+    if(S.chapterChoice==='station')rules.openLocal(S.local,'station');
     for (let i = 1; i < n; i++) rules.act(S.local, i, {
         op: 'join'
     }, Date.now())
@@ -746,7 +756,10 @@ function enter() {
     bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
     bigCard('同机传递 · ' + n + ' 人', '轮流拿手机，交棒时可选下一位', 435, () => local(n), 'phone', '#ffd166', 1)
     bigCard('微信好友 · 创建房间', '发出邀请，好友可在线接棒', 490, () => send('create'), 'heart', '#8ecae6', 2)
-    label('好友房间保留 24 小时，需要已部署云开发', 180, 580, 13, dim)
+    postButton('本机篇章 · '+(S.chapterChoice==='station'?'小城来信':'海边的一生')+' ›',548,()=>{
+        S.chapterChoice=S.chapterChoice==='station'?undefined:'station'
+    },18,324,false,44)
+    label('篇章仅用于单人 / 同机 · 续玩沿用已抽路线',180,610,12,dim)
 }
 
 function play() {

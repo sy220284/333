@@ -1,7 +1,7 @@
 const title = "万物有价"
 const accent = '#eec888',
     intro = '槌声一落，余生易主。\n今晚十件拍品，件件拿命来换——你敢为哪一件，多付几年？',
-    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看两家偏好与预算再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年，没拍中不扣出价。午夜场起始 68 年、探价 3 次，连续放弃两件返 3 年；举牌没拍中也会中断连放。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。探完再点底价可快速调价，不会直接落槌。\n待拍册中点选拍品可查看组合。每局可用一次探价签一份回响约，指定本件或未来一件和其后三号拍品。两件都拿到，除原有回响外再返 6 年；任一失手，签约花掉的探价不退。点左下收据可翻阅逐槌账本。结局的本局记录含实际成交款、入场费和各项返寿。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
+    help = '你有 80 年寿命，十场暗拍。左手顾长风、右手钱多多，对手买下物品会消耗预算并改变偏好，放弃竞价也能消耗对手，先看两家偏好与预算再调整出价。高于所有对手才成交，同价对手得手；每场拍卖另耗一年，没拍中不扣出价。午夜场起始 68 年、探价 3 次，连续放弃两件返 3 年；举牌没拍中也会中断连放。\n恰好按成交底价截拍（高出对手一年），当前领价者会在下一拍回应：顾长风让价 3 年，钱多多追价 3 年。报价最低 1 年、最多用尽预算。多付一年能避开追价。\n爱情、创造、见识各达 12 且余寿至少 10 年，才是圆满人生。拍下序号相差三的两件拍品会触发「回响」，全项额外加二。\n基础探价两次，明镜可增加次数：点「探价」直接亮出成交底价，稀缺资源，留给最想要的拍品。探完再点底价可快速调价，不会直接落槌。\n每局还可在待拍册进行一次「人生换探价」：自选一项已有的人生值减四，换一次探价；会真实降低爱情、创造或见识，可能跌回圆满目标之下，确认前可看缺口。\n待拍册中点选拍品可查看组合。每局可用一次探价签一份回响约，指定本件或未来一件和其后三号拍品。两件都拿到，除原有回响外再返 6 年；任一失手，签约花掉的探价不退。点左下收据可翻阅逐槌账本。结局的本局记录含实际成交款、入场费和各项返寿。记住槌爷的话：命比东西金贵，但有些东西，错过就没了。'
 const lots = [
     ['一次久别重逢', 9, 0, 1],
     ['过目不忘', 0, 2, 8],
@@ -365,6 +365,48 @@ function lotDetail(selected) {
     btn('返回待拍册', 570, () => { delete S.lotFocus }, 18, 157)
     btn('回到当前拍品', 570, closeCatalog, 185, 157)
 }
+// 情报来自明确的人生取舍：每局只交换一次，不改暗价、不抽随机数。
+function openExchange() {
+    S.exchangeOpen = true
+    delete S.exchangeAttr
+}
+function closeExchange() {
+    delete S.exchangeOpen
+    delete S.exchangeAttr
+    S.catalog = true
+}
+function exchangePeek() {
+    const k=S.exchangeAttr
+    if (S.exchangeUsed || !Number.isInteger(k) || k<0 || k>2 || S.a[k]<4) return
+    S.a[k]-=4
+    S.looks=(S.looks || 0)-1
+    S.exchangeUsed=true
+    S.exchangeFrom=k
+    log('人生换探价：'+attrs[k].n+' −4 · 探价 +1；'+attrs[k].n+'余 '+S.a[k]+'/12。')
+    closeExchange()
+    sfx('good')
+}
+function exchangePage() {
+    heading('人生换探价',88)
+    label(S.exchangeUsed?'本局已交换 · 不再扣除':'每局一次 · 自选一项 −4，换探价 +1',180,119,15,accent,'center',324,true)
+    label('不花寿命；换出的值不再计入圆满',180,145,13.5,dim,'center',324)
+    attrs.forEach((a,k)=>{
+        const y=168+k*89, left=S.a[k]-4, ready=S.a[k]>=4 && !S.exchangeUsed
+        box(18,y,324,78,S.exchangeAttr===k?'#654638':shade,10)
+        attrIcon(k,40,y+26,10)
+        label(a.n+' '+S.a[k]+' / 12',60,y+25,16,ink,'left',178,true)
+        label(S.exchangeUsed?'已结束':ready?(S.exchangeAttr===k?'✓ 已选':'选择 ›'):'不足 4 点',325,y+25,14,ready?accent:dim,'right',87,true)
+        label(S.exchangeUsed?(S.exchangeFrom===k?'本局从此项换过一次探价':'当前值保留'):
+            ready?'换后 '+left+' / 12 · '+(left<12?'离圆满差 '+(12-left):'仍达到圆满目标'):'需要再获得 '+(4-S.a[k])+' 点才能交换',37,y+57,14,ready&&left<12?'#ffb6a6':ink,'left',289)
+        if(ready) hit(18,y,324,78,()=>{S.exchangeAttr=k})
+    })
+    const k=S.exchangeAttr, ready=!S.exchangeUsed && Number.isInteger(k) && k>=0 && k<3 && S.a[k]>=4
+    label(ready?'放下 '+attrs[k].n+' 4 点，换看清一次底价':'选择后再确认；不交换也能继续拍卖',180,463,14,ink,'center',324)
+    if(ready) btn('确认交换 · '+attrs[k].n+' −4 / 探价 +1',495,exchangePeek,18,324,true,54)
+    else label('现有探价 '+peeksLeft()+' 次',180,521,17,accent,'center',314,true)
+    btn('返回待拍册',576,closeExchange,18,324,false,51)
+}
+
 function lotCatalog() {
     frameBrass(14,62,332,493)
     box(18,66,324,485,'#433130',4)
@@ -374,7 +416,9 @@ function lotCatalog() {
     const page = clamp(S.lotPage || 0, 0, pages - 1)
     const offset = S.i + page * 5
     heading('待拍册   ' + (page + 1) + ' / ' + pages, 91)
-    label('爱情 / 创造 / 见识 · 点拍品看回响约', 180, 124, 14, ink)
+    label('点拍品看回响约',25,124,13,ink,'left',163)
+    label(S.exchangeUsed?'已换过探价 ›':'人生换探价 ›',327,124,14,accent,'right',135,true)
+    hit(198,108,137,32,openExchange)
     deck().slice(offset, offset + 5).forEach((id, i) => {
         const n = offset + i, y = 147 + i * 58
         const [name, ...v] = lotAt(n)
@@ -452,6 +496,7 @@ function ledgerPage() {
     btn('回到拍台',574,()=>{delete S.ledgerOpen},18,324,true,54)
 }
 function play() {
+    if (S.exchangeOpen) return exchangePage()
     if (S.ledgerOpen) return ledgerPage()
     if (S.catalog) return lotCatalog();
     let q = cur(), key = (S.night ? 'n' : 'd') + S.i + '/' + deck()[S.i]
@@ -479,7 +524,8 @@ function play() {
         if (S.i === 0) label('亮出本件成交底价', 278, 238, 11.5, accent, 'center', 120, true);
     } else {
         box(222, 184, 112, 42, shade, 12)
-        label('探价用完 · 明镜可补', 278, 205, 12, ink, 'center', 108)
+        label(S.exchangeUsed?'探价用完 · 明镜可补':'人生换探价 ›', 278, 205, 12, ink, 'center', 108)
+        if(!S.exchangeUsed) hit(222,184,112,42,openExchange)
     }
     // 三属性进度条 + 目标刻度（12）
     attrs.forEach((at, i) => {

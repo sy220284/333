@@ -53,23 +53,72 @@ const echoes={
  9:[4,['四十五岁 · 郊外通了地铁','开花店','卖房远行',[-2,3,4],[6,-2,3]],['四十五岁 · 旧室友成了作家','合作出版','陪他采风',[3,1,3],[-2,4,2]]],
  11:[7,['五十五岁 · 父亲想再看海','搬去海边','复原旧渡轮',[-2,5,1],[-4,2,6]],['五十五岁 · 相机里有卷旧底片','办家庭影展','寻访照片里的人',[-1,5,2],[-3,1,6]]],
  13:[8,['七十岁 · 那张地铁速写上了报纸','寻找画中人','捐给美术馆',[-2,4,3],[0,2,5]],['七十岁 · 老同事来信','重聚','传授经验',[-1,5,0],[2,1,3]]]}
+// 本机第二篇章。生产房间仍只使用原来的十五站；随机支线开局抽定并存档。
+const stationEvents=[
+ ['六岁 · 车站捡到一把旧钥匙','交给站长','留作旅行纪念',[-1,3,0],[1,0,2]],
+ ['十二岁 · 广播站招小帮手','修好旧收音机','给候车的人读书',[-2,0,4],[1,3,0]],
+ ['十八岁 · 车站将停运','留下记录最后一班车','乘车去外地求学',[1,3,-1],[-2,-1,4]],
+ ['二十岁 · 旧钥匙找到归处','修整候车室','搭一间暗房',[-2,3,1],[-3,0,4]],
+ ['二十四岁 · 夜班后的空店面','攒钱租下它','请街坊共建',[4,-1,0],[-2,3,2]],
+ ['二十八岁 · 广播里传来邀请','接下固定节目','做一期远行特辑',[3,2,-1],[-2,0,4]],
+ ['三十岁 · 站台需要新用途','开一家修理铺','搭一个小剧场',[4,1,-1],[-3,1,5]],
+ ['三十五岁 · 父亲带来旧时刻表','和他沿线重走','为他印一本相册',[-2,4,1],[-1,2,3]],
+ ['四十岁 · 空店面成了聚会点','继续扩张生意','留一间免费教室',[5,-1,0],[-2,4,2]],
+ ['四十五岁 · 老客人想再见你','整理手艺笔记','召集一场重聚',[2,1,3],[-1,5,0]],
+ ['五十岁 · 暴雨损坏老站台','出钱修好屋顶','带街坊一起修',[-4,1,3],[-1,4,0]],
+ ['五十五岁 · 旧时刻表补完了','出版旅途相册','送给沿线的人',[4,0,2],[-1,4,2]],
+ ['六十岁 · 小站来了一位学徒','教他接单算账','陪他做件新作品',[3,2,-1],[-2,2,4]],
+ ['七十岁 · 老站台重新亮灯','把手艺交给年轻人','邀请远方旧友回来',[2,2,3],[-2,5,1]],
+ ['八十岁 · 站台寄出的最后一封信','写给守站的人','写给还没出发的人',[0,4,0],[0,0,4]]
+]
+const stationEchoes={
+ 3:[0,['二十岁 · 站长把钥匙交还给你','接手失物招领处','整理失物的故事',[3,3,-1],[-2,1,4]],['二十岁 · 旧钥匙打开一只箱子','归还整箱车票','寻找车票的主人',[2,3,0],[-2,1,5]]],
+ 5:[1,['二十八岁 · 修好的广播又响了','接下电台维修单','为小站录一档节目',[5,1,-1],[-2,2,4]],['二十八岁 · 听故事的孩子长大了','合办一家旧书店','陪他录一本有声书',[3,3,-1],[-2,1,5]]],
+ 6:[2,['三十岁 · 最后一班车的录像被找到','开一个站台记忆馆','拍下沿线的新生活',[-2,4,2],[-3,0,5]],['三十岁 · 外地同学想来小城','带团队返乡创业','给他们安排一段慢旅行',[5,0,-1],[-2,4,2]]],
+ 8:[4,['四十岁 · 经营的小店到了关口','买下固定店面','给徒弟腾出位置',[4,-1,0],[-2,3,3]],['四十岁 · 共建小店的街坊回来了','发展合作订单','把教室免费开放',[3,2,-1],[-2,4,3]]],
+ 9:[6,['四十五岁 · 老站里的展柜满了','做一本营收图册','办一场老客重聚',[4,0,2],[-2,5,1]],['四十五岁 · 那场远行有了回音','接下巡回委托','带同伴重走一次',[5,-1,2],[-3,4,3]]],
+ 11:[7,['五十五岁 · 当年重走的路有了变化','修复一块旧路牌','带父亲再走短短一段',[-2,2,4],[-1,5,0]],['五十五岁 · 父亲的相册翻旧了','重新出版它','请照片里的人来签名',[4,1,1],[-2,4,3]]],
+ 13:[8,['七十岁 · 老生意有了接班人','把店交给学徒','捐出老店收藏',[3,2,1],[-2,3,5]],['七十岁 · 免费教室的学生回来授课','留下最后一堂课','一起去看新的车站',[0,5,2],[-3,3,5]]]
+}
+const stationTravelEcho=[
+ ['四十五岁 · 返乡团队走到岔路口','带团队接长期订单','留时间培养新同伴',[5,-1,1],[-2,4,3]],
+ ['四十五岁 · 慢旅行的同学又来信','出版一册慢游地图','约大家沿线重走',[3,1,3],[-3,5,1]]
+]
+const stationDetours={
+ 4:[stationEvents[4],['二十四岁 · 早市多了一个空摊位','接手早点摊','合办周末书摊',[5,-1,-1],[-2,3,3]],['二十四岁 · 邻居托你照看修理铺','承接维修订单','请街坊一起学修理',[4,1,-2],[-2,4,1]]],
+ 10:[stationEvents[10],['五十岁 · 旧货市场发现站台灯','攒钱买下它','发动街坊一起修灯',[-4,0,4],[-1,4,1]],['五十岁 · 小站的钟停了','请老师傅修好','和孩子们重造钟面',[-3,3,1],[-1,1,4]]],
+ 12:[stationEvents[12],['六十岁 · 城里请你做一期专栏','写实用经营经验','写小站的人与事',[4,1,-1],[-1,3,3]],['六十岁 · 学校想借用旧站台','接常规合作项目','开一间免费创作室',[4,1,0],[-3,3,4]]]
+}
+function openLocal(r,id,seed=Math.floor(Math.random()*4294967296)) {
+    if(r.step!==0||r.owner>=0||r.history.length||id!=='station')throw Error('请在新局选篇章')
+    r.chapter={id,version:1,seed:seed>>>0}
+}
+function station(r){return r.chapter?.id==='station'&&r.chapter.version===1}
+function drawAt(seed,step){let x=(seed^(step*0x9e3779b9))>>>0;x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)%3}
+
 function eventAt(r){
-    const p=r.path||[], pair=echoes[r.step]
-    return pair&&p[pair[0]]!=null?pair[1+p[pair[0]]]:events[r.step]
+    const p=r.path||[], modern=station(r), pair=(modern?stationEchoes:echoes)[r.step]
+    const choices=modern&&stationDetours[r.step]
+    if(modern&&r.step===9&&p[2]===1&&p[6]!=null)return stationTravelEcho[p[6]]
+    return pair&&p[pair[0]]!=null?pair[1+p[pair[0]]]
+        :choices?choices[drawAt(r.chapter.seed,r.step)]:(modern?stationEvents:events)[r.step]
 }
 // 从已公开的选择史复原六组起因和回响；不能用未发生的分支补齐旧档。
 // 允许在记录中穿插托付、错过约定和超时，但不会把这些行当成选择。
 function causalTrail(history) {
     const entries=history.filter(s=>/^\d+号 · [^，]+，/.test(s)).slice().reverse()
+    const modern=entries[0]?.includes(stationEvents[0][0]), chapter=modern?{id:'station',version:1,seed:0}:undefined
     const path=[], picked=[]
     for(let step=0;step<events.length;step++) {
-        const event=eventAt({path,step}), line=entries[step]?.replace(/^\d+号 · /,'')
+        const line=entries[step]?.replace(/^\d+号 · /,'')
+        const candidates=modern&&stationDetours[step] || [eventAt({path,step,chapter})]
+        const event=candidates.find(q=>[0,1].some(v=>line===q[0]+'，'+q[v+1] || line?.startsWith(q[0]+'，'+q[v+1]+'，')))
+        if(!event)break
         const value=[0,1].find(v=>line===event[0]+'，'+event[v+1] || line?.startsWith(event[0]+'，'+event[v+1]+'，'))
-        if(value===undefined)break
         path.push(value)
         picked.push({stage:event[0].split(' · ')[0],scene:event[0],choice:event[value+1]})
     }
-    return Object.entries(echoes).flatMap(([step,[earlier]])=>
+    return Object.entries(modern?stationEchoes:echoes).flatMap(([step,[earlier]])=>
         picked[step] && picked[earlier] ? [{cause:picked[earlier],effect:picked[step]}] : [])
 }
 // 上一棒的第三次决定会带来一项遗愿。下一棒可以完成它，也可选择自己的方向。
@@ -246,6 +295,8 @@ function view(r, uid) {
     return {
         i,
         letterMode:2,
+        ...(station(r)?{chapterTitle:'小城来信',origin:stationEchoes[r.step]&&r.path?.[stationEchoes[r.step][0]]!=null
+            ?stationEvents[stationEchoes[r.step][0]][0].split(' · ')[0]+'的选择，今天有了回响':''}:{}),
         ...(r.direct?{direct:r.direct}:{}),
         effects: r.owner === i && q ? q.slice(3, 5).map(delta => delta.slice()) : null,
         ...(r.left?.[i] ? {departed:true} : {}),
@@ -275,7 +326,7 @@ function prefer(r,axis){
     const first=value(0), second=value(1)
     return first===second ? Number(q[4][0]>q[3][0]) : Number(second>first)
 }
-module.exports = {prefer,causalTrail,
+module.exports = {prefer,causalTrail,openLocal,
     create,
     act,
     view

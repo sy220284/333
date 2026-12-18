@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。每季每 3 人耗 1 粮，不足 3 人按 3 人算。双数季结余至少 3 粮，书院才增加人口。未破案时每四季失窃 3 粮。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，普通限两次、漫长冬季三次。结算按人口、库存、线索与结局评分，并记录最佳成绩。第16季起，初案结案后可选查支钟停摆。对四份时刻记录，找出延误路段，再选择供粮或造齿轮；跳过也能照常完局。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。每季每 3 人耗 1 粮，不足 3 人按 3 人算。双数季结余至少 3 粮，书院才增加人口。未破案时每四季失窃 3 粮。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，普通限两次、漫长冬季三次。结算按人口、库存、线索与结局评分，并记录最佳成绩。第16季起，初案结案后可选查支钟停摆。对四份时刻记录，找出延误路段，再选择供粮或造齿轮；跳过也能照常完局。新开局第12季结案后，还可查冬粮账册：用发出、路损和实收对账，找出少计粮食的仓秤。查对后选择即刻追回六粮，或付两齿轮修秤，使后续每季保全一粮。两项只能选一项，均可跳过。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -29,6 +29,7 @@ function fresh() {
         pinAt: Date.now(),
         factIds: [], interceptAt: 0, verified: null,
         thefts: 0, // 已发生的失窃次数，追查门控依据
+        supplyVersion: 1, supplySeed:rnd(0x100000000),
         relayVersion: 1, // 旧档保留原案与结算节奏
         best: Math.max(keepBest, oldBest())
     }
@@ -338,6 +339,92 @@ function relayCase() {
     }
     btn(repair?'收好修复回执':'暂回小镇',544,returnToTown(closeRelay),18,324,true,45)
     label('查阅期间暂停结算 · 不占用季数',180,608,13,dim)
+}
+
+// 结案后的独立账案。只向 R9 新开局提供，不改变旧档的粮仓案和支钟案。
+function supplyAvailable(){
+    return S.supplyVersion===1 && S.q>=12 && S.q<24 && S.clue===3 && !S.caseOpen && !S.caseReceipt
+}
+function supplyRecords(){
+    let seed=(S.supplySeed??((S.culprit??2)+2*(S.keyOwner??0)))>>>0
+    const draw=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)}
+    const fault=draw(3)
+    return ['河埠','南仓','坡顶'].map((name,i)=>{
+        const sent=10+draw(12),loss=1+draw(4)
+        return {name,sent,loss,received:sent-loss-(i===fault?3:0)}
+    })
+}
+function openSupply(){
+    tick()
+    if(S.end||!supplyAvailable())return
+    S.supplyOpenedAt=Date.now()
+}
+function closeSupply(){
+    S.time+=Math.max(0,Date.now()-S.supplyOpenedAt)
+    delete S.supplyOpenedAt
+}
+function auditSupply(id){
+    if(!S.supplyOpenedAt||!supplyAvailable()||S.supplyRight||S.supplyResult)return
+    const r=supplyRecords()[id]
+    if(!r)return
+    if(r.sent-r.loss===r.received){
+        if((S.supplyWrong||[]).includes(id))return
+        S.supplyWrong=[...(S.supplyWrong||[]),id]
+        const cost=Math.min(1,S.g);S.g-=cost
+        log('冬粮复核 · '+r.name+'：'+r.sent+'−'+r.loss+'='+r.received+'，收支相符'+(cost?'；复秤耗 1 齿轮':''))
+        toast('此单相符 · '+(cost?'复秤耗 1 齿轮':'已排除'))
+        return
+    }
+    S.supplyRight=true
+    log('冬粮复核 · '+r.name+'：应收 '+(r.sent-r.loss)+'，实收 '+r.received+'，少了 3 粮')
+    fxSfx('good')
+}
+function settleSupply(plan){
+    if(!S.supplyOpenedAt||!supplyAvailable()||!S.supplyRight||S.supplyResult)return
+    if(plan==='scale'){
+        if(S.g<2)return toast('修秤需 2 齿轮，可回镇筹料后再来')
+        S.g-=2
+    }else if(plan==='food')S.food+=6
+    else return
+    S.supplyResult=plan
+    log('冬粮处置 · '+(plan==='food'?'补偿和追回合计 6 粮，即刻入账':'付 2 齿轮校准仓秤，下季起每季保全 1 粮'))
+    fxSfx('good')
+}
+function supplyCase(){
+    if(S.supplyResult){
+        townPaper(67,246)
+        label('冬粮复核 · 处置回执',180,104,21,paperInk,'center',270,true)
+        const scale=S.supplyResult==='scale'
+        vWheat(179,206,52,paperSepia,0)
+        label(scale?'仓秤已校准':'追回冬粮已入库',180,244,20,paperInk,'center',270,true)
+        label(scale?'已付 2 齿轮 · 下季起每季 +1 粮':'一次性获得 6 粮 · 已计入库存',180,284,15,paperSepia,'center',284)
+        paragraph(scale?'直至第24季，仓秤不再少计粮食。\n每季结算会自动入账。':'缺粮的镇民今晚就能吃饱。\n这次先保眼前，不增加每季产出。',366)
+    }else if(S.supplyRight){
+        townPaper(65,142)
+        label('核对成立 · 仓秤少计了粮',180,100,20,paperInk,'center',274,true)
+        label('同一份赔偿，选择立即补粮或长期修秤',180,152,14,paperSepia,'center',286)
+        choices([
+            ['追回冬粮 · 即刻 +6 粮',()=>settleSupply('food')],
+            ['修好仓秤 · 付2齿轮，每季+1粮',()=>settleSupply('scale')]
+        ],218)
+        label('现有 '+S.food+' 粮 · '+S.g+' 齿轮',180,360,17,accent,'center',320,true)
+        label('现在修秤，还可保全 '+(24-S.q)+' 粮',180,406,16,ink)
+        label('粮仓已破案；此案可跳过，也可稍后决定',180,454,13,dim)
+    }else{
+        townPaper(65,237)
+        label('钟楼卷三 · 冬粮复核',180,96,21,paperInk,'center',274,true)
+        label('只有一单不符：发出 − 路损 = 应实收',180,134,14,paperSepia,'center',286)
+        supplyRecords().forEach((r,i)=>{
+            const y=180+i*43
+            label(r.name,46,y,16,paperInk,'left',58,true)
+            label('发出 '+r.sent+' · 路损 '+r.loss+' · 实收 '+r.received,117,y,15,paperInk,'left',211,true)
+        })
+        label('哪张运单需要复秤？',180,328,18,ink,'center',310,true)
+        choices(supplyRecords().map((r,i)=>[(S.supplyWrong||[]).includes(i)?r.name+' · 账目相符':r.name+'运单',()=>auditSupply(i)]),356)
+        label('误查每单至多耗 1 齿轮，重复点不再扣',180,527,13,dim)
+    }
+    btn(S.supplyResult?'收好冬粮回执':'暂回小镇',548,returnToTown(closeSupply),18,324,true,45)
+    label('查阅暂停结算 · 不会占用经营季数',180,610,13,dim)
 }
 
 const THEFT_TXT = [
@@ -660,7 +747,7 @@ function season() {
     S.q++;
     if (!quiet) V.seasonAt = Date.now()
     let [f, w, b] = S.b
-    S.food += 2 * f - Math.ceil(S.p / 3) + (S.relayResult==='food'?2:0);
+    S.food += 2 * f - Math.ceil(S.p / 3) + (S.relayResult==='food'?2:0) + (S.supplyResult==='scale'?1:0);
     S.g += w + 1 + (S.relayResult==='gear'?1:0)
     if(S.winter){
      if(S.q%4===1)S.food+=3
@@ -689,7 +776,7 @@ function firstTheftPending() {
 }
 
 function tick() {
-    if(S.caseOpen||S.caseReceipt||S.relayOpenedAt)return
+    if(S.caseOpen||S.caseReceipt||S.relayOpenedAt||S.supplyOpenedAt)return
     regenPins()
     if (firstTheftPending()) return
     if (Date.now() < S.time) S.time = Date.now();
@@ -761,6 +848,7 @@ function suspectBoard() {
 
 function play() {
     if(S.caseReceipt)return caseReceipt()
+    if(S.supplyOpenedAt && supplyAvailable())return supplyCase()
     if(S.caseOpen)return trial()
     if(S.relayOpenedAt && relayAvailable())return relayCase()
     regenPins()
@@ -834,7 +922,7 @@ function play() {
     })
     const pending = S.clue < 3 && S.thefts > S.clue
     row([
-        [S.clue === 3 ? '真相已明' : pending ? '追查·2齿轮' : '等待失窃', () => collect(false)],
+        [supplyAvailable() ? (S.supplyResult?'冬粮回执':'冬粮复核') : S.clue === 3 ? '真相已明' : pending ? '追查·2齿轮' : '等待失窃', () => supplyAvailable()?openSupply():collect(false)],
         [canIntercept() ? '截查·2拨针' : S.clue === 3 || S.q >= 20 ? '截查结束' : '截查·第' + (Math.floor(S.q/4)*4+4) + '季', () => collect(true)],
         ['回拨 × ' + S.back, () => {
             if (!S.prev || !S.back) return toast('没有可以回拨的时间');

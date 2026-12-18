@@ -53,6 +53,70 @@ function task(r,i){
 }
 const tasks = ['孤胆派 · 只有你选中该项', '随大流 · 选中唯一最多项', '默契派 · 和下一席选得一样','双生派 · 恰好两人选中此项','逆流派 · 选项票数低于最高票','镜像派 · 与上一席选择不同']
 
+// 本机圆桌剧场。仅由本机开局调用 openLocal；云端动作不识别故事参数。
+// 每轮多数票改变公共处境，个人任务仍按原规则独立计分。
+const localStories = {
+ island:{title:'荒岛一夜',axes:['物资','默契','发现'],endings:['带回一船补给','把全员一起带回家','画出无人岛航线'],stages:[
+  [['潮水退了，先做哪件事',['搭补给棚','约好集合点','沿海岸探路']]],
+  [['补给棚搭好了，谁先忙起来',['清点存粮','轮班做饭','找淡水源']],['集合点定好了，怎么分工',['留人守物资','两人一组同行','分头寻找路标']],['探出一条小径，要带什么',['搬来应急箱','留同伴接应','顺着脚印追查']]],
+  [['物资堆满棚子，雨要来了',['加固棚顶','接应晚归的人','寻找避雨山洞']],['大家重新聚齐，暴雨将至',['回收散落物资','共同守住营火','观察雨云去向']],['发现了旧山洞，怎么利用',['搬入干柴','接同伴进洞','读洞壁的旧记号']]],
+  [['夜里清点物资，少了一袋',['重新分配口粮','先听每个人解释','循脚印找回背包']],['围炉聊开了，要留下什么',['写轮班清单','每人说一段真话','一起画岛屿地图']],['旧记号通向海边，要不要去',['先准备照明','约好两人同行','趁退潮继续寻找']]],
+  [['天亮了，补给足但时间少',['整理能带走的货','等齐落后的同伴','拍下潮汐的规律']],['大家约好一起回去，先做什么',['修好应急小船','逐个确认平安','找更短的返程路']],['找到了旧码头，如何返程',['修复码头设施','带同伴认清路','标出新的航线']]],
+  [['最后一趟船来了，带走什么',['带走备用物资','一起拍张合照','留张探岛手绘图']],['船位全都留好了，最后做什么',['收好借来的器材','给同伴留一句话','记录未走完的路']],['新航线画好了，要交给谁',['给码头换些物资','留给下一队旅人','继续补全地图']]]
+ ]},
+ market:{title:'深夜夜市',axes:['营收','口碑','创意'],endings:['把小摊做成老店','让夜市成了街坊客厅','办成一场街头展演'],stages:[
+  [['夜市最后一个摊位卖什么',['做热汤面','开街坊茶摊','卖即兴画像']]],
+  [['热汤面排起队，怎么接单',['增加套餐','给老人留座','推出盲选新口味']],['茶摊来了老街坊，如何招呼',['卖茶点拼盘','请客人讲故事','把故事画上纸杯']],['画像引来围观，怎么开张',['接预约订单','免费画街坊合照','办五分钟即兴赛']]],
+  [['营业额上涨，隔壁却冷清',['合买便宜原料','互相推荐客人','做跨摊限定套餐']],['街坊愿意帮忙，安排什么',['轮班记账','设一张共享长桌','让大家设计招牌']],['新点子出了圈，摊位怎么扩',['先添实用设备','邀请邻摊一起做','搭一座小舞台']]],
+  [['旺季订单堆满，如何取舍',['按单提前备货','保留街坊免排队位','试做一晚新菜单']],['长桌坐满熟客，今晚做什么',['推出集体预订','一起给老街过生日','做一场无主题演出']],['街头演出开始，雨却来了',['收好器材账本','给观众递伞留座','把雨声编进节目']]],
+  [['夜市要选招牌摊，你选什么',['公开经营账本','让顾客替摊主说话','展示一个冒险作品']],['老街庆典要开始，你负责什么',['备足热食','接老人孩子入场','做灯光装置']],['作品登上报纸，怎么回应',['接一批商业订单','邀请街坊一起署名','留一晚免费实验场']]],
+  [['收摊前最后一笔收入怎么用',['存作下一季本金','请同伴吃夜宵','订下一次试演场地']],['大家舍不得散场，留下什么',['写好接班账本','定下每月重聚日','把今晚拍成短片']],['新节目演完了，下一站在哪',['开稳定的常驻店','每周回到老街','带作品巡游各地']]]
+ ]}
+}
+const storyDeltas = [[2,-1,0],[0,2,-1],[-1,0,2]]
+function openLocal(r,id,seed=Math.floor(Math.random()*4294967296)) {
+    if(r.phase!=='lobby'||r.round!==0||!localStories[id])throw Error('请在新局选情境')
+    r.story={version:1,id,seed:seed>>>0,a:[3,3,3],previous:'多数票推进故事 · 秘密任务仍各得1分'}
+}
+function storyOf(r){return r.story?.version===1 && localStories[r.story.id] ? localStories[r.story.id] : null}
+function prepareStory(r) {
+    const spec=storyOf(r)
+    if(!spec)return
+    const stage=spec.stages[r.round]
+    const focus=r.story.a.indexOf(Math.max(...r.story.a))
+    const entry=stage[stage.length===1?0:focus]
+    let x=(r.story.seed^(r.round*0x9e3779b9))>>>0
+    const order=[0,1,2]
+    for(let i=2;i>0;i--){x=(x+0x6d2b79f5)>>>0;let z=Math.imul(x^(x>>>15),1|x);z^=z+Math.imul(z^(z>>>7),61|z);const j=((z^(z>>>14))>>>0)%(i+1);[order[i],order[j]]=[order[j],order[i]]}
+    r.story.order=order
+    r.story.current=[entry[0],order.map(i=>entry[1][i])]
+}
+function question(r){return storyOf(r)&&r.story.current || questions[r.deck[r.round]]}
+function settleStory(r,counts) {
+    const spec=storyOf(r)
+    if(!spec)return
+    const max=Math.max(...counts),winners=counts.flatMap((n,i)=>n===max?[i]:[])
+    if(!max)r.story.previous='无人投票 · 处境不变'
+    else if(winners.length>1)r.story.previous='多数票并列 · 处境不变'
+    else {
+        const chosen=winners[0]
+        r.story.resolved=(r.story.resolved||0)+1
+        r.story.a=r.story.a.map((n,i)=>Math.max(0,Math.min(12,n+storyDeltas[r.story.order[chosen]][i])))
+        r.story.previous='多数决定「'+question(r)[1][chosen]+'」'
+    }
+    r.history.unshift('圆桌决定 · '+r.story.previous+' · '+spec.axes.map((s,i)=>s+r.story.a[i]).join(' / '))
+}
+function sceneView(r) {
+    const spec=storyOf(r)
+    if(!spec)return null
+    const a=r.story.a
+    const changes=d=>d.map((n,i)=>Math.max(0,Math.min(12,a[i]+n))-a[i]).flatMap((n,i)=>n?[spec.axes[i]+(n>0?'+':'')+n]:[]).join(' · ')
+    const low=spec.axes.filter((_,i)=>a[i]<3)
+    return {id:r.story.id,title:spec.title,axes:spec.axes,a:a.slice(),previous:r.story.previous,
+        effects:(r.story.order||[0,1,2]).map(i=>'多数选中 → '+(changes(storyDeltas[i])||'处境已到边界')),
+        ending:r.phase==='end'?(!r.story.resolved?'未达成共识':Math.min(...a)>=4?'共同结局 · 三面兼顾':spec.endings[a.indexOf(Math.max(...a))])+(low.length?' · '+low.join('/')+'待补足':''):''}
+}
+
 function nickname(value,seat){
     return typeof value==='string'&&/^[a-zA-Z0-9一-龥]{1,8}$/.test(value)?value:seat+'号'
 }
@@ -69,7 +133,7 @@ function create(uid, name) {
 }
 
 function begin(r, now) {
-    r.phase = 'vote';delete r.recap;
+    r.phase = 'vote';delete r.recap;prepareStory(r);
     r.deadline = now + 180000;
     r.votes = r.ids.map(() => -1);
     let n = r.ids.length
@@ -176,9 +240,10 @@ function act(r, uid, a, now) {
             const {scored:ok} = judge(name,j,r.votes,counts)
             if (ok) r.scores[j]++
             r.recap.push({task:name,value:v,scored:ok})
-            return (j + 1) + '号 ' + name + ' ' + (questions[r.deck[r.round]][1][v] || '缺席') + (ok ? ' +1' : '')
+            return (j + 1) + '号 ' + name + ' ' + (question(r)[1][v] || '缺席') + (ok ? ' +1' : '')
         })
-        r.history.unshift('第' + (r.round + 1) + '轮 ' + questions[r.deck[r.round]][0], ...result)
+        r.history.unshift('第' + (r.round + 1) + '轮 ' + question(r)[0], ...result)
+        settleStory(r,counts);
         r.handoff=now+30000; let top=Math.max(...r.scores); r.phase = r.round >= 5 || (r.round === 4 && r.scores.filter(s=>s===top).length===1) ? 'end' : 'reveal'; if(r.round===4&&r.phase==='reveal')r.history.unshift('并列！加赛决胜轮')
     }
 }
@@ -193,7 +258,8 @@ function view(r, uid) {
         scores: r.scores,
         names: r.names || r.ids.map((_, k) => (k + 1) + '号'),
         history: r.history,
-        q: questions[r.deck[r.round]],
+        q: question(r),
+        ...(storyOf(r)?{scene:sceneView(r)}:{}),
         role: r.roles && task(r,i), redraw: !r.used?.[i],
         voted: r.votes?.[i] >= 0,
         total: r.votes?.filter(v => v >= 0).length,
@@ -201,6 +267,7 @@ function view(r, uid) {
     }
 }
 module.exports = {
+    openLocal,
     judge,
     clues,
     create,

@@ -1,7 +1,7 @@
 const title = "消失的第13层"
 const accent = '#f8a483',
     intro = '请记住十二楼的样子——每一件陈设。\n下一次开门，别相信自己的记忆。',
-    help = '这栋楼没有第十三层，可电梯总在十二楼停下。每局底片不同，按本局原图记方向、形状和数量。第 5、9 站切换到海底馆和观星台，会先给你看原图。双重异常每馆从两处醒目变化逐渐转向两处细节，须都点中。普通和每日每站至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒，双重异常各加 6 秒；回看原图也计时。总额度前期 2 次，中期收紧至 1 次（含已用），后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片每推进两站解锁一片；回标题页的图册可重读。错位展厅使用第二套馆内布局，每日挑战两套交替。'
+    help = '这栋楼没有第十三层，可电梯总在十二楼停下。每局底片不同，按本局原图记方向、形状和数量。第 5、9 站切换到海底馆和观星台，会先给你看原图。双重异常每馆从两处醒目变化逐渐转向两处细节，须都点中。普通和每日每站至多有一处改变，也可能一切如常——第一站同样如此，如常的概率每站浮动。点中异常物件，或确认一切如常。\n误判或超时会吹熄一格灯油；判断满 12 站之前灯油耗尽，你就会成为房间里的一件陈设。错过的物件更容易回来找你。\n越往深处时间越紧：第 5–8 站限时 20 秒，第 9–12 站限时 12 秒，双重异常各加 6 秒；回看原图也计时。总额度前期 2 次，中期收紧至 1 次（含已用），后期关闭。每 3 连对有奖励。每日挑战按日期种子固定 12 站，全员同题，成绩单独记录。传说碎片每推进两站解锁一片；回标题页的图册可重读。错位展厅使用第二套馆内布局，每日挑战两套交替。交接巡馆每站会先给一张批准单：把批准的变化记进新底片，只查未经批准的变化。已签收的陈设会保留到下一站，每四站换馆重新记忆。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -710,17 +710,47 @@ function peekLeft() {
 
 function extras() {
     let t = todayInfo(), db = S.dailyBest
-    btn('错位展厅 · 双异常',374,()=>{
+    btn('错位双异常',374,()=>{
         startMode({twin:true,arrangement:1,last:'错位展厅 · 请重记八件物件'})
         log('错位展厅：三馆更换取景布局，两处变化都要找出。')
         fxTrack('start',{mode:'alternate'})
-    },18,159,false,34)
-    btn('传说图册 '+loreCount()+'/6',374,()=>{S.loreOpen=true;S.active=true},183,159,false,34)
+    },18,104,false,34)
+    btn('交接巡馆',374,()=>{
+        startMode({patrol:1,last:'先记住原图，再逐站签收合法变更'})
+        log('交接巡馆：批准的变化成为新底片，其余变化才是异常。')
+    },128,104,false,34)
+    btn('传说图册 '+loreCount()+'/6',374,()=>{S.loreOpen=true;S.active=true},238,104,false,34)
     const arrangement=Math.floor((Date.now()+28800000)/86400000)%2===0?1:0
     row([
         ['双重异常 · 两处在动', () => { startMode({ twin: true, last: '两处变化都要找出' }); log('双重异常模式：它这次模仿了两处。'); fxTrack('start', { mode: 'twin' }) }],
         ['每日挑战 ' + t.label + (db && db.date === t.key ? ' · 最佳' + db.score : ''), () => { const rng = dailyRandom('底片' + t.key); startMode({ daily: t.key, arrangement, seq: dailySeq(t.key), baseMasks: negatives(n => Math.floor(rng() * n)), last: '每日挑战 · 记住原图' }); log('每日挑战 ' + t.key + '：全员同题，同一部电梯。'); fxTrack('start', { mode: 'daily' }) }]
     ], 538)
+}
+
+// 交接巡馆：一次只批准一件变更；写入底片的操作只在签收时执行一次。
+function patrolNotice() {
+    const p=S.permit,g=S.gallery||0
+    heading('第 '+(S.i+1)+' 站 · 交接单',91)
+    label(['十二楼','海底馆','观星台'][g]+' · 馆员已盖章',180,128,15,accent)
+    box(20,161,320,190,'#28263b',12)
+    label(exhibits[g][p.id],180,197,27,ink,'center',292,true)
+    label(details[g][p.id+1],180,235,16,dim)
+    label(p.from+' → '+p.to,180,285,23,accent,'center',292,true)
+    paragraph('本次只批准这一处改变。\n签收后，它会留在新底片里。\n其他物件若变化，仍要指出。',388,294,17)
+    btn('签收 · 带新底片进馆',505,()=>{
+        if(p.accepted)return
+        S.baseMasks[g]^=1<<p.id
+        p.accepted=true
+        log('第'+(S.i+1)+'站批准：'+exhibits[g][p.id]+' '+p.from+'→'+p.to)
+        next()
+    },18,324,true,54)
+    label('看交接单不计时 · 进入展馆才开始',180,598,14,dim)
+}
+function preparePatrol() {
+    const g=S.gallery||0,id=pick(objects.map((_,i)=>i).filter(i=>g!==0||i!==2))
+    const before=inverted(g,id)?1:0
+    S.permit={id,from:facets[g][id][before],to:facets[g][id][1-before],accepted:false}
+    S.deadline=0;S.doorUntil=0;clockLive=false
 }
 
 function limitMs() {
@@ -755,12 +785,13 @@ function gamePauseClock() {
     delete fx.door;
 }
 function next() {
+    if(S.patrol && !S.permit?.accepted){if(!S.permit)preparePatrol();return}
     if (S.daily && S.seq) S.bad = S.seq[Math.min(S.i, 11)]
     else if (S.twin) nextPair()
     else {
         // 如常权重每站浮动 2–4；只禁止同一异常连出，如常可连出、第一站也可如常
         let nw = 2 + rnd(3),
-            options = [-1, -1, ...Array(nw - 2).fill(-1), ...objects.map((_, i) => i), ...S.miss],
+            options = [-1, -1, ...Array(nw - 2).fill(-1), ...objects.map((_, i) => i), ...S.miss].filter(id=>!S.patrol || id!==S.permit.id),
             old = S.bad
         do {
             S.bad = pick(options)
@@ -780,7 +811,7 @@ function next() {
 function endGame() {
     let correct = S.correct === undefined ? Math.max(0, S.i - (3 - S.hp)) : S.correct
     S.score = correct * 100 + S.hp * 50 + (S.bestStreak || 0) * 10 + (S.bonus || 0)
-    let name = S.hp ? (S.twin ? '双重真相' : S.daily ? '每日挑战完成' : '天亮了，电梯到站') : '被困在第十三层'
+    let name = S.hp ? (S.patrol ? '交接完成，巡馆归来' : S.twin ? '双重真相' : S.daily ? '每日挑战完成' : '天亮了，电梯到站') : '被困在第十三层'
     if (S.daily) {
         let prev = S.dailyBest
         if (!prev || prev.date !== S.daily || S.score > prev.score) S.dailyBest = { date: S.daily, score: S.score, correct }
@@ -789,8 +820,8 @@ function endGame() {
     }
     fxSfx(S.hp ? 'win' : 'bad')
     if (!S.hp) fxBuzz(); else vBurst(180, 240, accent, 26)
-    fxTrack('finish', { score: S.score, correct, mode: S.daily ? 'daily' : S.twin ? 'twin' : 'normal' })
-    fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 答对 ' + correct + '/12', '最高连对 ' + (S.bestStreak || 0) + ' · 灯油剩 ' + S.hp, S.daily ? '每日挑战 ' + S.daily : S.twin ? '双重异常模式' : '普通模式'])
+    fxTrack('finish', { score: S.score, correct, mode: S.patrol ? 'patrol' : S.daily ? 'daily' : S.twin ? 'twin' : 'normal' })
+    fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 答对 ' + correct + '/12', '最高连对 ' + (S.bestStreak || 0) + ' · 灯油剩 ' + S.hp, S.patrol ? '交接巡馆模式' : S.daily ? '每日挑战 ' + S.daily : S.twin ? '双重异常模式' : '普通模式'])
     const frags = Math.min(6, Math.floor(S.i / 2)),
         story = S.hp
             ? '第十二次开门，门牌是 12，走廊尽头有天光。守夜人在身后数着灯油，说：“下次，它会模仿得更像。”'
@@ -845,6 +876,7 @@ function resolve(ok, timedOut, picked = -2) {
     S.bad = -2;
 }
 function nextAfterReveal() {
+    if(S.patrol)delete S.permit
     if (S.i === 4 || S.i === 8) {
         S.gallery = S.i / 4; S.view = true; S.arriving = true;
         S.miss = []; S.first = -1;
@@ -905,7 +937,7 @@ function guess(i) {
 }
 
 function tick() {
-    if(S.loreOpen)return
+    if(S.loreOpen || (S.patrol && S.permit && !S.permit.accepted))return
     const now = Date.now();
     if (S.review) return;
     resumeClock(now);
@@ -922,6 +954,7 @@ function tick() {
 
 function play() {
     if (S.loreOpen)return loreAlbum()
+    if(S.patrol && S.permit && !S.permit.accepted)return patrolNotice()
     places=exhibitPositions()
     if (S.review) return reviewRound();
     resumeClock();
@@ -1018,7 +1051,7 @@ function play() {
         return label(S.i>=8?'第 9 站起关闭回看':'本阶段回看已用完',180,604,14,accent)
     label(S.view
         ? (study !== undefined ? '记住：' + details[S.gallery || 0][study + 1] : (S.arriving ? '每站 '+(limitMs()/1000)+' 秒 · 回看 '+peekLeft()+' 次' : '点物件查看观察重点')) + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
-        : (!S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
+        : (S.patrol && S.permit ? '已批准 '+exhibits[S.gallery||0][S.permit.id]+' → '+S.permit.to+'；其余仍按底片' : !S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
             S.twin ? ['先看轮廓，两处都醒目','一处醒目，一处藏在细节里','再找一大一小两处变化','两处都藏在细节里了'][S.i%4] : mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
         180, 604, S.view && !opening ? 15 : 13.5, remain && remain <= 5 ? '#ff8a7a' : S.view && !opening ? ink : dim)
 }
