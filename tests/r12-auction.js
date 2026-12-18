@@ -31,10 +31,10 @@ function launch(name, old, seed) {
         get labels() { return labels.slice() },
         has: str => labels.some(v => v.includes(str)),
         tap(x, y, type = 'TouchStart') {
-            labels.length = 0
+            labels.length = 0; positions.length = 0
             events[type]({touches: [{clientX: ox + scale*x, clientY: oy + scale*y}]})
         },
-        tick(ms = 20) { labels.length = 0; now += ms; frame() },
+        tick(ms = 60) { labels.length = 0; positions.length = 0; now += ms; frame() },
         end: events.TouchEnd,
         save() { events.Hide(); return JSON.parse(data.get(name + '@1')) }
     }
@@ -44,6 +44,7 @@ const game='万物有价'
 const app=launch(game,null,20)
 app.tap(180,435)
 assert(app.has('珍藏 0'), '拍台有独立的实际珍藏入口')
+assert(app.read('buttons.find(b=>b.f===openCollection).h*scale>=44'),'320宽珍藏入口至少44 CSS像素高')
 const valuesBefore=app.read('JSON.stringify([S.life,S.a,S.i,S.wins,S.rivals,S.cash,S.looks])')
 function tapText(g,text){const p=[...g.positions].reverse().find(p=>p.s.includes(text));assert(p,'missing '+text);g.tap(p.x,p.y)}
 tapText(app,'珍藏 0')
@@ -60,11 +61,14 @@ const legacy=launch(game,old,20);legacy.tick(60)
 assert(legacy.has('旧局未留成交款'),'旧档无账单不能编造购买价')
 assert(!legacy.has('成交款 0 年'),'零元和未知不能混用')
 const state=legacy.read('JSON.stringify(S)')
-legacy.read('let draws=0; Math.random=()=>{draws++;return .5}; for(let n=0;n<5;n++) render()')
+legacy.read('let draws=0; Math.random=()=>{draws++;return .5}; for(let n=0;n<5;n++) render(); for(const q of [...pool,...midnight]) drawMemory(q[0],20,20,280,200)')
 assert.equal(legacy.read('draws'),0,'新图形与翻阅不能消费随机数')
 assert.equal(legacy.read('JSON.stringify(S)'),state,'绘制不能改变存档')
 const specs=app.read('[...pool,...midnight].map(q=>memorySpec(q[0]))')
 assert.equal(new Set(specs.map(s=>s.key)).size,50,'所有50件拍品有稳定独立视觉身份')
 assert(specs.every(s=>s.kind&&Number.isInteger(s.prop)&&s.prop>=0&&s.accent),'没有空资产占位')
 assert.notEqual(app.read("memorySpec('无名画室').key"),app.read("memorySpec('雨天的旧书屋').key"),'同属性拍品不是同一类别牌')
+const malformed=JSON.parse(JSON.stringify(old));malformed.ledger=[{i:0,outcome:'成交'}]
+const partial=launch(game,malformed,20)
+assert(partial.has('旧局未留成交款'),'不完整旧账只显示实际已知信息')
 console.log('R12 auction：珍藏实物、真实成交凭据、旧档与纯绘制通过')

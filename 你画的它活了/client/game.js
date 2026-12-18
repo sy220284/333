@@ -594,6 +594,8 @@ function raceReviewPage() {
             line(128,groundY,128,gy,'#b55336',5);line(117,gy,140,gy,'#b55336',5)
             // 点标的是轮廓底部的实际高度，不是凭截图估算的起跳位置。
             dot(74,py,5,'#304957');line(74,py,116,py,'#304957',1.5)
+            label('脚底',73,py+13,10.5,'#304957','center',31)
+            label('栏高',127,gy-12,10.5,'#a14d36','center',31)
             c.setLineDash?.([3,3]);line(43,gy,115,gy,'#b55336',1);c.setLineDash?.([])
             label('碰撞瞬间',94,493,11,'#6a7161','center',103)
         }else label('旧版首撞记录',96,438,12,'#6a7161','center',111)
@@ -862,7 +864,7 @@ function play() {
             const result = r.won ? '胜出' : '差 ' + r.left + ' 米';
             label(lanes[r.stage]+' · '+result+' · 撞栏 '+r.collisions+' 次',29,565,13,ink,'left',185,true)
             label('查看上段回执 ›',330,565,13,accent,'right',116,true)
-            hit(18,548,324,35,()=>{fx.raceReview=true})
+            hit(18,548,324,35,()=>{fx.raceReview=true;bursts=[];floats=[]})
         } else label(drawing || raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('试跑对照',596,practiceOpen,18,146,false,43);

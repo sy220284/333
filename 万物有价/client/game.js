@@ -75,12 +75,12 @@ function drawMemory(name,x,y,w,h) {
  const stroke=(a,b,d,e,color=shadow,z=1.5)=>line(a,b,d,e,color,z)
  const book=(a,b,z=1)=>{box(a,b,23*z,30*z,col,2);box(a+3*z,b+2*z,17*z,26*z,ivory,1);stroke(a+5*z,b+9*z,a+17*z,b+9*z,gold);stroke(a+5*z,b+15*z,a+17*z,b+15*z,gold)}
  const envelope=(a,b,z=1)=>{box(a,b,48*z,30*z,ivory,2);poly([a,b,a+24*z,b+18*z,a+48*z,b],'#debf8c');stroke(a,b+30*z,a+18*z,b+14*z,gold);stroke(a+48*z,b+30*z,a+30*z,b+14*z,gold);dot(a+24*z,b+16*z,4*z,col)}
- const person=(a,b,z=1)=>{dot(a,b,5*z,ivory);box(a-5*z,b+5*z,10*z,18*z,col,4);stroke(a-3*z,b+23*z,a-5*z,b+34*z,shadow,3*z);stroke(a+3*z,b+23*z,a+5*z,b+34*z,shadow,3*z)}
+ const person=(a,b,z=1)=>{c.save();c.translate(a,b);c.scale(z,z);dot(0,0,5,'#dabb90');c.fillStyle=shadow;c.beginPath();c.arc(0,-1,5.2,Math.PI,Math.PI*2);c.fill();poly([-5,5,5,5,8,26,-8,26],col);poly([-4,6,0,12,4,6],ivory);stroke(-4,26,-5,35,shadow,3);stroke(4,26,5,35,shadow,3);stroke(-7,11,-11,21,col,3);c.restore()}
  const window=(sea=false)=>{box(-40,-36,80,69,shadow,4);box(-34,-30,68,57,sea?'#759d9d':'#48676a',2);dot(21,-15,8,gold);if(sea){for(let k=0;k<3;k++)stroke(-33,7+k*6,33,7+k*6,'#c1d9c3',1)}stroke(0,-30,0,28,ivory,3);stroke(-35,-2,35,-2,ivory,3)}
  const roof=(a,b,z=1)=>{box(a-21*z,b,42*z,31*z,'#ceae79',2);poly([a-27*z,b,a,b-24*z,a+27*z,b],shadow);box(a-6*z,b+12*z,12*z,19*z,'#704a3c',1);box(a-17*z,b+8*z,9*z,9*z,gold,1)}
  const steam=()=>{for(let k=-1;k<=1;k++){c.beginPath();c.moveTo(k*11,-7);c.bezierCurveTo(k*11-6,-19,k*11+8,-23,k*11,-34);c.strokeStyle='#f6e5b5';c.lineWidth=1.5;c.stroke()}}
  // 同一台面与接触阴影贯穿拍卖、珍藏、结算，资产不是漂浮小图标。
- c.fillStyle='rgba(13,20,24,.24)';c.beginPath();c.ellipse(0,36,49,7,0,0,Math.PI*2);c.fill()
+ const contact=c.createRadialGradient(0,37,2,0,37,51);contact.addColorStop(0,'rgba(28,30,25,.25)');contact.addColorStop(1,'rgba(28,30,25,0)');c.save();c.translate(0,37);c.scale(1,.16);dot(0,0,51,contact);c.restore()
  switch(m.kind) {
  case 'station':
   box(-57,-27,114,5,shadow,1);stroke(-49,-22,-49,32,shadow,3);stroke(49,-22,49,32,shadow,3);dot(0,-19,12,ivory);stroke(0,-19,0,-26,shadow);stroke(0,-19,6,-16,shadow);stroke(-56,36,56,36,gold,3);person(-19,-4);person(22,0,.85);box(-3,19,12,15,red,2);break
@@ -138,7 +138,27 @@ function drawMemory(name,x,y,w,h) {
  case 'mirror':
   box(-32,-40,64,75,gold,20);box(-25,-33,50,60,blue,16);stroke(-18,19,16,-24,ivory,2);person(p===49?-8:0,-10,.65);if(p===49)person(11,-1,.45);box(-40,35,80,7,shadow,3);break
  case 'photo':
-  c.save();c.rotate(-.08);box(-34,-40,68,80,ivory,2);box(-27,-33,54,52,'#879586',1);person(0,-18,1.1);stroke(7,-17,13,12,shadow,3);stroke(-24,30,13,30,gold);c.restore();break
+  c.save();c.rotate(-.075)
+  box(-35,-41,72,83,'rgba(63,47,30,.15)',2);box(-37,-43,72,83,ivory,2)
+  c.save();c.beginPath();c.rect(-31,-37,60,60);c.clip()
+  const photoLight=c.createLinearGradient(-31,-37,29,23);photoLight.addColorStop(0,'#adbaa2');photoLight.addColorStop(.6,'#899a85');photoLight.addColorStop(1,'#586f69');box(-31,-37,60,60,photoLight)
+  for(let j=0;j<5;j++) {stroke(-30+j*15,-37,-38+j*15,24,'rgba(241,221,169,.12)',2);dot(-27+j*17,-26+(j%2)*9,5,'rgba(227,217,172,.14)')}
+  // 相纸里的年轻母亲：侧分发与长辫、高领衬衣，头肩构图而不是火柴人。
+  poly([-26,27,-20,10,-9,4,9,4,20,10,28,27],'#c3b489')
+  poly([-8,4,-1,13,-11,12,-16,8],'#f1e1ba');poly([8,4,-1,13,10,12,15,8],'#e2cea1')
+  box(-4,-1,8,10,'#d6b58e',3)
+  c.fillStyle='#393c34';c.beginPath();c.ellipse(0,-16,15,20,-.06,0,Math.PI*2);c.fill()
+  c.fillStyle='#dec49c';c.beginPath();c.ellipse(0,-14,10,15,-.06,0,Math.PI*2);c.fill()
+  c.fillStyle='#484537';c.beginPath();c.moveTo(-14,-14);c.bezierCurveTo(-15,-36,13,-36,14,-17);c.bezierCurveTo(6,-22,2,-23,1,-27);c.bezierCurveTo(-3,-23,-4,-22,-12,-18);c.fill()
+  stroke(-8,-16,-3,-17,'#786449',.8);stroke(3,-17,8,-16,'#786449',.8)
+  stroke(-7,-14,-4,-14,'#554b3b',.8);stroke(4,-14,7,-14,'#554b3b',.8)
+  stroke(0,-13,-1,-8,'#b49b77',.65);stroke(-3,-3,3,-3,'#a27666',.8)
+  for(let j=0;j<7;j++){dot(12+(j%2)*1.5,-3+j*3.9,3.1,j%2?'#4c4b3b':'#3a3d34')}
+  stroke(12,25,16,27,'#b2654d',2);stroke(-2,14,-2,30,'#a79b78',.8);dot(1,18,.8,'#f5e9cd')
+  for(let j=0;j<55;j++)dot(-30+(j*17)%59,-36+(j*23)%59,.25,'rgba(245,230,197,.26)')
+  c.restore()
+  stroke(-27,30,-5,29,'#ad9065',.7);stroke(-19,32,17,31,'#b69b74',.7);stroke(19,-36,27,-36,'rgba(255,250,225,.6)',.8)
+  c.restore();break
  case 'puzzle':
   for(let j=0;j<9;j++){const a=-39+(j%3)*26,b=-36+Math.floor(j/3)*25;box(a,b,24,23,[col,blue,gold][j%3],3);if(j!==8)dot(a+24,b+12,4,[col,blue,gold][j%3])}break
  case 'name':
@@ -153,9 +173,9 @@ function drawMemory(name,x,y,w,h) {
  c.restore()
 }
 function collectedMemories() {
- const source=S.night?midnight:pool
- return (S.wins||[]).filter(i=>Number.isInteger(i)&&source[S.deck?.[i]])
-  .map(i=>({i,q:source[S.deck[i]],entry:(S.ledger||[]).find(e=>e.i===i&&e.outcome==='成交')}))
+ const source=S.night?midnight:pool, ledger=Array.isArray(S.ledger)?S.ledger:[]
+ return [...new Set(Array.isArray(S.wins)?S.wins:[])].filter(i=>Number.isInteger(i)&&source[S.deck?.[i]])
+  .map(i=>({i,q:source[S.deck[i]],entry:ledger.find(e=>e&&e.i===i&&e.outcome==='成交'&&[e.paid,e.before,e.after].every(Number.isFinite))}))
 }
 function openCollection(){S.collectionOpen=true;S.collectionIndex=Math.max(0,collectedMemories().length-1)}
 function collectionPage(){
@@ -427,16 +447,17 @@ function stage(q) {
     box(110,199,140,35,'#604031',7)
     line(120,230,239,230,'#996847',1)
     const lift = easeOut(anim('flip',600)), open = Math.abs(Math.cos(lift*Math.PI)), face = lift > .5
-    c.save();c.translate(180,145);c.scale(Math.max(.018,open),1)
-    frameBrass(-65,-50,130,110)
+    box(166,181,28,18,'#9b754e',3)
+    c.save();c.translate(180,142);c.scale(Math.max(.018,open),1)
+    frameBrass(-65,-46,130,86)
     if (face) {
-        box(-59,-44,118,98,'#f3e2bf',4)
-        drawMemory(q[0],-56,-39,112,82)
-        label('第 '+String(S.i+1).padStart(2,'0')+' 件',0,-42,10,'#62432e','center',80,true)
+        box(-59,-40,118,74,'#f3e2bf',4)
+        drawMemory(q[0],-54,-38,108,72)
+
 
     } else {
-        box(-59,-44,118,98,'#793c40',4)
-        for(let j=-2;j<=2;j++)line(j*17-18,-33,j*17+18,42,'#ac7058',1)
+        box(-59,-40,118,74,'#793c40',4)
+        for(let j=-2;j<=2;j++)line(j*17-18,-33,j*17+18,30,'#ac7058',1)
         drawHammer(0,6,-.65,1.06)
     }
     c.restore()
@@ -451,6 +472,7 @@ function stage(q) {
      line(px+2,py+3,px+4,py+3,'#4b3829',1)
     }
     label('押 '+shown+' 年',51,199,11.5,hallPaper,'center',72,true)
+    if(shown>12)label('+'+(shown-12),84,233,11,hallPaper,'center',29,true)
 
     c.restore()
 }
@@ -650,7 +672,7 @@ function play() {
     S.a.forEach((v, i) => fx.aShown[i] += (v - fx.aShown[i]) * .14)
     stage(q)
     label('珍藏 '+collectedMemories().length+' ›',180,78,13.5,hallPaper,'center',110,true)
-    hit(116,55,128,42,openCollection)
+    hit(116,50,128,50,openCollection)
     const peeks = peeksLeft()
     const plan = purchase(q, S.bid)
     if (S.price != null) {
