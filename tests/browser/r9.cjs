@@ -7,15 +7,19 @@ const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const actions = require('../home-actions')
 const titles = Object.keys(actions)
+// Both real game seeds have two distinct valid warehouses with identical quantities.
+const townFixture = width => width===320?{seed:1125,answer:'坡顶运单'}:{seed:278,answer:'南仓运单'}
 
 function observe() {
- const p=window.r9Probe={labels:new Map(),painted:false}
+ const p=window.r9Probe={labels:new Map(),ledgerNumbers:new Map(),painted:false}
  const proto=CanvasRenderingContext2D.prototype,{fillText,drawImage}=proto
  proto.fillText=function(text,x,y,...rest){
   fillText.call(this,text,x,y,...rest)
   if(!this.canvas.isConnected)return
-  if(text===document.title)p.labels.clear()
-  const pt=this.getTransform().transformPoint({x,y});p.labels.set(String(text),[pt.x,pt.y])
+  if(text===document.title){p.labels.clear();p.ledgerNumbers.clear()}
+  const t=String(text),pt=this.getTransform().transformPoint({x,y});p.labels.set(t,[pt.x,pt.y])
+  // Identical accounting text can be painted in distinct rows; retain both.
+  if(t.startsWith('发出 '))p.ledgerNumbers.set(pt.y,t)
  }
  proto.drawImage=function(src,...rest){drawImage.call(this,src,...rest);if(this.canvas.isConnected&&src instanceof Image&&src.naturalWidth)p.painted=true}
 }
@@ -131,6 +135,21 @@ async function rescue(page,tag){
  await tap(page,tag.endsWith('320')?'点亮航标 · 给后来者引路':'保存录音 · 留下这次救援')
  assert((await saved(page)).end)
 }
+async function readLedger(page){
+ await page.waitForFunction(()=>r9Probe.labels.has('钟楼卷三 · 冬粮复核'))
+ return page.evaluate(()=>{
+  const {labels,ledgerNumbers}=r9Probe
+  const buttons=[...labels.keys()].filter(t=>t.endsWith('运单'))
+  if(buttons.length!==3||ledgerNumbers.size!==3)throw Error(`Expected three visible winter ledger rows, got ${buttons.length} buttons and ${ledgerNumbers.size} numeric lines`)
+  return buttons.map(button=>{
+   const rowY=labels.get(button.slice(0,-2))?.[1]
+   const text=ledgerNumbers.get(rowY)
+   const values=text?.match(/^发出 (\d+) · 路损 (\d+) · 实收 (\d+)$/)?.slice(1).map(Number)
+   if(!values)throw Error('Cannot match visible ledger numbers to '+button+' at y='+rowY)
+   return {button,values}
+  })
+ })
+}
 async function town(page,tag){
  // Fast-forward actual browser timers: no state fixtures and no gameplay callback invocation.
  await tap(page,'麦田 × 1')
@@ -148,19 +167,20 @@ async function town(page,tag){
  })
  await tap(page,await matching(page,owner+' · '));await tap(page,'确认结案 · 返回小镇')
  await tap(page,'冬粮复核');await shot(page,tag+'-winter-ledger')
- const before=await saved(page)
- const answer=await page.evaluate(()=>{
-  const rows=[...r9Probe.labels].filter(([t])=>t.startsWith('发出 ')).sort((a,b)=>a[1][1]-b[1][1])
-  const names=[...r9Probe.labels].filter(([t])=>t.endsWith('运单')).sort((a,b)=>a[1][1]-b[1][1])
-  const bad=rows.map(([text])=>text.match(/发出 (\d+) · 路损 (\d+) · 实收 (\d+)/).slice(1).map(Number)).map(([sent,loss,received])=>sent-loss!==received)
-  if(bad.filter(Boolean).length!==1)throw Error('Visible winter ledger does not have exactly one mismatch')
-  return names[bad.indexOf(true)][0]
- })
- await reload(page,'钟楼卷三 · 冬粮复核')
- assert.equal((await saved(page)).supplySeed,before.supplySeed)
- await tap(page,answer)
+ const before=await saved(page),scale=tag.endsWith('390'),fixture=townFixture(scale?390:320)
+ assert.equal(before.supplySeed,fixture.seed,'Town opened without the intended colliding seed')
+ const rows=await readLedger(page)
+ assert.equal(new Set(rows.map(r=>JSON.stringify(r.values))).size,2,'Expected two visible warehouses with duplicate quantities')
+ const bad=rows.filter(({values:[sent,loss,received]})=>sent-loss!==received)
+ assert.equal(bad.length,1,'Visible winter ledger must have exactly one mismatch')
+ assert.equal(bad[0].button,fixture.answer)
+ const restored=await reload(page,'钟楼卷三 · 冬粮复核')
+ assert.equal(restored.supplySeed,before.supplySeed)
+ assert.deepEqual(await readLedger(page),rows,'Reload must preserve all three visible ledger rows')
+ await tap(page,bad[0].button)
+ const stock=await saved(page)
+ assert.equal(stock.supplyRight,true,'Visible ledger choice was rejected: '+bad[0].button+' for seed '+before.supplySeed)
  await page.waitForFunction(()=>r9Probe.labels.has('核对成立 · 仓秤少计了粮'))
- const stock=await saved(page),scale=tag.endsWith('390')
  await tap(page,scale?'修好仓秤 · 付2齿轮，每季+1粮':'追回冬粮 · 即刻 +6 粮')
  const settled=await saved(page)
  assert.equal(settled.supplyResult,scale?'scale':'food');assert.equal(settled.food,stock.food+(scale?0:6));assert.equal(settled.g,stock.g-(scale?2:0))
@@ -300,7 +320,7 @@ const scenarios = {
  '消失的第13层':{start:'交接巡馆',test:patrol},'未来的我正在求救':{start:'灯塔救援',test:rescue},
  '如果那天':{test:diary},'我死后成了祖宗':{test:family},'今天轮到你当神':{test:voyage},
  '全群只有一个正常人':{test:party},'借我一分钟':{test:relay},
- '谁偷了我的时间':{test:town,clock:true}
+ '谁偷了我的时间':{test:town,clock:true,seed:townFixture}
 }
 async function run(browser,entry,viewport){
  const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,deviceScaleFactor:2,offline:true})
@@ -311,6 +331,8 @@ async function run(browser,entry,viewport){
   for(const [title,scenario] of Object.entries(scenarios)){
    if(process.env.R9_GAMES&&!process.env.R9_GAMES.split(',').includes(title))continue
    if(scenario.clock)await page.clock.install()
+   // Seed only this scenario's browser RNG; game state and the save are still created by touch.
+   if(scenario.seed)await page.addInitScript(seed=>{Math.random=()=>seed/0x100000000},scenario.seed(viewport.width).seed)
    await page.goto('about:blank')
    await page.goto(pathToFileURL(path.resolve(__dirname,'../..',entry)).href+'#'+(titles.indexOf(title)+1))
    await page.waitForFunction(action=>r9Probe.painted&&r9Probe.labels.has(action),actions[title])
