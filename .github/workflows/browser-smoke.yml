@@ -15,7 +15,20 @@ concurrency:
 
 jobs:
   chromium:
-    name: 双入口触控与续档
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: smoke
+            width: ''
+            name: 双入口触控与续档
+          - suite: r9
+            width: '320'
+            name: R9新玩法 · 320双入口
+          - suite: r9
+            width: '390'
+            name: R9新玩法 · 390双入口
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -34,4 +47,6 @@ jobs:
       - name: 安装配套的 Chromium 无头浏览器
         run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
       - name: 十款本地页面触屏回归
-        run: npm test
+        env:
+          R9_WIDTH: ${{ matrix.width }}
+        run: npm run test:${{ matrix.suite }}
