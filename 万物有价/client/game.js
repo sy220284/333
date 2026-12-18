@@ -54,6 +54,157 @@ function iconBook(x,y,s,col){c.save();c.translate(x,y);poly([-s*.95,-s*.72,0,-s*
 function attrIcon(i,x,y,s){[iconHeart,iconBrush,iconBook][i](x,y,s,attrs[i].c)}
 function drawHammer(x,y,ang,z){c.save();c.translate(x,y);c.rotate(ang);c.scale(z,z);box(-3,-4,6,30,'#6e4525',3);box(-17,-20,34,16,'#8a5a33',5);box(-17,-20,6,16,'#e8b64c',3);box(11,-20,6,16,'#e8b64c',3);c.restore()}
 
+// 记忆物件语汇：每件拍品有明确对象，而不是按最大属性换一个徽章。
+// 只读标题，不取随机数、不写存档；旧档与午夜场沿用原拍品身份。
+const memoryKinds = [
+ 'station','book','lamp','snowhouse','studio','ship','letter','tools','letter','meal',
+ 'bench','novel','voices','cicada','seawindow','mountain','letters','piano','umbrella','teapot',
+ 'compass','palette','uniform','library','flower','invention','seasons','letter','eye','mirror',
+ 'photo','suitcase','candle','piano','puzzle','noodles','stars','name','bookshop','song',
+ 'dreamsea','watch','name','cake','key','brush','home','cat','palette','mirror'
+]
+function memorySpec(name) {
+ const n=pool.concat(midnight).findIndex(q=>q[0]===name)
+ return {key:n>=0?'memory-'+n:'memory-unknown',kind:memoryKinds[n]||'letter',prop:n,
+  accent:['#b86550','#6b9b94','#caab68','#8c8eaf'][Math.max(0,n)%4]}
+}
+function drawMemory(name,x,y,w,h) {
+ const m=memorySpec(name),p=m.prop,col=m.accent
+ c.save();c.translate(x+w/2,y+h/2);c.scale(w/140,h/100)
+ const ivory='#f3e2bc',shadow='#243638',red='#b96752',blue='#74999b',gold='#c7a361'
+ const stroke=(a,b,d,e,color=shadow,z=1.5)=>line(a,b,d,e,color,z)
+ const book=(a,b,z=1)=>{box(a,b,23*z,30*z,col,2);box(a+3*z,b+2*z,17*z,26*z,ivory,1);stroke(a+5*z,b+9*z,a+17*z,b+9*z,gold);stroke(a+5*z,b+15*z,a+17*z,b+15*z,gold)}
+ const envelope=(a,b,z=1)=>{box(a,b,48*z,30*z,ivory,2);poly([a,b,a+24*z,b+18*z,a+48*z,b],'#debf8c');stroke(a,b+30*z,a+18*z,b+14*z,gold);stroke(a+48*z,b+30*z,a+30*z,b+14*z,gold);dot(a+24*z,b+16*z,4*z,col)}
+ const person=(a,b,z=1)=>{c.save();c.translate(a,b);c.scale(z,z);dot(0,0,5,'#dabb90');c.fillStyle=shadow;c.beginPath();c.arc(0,-1,5.2,Math.PI,Math.PI*2);c.fill();poly([-5,5,5,5,8,26,-8,26],col);poly([-4,6,0,12,4,6],ivory);stroke(-4,26,-5,35,shadow,3);stroke(4,26,5,35,shadow,3);stroke(-7,11,-11,21,col,3);c.restore()}
+ const window=(sea=false)=>{box(-40,-36,80,69,shadow,4);box(-34,-30,68,57,sea?'#759d9d':'#48676a',2);dot(21,-15,8,gold);if(sea){for(let k=0;k<3;k++)stroke(-33,7+k*6,33,7+k*6,'#c1d9c3',1)}stroke(0,-30,0,28,ivory,3);stroke(-35,-2,35,-2,ivory,3)}
+ const roof=(a,b,z=1)=>{box(a-21*z,b,42*z,31*z,'#ceae79',2);poly([a-27*z,b,a,b-24*z,a+27*z,b],shadow);box(a-6*z,b+12*z,12*z,19*z,'#704a3c',1);box(a-17*z,b+8*z,9*z,9*z,gold,1)}
+ const steam=()=>{for(let k=-1;k<=1;k++){c.beginPath();c.moveTo(k*11,-7);c.bezierCurveTo(k*11-6,-19,k*11+8,-23,k*11,-34);c.strokeStyle='#f6e5b5';c.lineWidth=1.5;c.stroke()}}
+ // 同一台面与接触阴影贯穿拍卖、珍藏、结算，资产不是漂浮小图标。
+ const contact=c.createRadialGradient(0,37,2,0,37,51);contact.addColorStop(0,'rgba(28,30,25,.25)');contact.addColorStop(1,'rgba(28,30,25,0)');c.save();c.translate(0,37);c.scale(1,.16);dot(0,0,51,contact);c.restore()
+ switch(m.kind) {
+ case 'station':
+  box(-57,-27,114,5,shadow,1);stroke(-49,-22,-49,32,shadow,3);stroke(49,-22,49,32,shadow,3);dot(0,-19,12,ivory);stroke(0,-19,0,-26,shadow);stroke(0,-19,6,-16,shadow);stroke(-56,36,56,36,gold,3);person(-19,-4);person(22,0,.85);box(-3,19,12,15,red,2);break
+ case 'book': case 'novel': case 'library': case 'bookshop':
+  if(m.kind==='bookshop'){roof(0,0,1.35);for(let j=0;j<6;j++)stroke(-50+j*20,-40,-54+j*20,-27,blue,1.5);box(-33,8,28,23,ivory,1);for(let j=0;j<4;j++)box(-30+j*6,12,4,16,['#b96752',blue,gold,col][j],1)}
+  else if(m.kind==='library'){box(-51,-33,102,70,shadow,3);for(let j=0;j<8;j++)book(-46+j*12,-28,.48);stroke(-48,8,48,8,gold,3);for(let j=0;j<6;j++)book(-40+j*14,13,.52)}
+  else {book(-23,-35,1.9);if(m.kind==='novel'){stroke(31,-31,18,29,gold,5);poly([18,29,24,20,21,34],shadow);envelope(-51,18,.55)}else{for(let j=0;j<4;j++){stroke(-10,-18+j*13,10,-18+j*13,gold);dot(34,-28+j*13,2.2,gold)}}}break
+ case 'lamp': case 'candle':
+  if(m.kind==='lamp'){stroke(0,31,0,-3,shadow,5);box(-22,31,44,5,gold,2);poly([-31,-6,-17,-34,17,-34,31,-6],col);box(-4,-6,8,6,gold,2);book(22,15,.65)}
+  else{box(-12,-2,24,32,ivory,3);dot(0,-7,7,gold);poly([0,-26,-7,-8,6,-10],gold);box(-23,30,46,6,col,3);for(let k=0;k<3;k++){stroke(-38+k*30,-33,-36+k*30,-29,ivory)}}break
+ case 'snowhouse': case 'home':
+  roof(0,1,1.3);if(m.kind==='snowhouse'){poly([-35,0,0,-33,35,0,30,4,0,-25,-29,4],ivory);for(let j=0;j<10;j++)dot(-53+(j*23)%108,-35+(j*13)%60,j%3?1.5:2.5,ivory)}else{box(-8,18,16,22,gold,1);box(26,13,22,20,red,2);steam()}break
+ case 'studio': case 'palette': case 'brush':
+  if(m.kind==='studio'){stroke(-21,-37,-39,40,shadow,3);stroke(21,-37,39,40,shadow,3);box(-31,-26,62,49,ivory,2);poly([-24,16,-6,-16,10,10,23,-8,26,18],col);stroke(-38,26,38,26,gold,4)}
+  else if(m.kind==='palette'){c.fillStyle=ivory;c.beginPath();c.ellipse(-6,4,38,27,-.3,0,Math.PI*2);c.fill();dot(12,-6,6,shadow);[[red,-27,-2],[blue,-15,-13],[gold,-2,-19],[p===48?'#ed9cce':'#a2ae86',-28,15]].forEach(([v,a,b])=>dot(a,b,6,v));stroke(22,33,41,-30,shadow,5);poly([41,-30,36,-29,45,-43,46,-27],col)}
+  else {stroke(-35,31,24,-28,gold,8);poly([20,-25,35,-42,45,-44,42,-31,29,-18],col);for(let j=0;j<3;j++){stroke(-45+j*16,-29,-37+j*16,-35,blue,3)}}break
+ case 'ship': case 'suitcase':
+  if(m.kind==='ship'){box(-49,-35,98,65,ivory,3);stroke(-40,-26,28,-26,blue);poly([-32,5,36,5,21,23,-19,23],col);stroke(0,5,0,-22,shadow,2);poly([3,-22,28,1,3,1],gold);for(let j=0;j<3;j++)stroke(-41,29+j*4,42,29+j*4,blue,1)}
+  else{box(-37,-17,74,54,col,5);box(-14,-27,28,13,gold,3);box(-8,-22,16,6,shadow,1);stroke(-22,-15,-22,37,gold,4);stroke(22,-15,22,37,gold,4);envelope(4,7,.45);dot(-6,11,8,ivory)}break
+ case 'letter': case 'letters':
+  if(m.kind==='letters'){envelope(-43,-18,1.2);c.save();c.rotate(-.22);envelope(-18,-32,.9);c.restore()}
+  else{envelope(-42,-20,1.75);if(p===8){box(28,-28,13,18,blue,1);label('10',34.5,-19,10,ivory)}else if(p===27){stroke(-29,-34,29,-34,red,2);stroke(-13,-39,13,-39,red,2)}else{box(-37,-14,16,9,gold,1)}}break
+ case 'tools': case 'invention':
+  if(m.kind==='tools'){box(-44,20,88,17,col,2);stroke(-25,24,0,-29,gold,7);box(-10,-36,32,13,shadow,3);stroke(20,25,36,-25,shadow,7);box(29,-31,16,10,gold,2)}
+  else{for(let j=0;j<8;j++){const t=j*Math.PI/4;stroke(Math.cos(t)*22,Math.sin(t)*22,Math.cos(t)*32,Math.sin(t)*32,gold,8)}dot(0,0,24,col);dot(0,0,9,ivory);box(28,20,24,12,shadow,2);stroke(23,12,40,20,gold,2)}break
+ case 'meal': case 'noodles': case 'teapot':
+  box(-52,25,104,9,shadow,2);stroke(-41,34,-45,44,shadow,3);stroke(41,34,45,44,shadow,3)
+  if(m.kind==='meal'){for(let j=-1;j<=1;j++){dot(j*29,13,11,ivory);dot(j*29,13,7,col)}box(-17,-24,34,19,col,3);dot(0,-30,5,gold);stroke(-30,2,-30,23,gold,2)}
+  else if(m.kind==='noodles'){poly([-32,-4,32,-4,22,24,-22,24],col);c.strokeStyle=ivory;c.lineWidth=2;for(let j=-1;j<=1;j++){c.beginPath();c.arc(j*10,1,7,0,Math.PI);c.stroke()}stroke(12,-12,45,-25,gold,2);stroke(12,-8,45,-21,gold,2);steam()}
+  else{dot(0,4,22,col);poly([18,-4,38,-18,29,7,18,12],col);dot(-23,4,12,gold);dot(-23,4,7,shadow);box(-14,-20,28,6,gold,3);dot(0,-24,5,gold);dot(40,16,7,ivory);steam()}break
+ case 'bench': case 'stars':
+  box(-40,15,80,6,col,2);stroke(-33,21,-35,38,shadow,3);stroke(33,21,35,38,shadow,3);box(-38,1,76,6,col,2);person(-18,-12,.8);person(20,-12,.8);if(m.kind==='stars'){for(let j=0;j<7;j++){let a=-50+j*17,b=-38+(j%3)*6;stroke(a-2,b,a+2,b,gold);stroke(a,b-3,a,b+3,gold)}}else{stroke(-51,30,-51,-24,shadow,3);dot(-49,-29,17,'#7a9c82')}break
+ case 'voices': case 'song':
+  if(m.kind==='song'){box(-39,-32,78,71,ivory,3);for(let j=0;j<5;j++)stroke(-31,-17+j*8,31,-17+j*8,gold);for(let j=0;j<3;j++){dot(-19+j*19,5-(j%2)*10,5,col);stroke(-15+j*19,5-(j%2)*10,-15+j*19,-20-(j%2)*10,col,2)}}
+  else{[-32,0,32].forEach((v,i)=>{box(v-16,-27+(i%2)*14,32,26,[col,gold,blue][i],7);poly([v-5,-3+(i%2)*14,v+4,-3+(i%2)*14,v-6,8+(i%2)*14],[col,gold,blue][i]);label(['文','A','音'][i],v,-14+(i%2)*14,14,ivory)})}break
+ case 'cicada':
+  stroke(-47,35,40,-28,shadow,6);c.fillStyle=blue;c.beginPath();c.ellipse(-3,3,15,29,-.8,0,Math.PI*2);c.fill();c.beginPath();c.ellipse(17,0,15,28,.7,0,Math.PI*2);c.fill();box(3,-22,11,49,shadow,6);dot(9,-24,9,col);dot(5,-27,2,ivory);dot(13,-27,2,ivory);break
+ case 'seawindow': window(true);box(-50,29,100,8,gold,2);book(-30,13,.55);break
+ case 'mountain':
+  poly([-57,34,-8,-39,24,17,40,-9,59,34],blue);poly([-25,-14,-8,-39,8,-17,0,-18,-8,-12,-15,-18],ivory);stroke(23,-5,23,-35,shadow,2);poly([24,-35,42,-30,24,-23],col);break
+ case 'piano':
+  box(-45,-33,90,58,shadow,4);box(-42,4,84,19,ivory,1);for(let j=0;j<11;j++)stroke(-42+j*8,4,-42+j*8,22,gold,.8);for(let j=0;j<9;j++)if(j%3!==2)box(-37+j*8,4,4,11,shadow);stroke(-35,25,-38,42,gold,3);stroke(35,25,38,42,gold,3);if(p===33)box(-13,-24,26,22,ivory,1);else{dot(8,-15,5,col);stroke(12,-15,12,-31,col,2)}break
+ case 'umbrella':
+  c.fillStyle=col;c.beginPath();c.arc(0,1,39,Math.PI,0);c.fill();stroke(0,-1,0,32,shadow,3);c.beginPath();c.arc(-7,32,7,0,Math.PI);c.strokeStyle=shadow;c.lineWidth=3;c.stroke();for(let j=0;j<6;j++)stroke(-53+j*22,-40,-56+j*22,-31,blue);break
+ case 'compass': case 'watch':
+  dot(0,0,36,gold);dot(0,0,30,ivory);if(m.kind==='watch'){box(-8,-44,16,10,gold,2);stroke(0,0,0,-20,shadow,3);stroke(0,0,17,10,col,3)}else{poly([0,-25,9,3,0,25,-9,-3],col);poly([0,-25,0,25,-9,-3],shadow)}for(let j=0;j<12;j++){const t=j*Math.PI/6;stroke(Math.cos(t)*26,Math.sin(t)*26,Math.cos(t)*29,Math.sin(t)*29,gold)}dot(0,0,3,shadow);break
+ case 'uniform':
+  poly([-17,-31,-40,-12,-27,0,-22,-7,-22,38,22,38,22,-7,27,0,40,-12,17,-31],ivory);poly([-17,-31,0,-13,17,-31,10,-32,0,-25,-10,-32],col);stroke(0,-13,0,38,gold);for(let j=0;j<4;j++)dot(7,-6+j*11,1.8,col);break
+ case 'flower':
+  box(-18,15,36,24,col,3);stroke(0,15,0,-18,shadow,3);for(let j=0;j<5;j++){const t=j*Math.PI*2/5;dot(Math.cos(t)*13,-22+Math.sin(t)*13,10,p===24?red:blue)}dot(0,-22,8,gold);poly([0,7,-22,-2,-14,12],blue);break
+ case 'seasons': case 'dreamsea':
+  box(-53,-34,106,75,shadow,3);for(let j=0;j<4;j++){box(-49+j*25,-30,23,65,['#88a893','#73a1aa','#ba9067','#c7d9c8'][j],1);for(let k=0;k<3;k++)stroke(-48+j*25,13+k*6,-28+j*25,13+k*6,ivory)}if(m.kind==='dreamsea'){dot(0,-12,18,shadow);dot(7,-18,15,gold)}break
+ case 'eye':
+  c.fillStyle=ivory;c.beginPath();c.moveTo(-52,0);c.quadraticCurveTo(0,-45,52,0);c.quadraticCurveTo(0,45,-52,0);c.fill();dot(0,0,19,col);dot(0,0,8,shadow);dot(-6,-6,3,ivory);stroke(-45,29,-25,33,gold);break
+ case 'mirror':
+  box(-32,-40,64,75,gold,20);box(-25,-33,50,60,blue,16);stroke(-18,19,16,-24,ivory,2);person(p===49?-8:0,-10,.65);if(p===49)person(11,-1,.45);box(-40,35,80,7,shadow,3);break
+ case 'photo':
+  c.save();c.rotate(-.075)
+  box(-35,-41,72,83,'rgba(63,47,30,.15)',2);box(-37,-43,72,83,ivory,2)
+  c.save();c.beginPath();c.rect(-31,-37,60,60);c.clip()
+  const photoLight=c.createLinearGradient(-31,-37,29,23);photoLight.addColorStop(0,'#adbaa2');photoLight.addColorStop(.6,'#899a85');photoLight.addColorStop(1,'#586f69');box(-31,-37,60,60,photoLight)
+  for(let j=0;j<5;j++) {stroke(-30+j*15,-37,-38+j*15,24,'rgba(241,221,169,.12)',2);dot(-27+j*17,-26+(j%2)*9,5,'rgba(227,217,172,.14)')}
+  // 相纸里的年轻母亲：侧分发与长辫、高领衬衣，头肩构图而不是火柴人。
+  poly([-26,27,-20,10,-9,4,9,4,20,10,28,27],'#c3b489')
+  poly([-8,4,-1,13,-11,12,-16,8],'#f1e1ba');poly([8,4,-1,13,10,12,15,8],'#e2cea1')
+  box(-4,-1,8,10,'#d6b58e',3)
+  c.fillStyle='#393c34';c.beginPath();c.ellipse(0,-16,15,20,-.06,0,Math.PI*2);c.fill()
+  c.fillStyle='#dec49c';c.beginPath();c.ellipse(0,-14,10,15,-.06,0,Math.PI*2);c.fill()
+  c.fillStyle='#484537';c.beginPath();c.moveTo(-14,-14);c.bezierCurveTo(-15,-36,13,-36,14,-17);c.bezierCurveTo(6,-22,2,-23,1,-27);c.bezierCurveTo(-3,-23,-4,-22,-12,-18);c.fill()
+  stroke(-8,-16,-3,-17,'#786449',.8);stroke(3,-17,8,-16,'#786449',.8)
+  stroke(-7,-14,-4,-14,'#554b3b',.8);stroke(4,-14,7,-14,'#554b3b',.8)
+  stroke(0,-13,-1,-8,'#b49b77',.65);stroke(-3,-3,3,-3,'#a27666',.8)
+  for(let j=0;j<7;j++){dot(12+(j%2)*1.5,-3+j*3.9,3.1,j%2?'#4c4b3b':'#3a3d34')}
+  stroke(12,25,16,27,'#b2654d',2);stroke(-2,14,-2,30,'#a79b78',.8);dot(1,18,.8,'#f5e9cd')
+  for(let j=0;j<55;j++)dot(-30+(j*17)%59,-36+(j*23)%59,.25,'rgba(245,230,197,.26)')
+  c.restore()
+  stroke(-27,30,-5,29,'#ad9065',.7);stroke(-19,32,17,31,'#b69b74',.7);stroke(19,-36,27,-36,'rgba(255,250,225,.6)',.8)
+  c.restore();break
+ case 'puzzle':
+  for(let j=0;j<9;j++){const a=-39+(j%3)*26,b=-36+Math.floor(j/3)*25;box(a,b,24,23,[col,blue,gold][j%3],3);if(j!==8)dot(a+24,b+12,4,[col,blue,gold][j%3])}break
+ case 'name':
+  box(-50,-29,100,58,ivory,3);stroke(-42,-18,42,-18,gold);label(p===42?'初次见面':'我的名字',0,1,19,shadow,'center',84,true);box(24,17,17,17,col,2);label('印',32,25,10,ivory);break
+ case 'cake':
+  box(-33,-4,66,35,col,4);box(-35,-6,70,10,ivory,4);box(-42,31,84,6,gold,3);for(let j=-1;j<=1;j++){stroke(j*18,-6,j*18,-25,ivory,3);dot(j*18,-30,4,gold)}break
+ case 'key':
+  c.save();c.rotate(.48);dot(-20,0,19,gold);dot(-20,0,11,shadow);box(-4,-5,57,10,gold,2);box(30,4,8,13,gold,1);box(44,4,8,10,gold,1);c.restore();break
+ case 'cat':
+  dot(0,0,27,col);poly([-26,-9,-26,-39,-5,-23],col);poly([26,-9,26,-39,5,-23],col);stroke(-13,-4,-8,-4,shadow,3);stroke(8,-4,13,-4,shadow,3);poly([-4,5,4,5,0,10],shadow);for(let j=-1;j<=1;j++){stroke(-20,10+j*5,-47,7+j*7,ivory);stroke(20,10+j*5,47,7+j*7,ivory)}break
+ }
+ c.restore()
+}
+function collectedMemories() {
+ const source=S.night?midnight:pool, ledger=Array.isArray(S.ledger)?S.ledger:[]
+ return [...new Set(Array.isArray(S.wins)?S.wins:[])].filter(i=>Number.isInteger(i)&&source[S.deck?.[i]])
+  .map(i=>({i,q:source[S.deck[i]],entry:ledger.find(e=>e&&e.i===i&&e.outcome==='成交'&&[e.paid,e.before,e.after].every(Number.isFinite))}))
+}
+function openCollection(){S.collectionOpen=true;S.collectionIndex=Math.max(0,collectedMemories().length-1)}
+function collectionPage(){
+ const items=collectedMemories(),index=clamp(S.collectionIndex||0,0,Math.max(0,items.length-1)),item=items[index]
+ heading('今夜的珍藏',91)
+ label('用过的年月，留在这些物件里',180,120,14,hallPaper)
+ box(20,143,320,330,'#e9d3ab',8)
+ if(item){
+  drawMemory(item.q[0],51,157,258,174)
+  label(item.q[0],180,350,22,hallInk,'center',286,true)
+  label(lore[item.q[0]],180,380,14,'#604735','center',280)
+  const e=item.entry
+  label(e?'成交款 '+e.paid+' 年':'旧局未留成交款',180,414,18,'#684b33','center',285,true)
+  label(e?'第 '+(item.i+1)+' 槌 · 余寿 '+e.before+' → '+e.after+' 年':'拍品留存，旧账不补写',180,445,14,'#624b3a','center',288)
+  if(index>0)btn('上一件',493,()=>S.collectionIndex=index-1,18,135)
+  if(index+1<items.length)btn('下一件',493,()=>S.collectionIndex=index+1,207,135)
+  label(index+1+' / '+items.length,180,515,14,hallPaper,'center',50,true)
+ }else{
+  box(62,276,236,9,'#b49770',2)
+  box(85,285,190,24,'#d7be96',3)
+  line(160,218,200,218,'#b49770',2)
+  label('待收录',180,241,14,'#927858')
+  label('尚未拍下记忆',180,365,22,hallInk,'center',280,true)
+  label('拍中后才会留下你的珍藏',180,401,15,'#624b3a','center',280)
+  label('收手保留余生，也是一个选择',180,435,14,'#624b3a','center',290)
+ }
+ btn('回到拍台',574,()=>{delete S.collectionOpen},18,324,true,54)
+}
+
 function art() {
     // 首页/结局：聚光灯下翻动的拍品卡 + 金币
     poly([140,52,220,52,292,238,68,238],'rgba(255,220,150,.10)')
@@ -224,35 +375,37 @@ function frameBrass(x,y,w,h) {
     box(x+3,y+3,w-6,h-6,hallInk,4)
 }
 function paintGameArt(part, {x,y,w,h}) {
-    if (part !== 'home' && part !== 'result') return false
-    const result = part === 'result'
-    c.save()
-    c.globalAlpha = .82
-    for (const dx of [14, w-14]) {
-        const dir = dx === 14 ? 1 : -1
-        for (const dy of [y+14, y+h-14]) {
-            line(x+dx,dy,x+dx+18*dir,dy,hallBronze,1.4)
-            line(x+dx,dy,x+dx,dy+(dy === y+14 ? 1 : -1)*18,hallBronze,1.4)
-            dot(x+dx,dy,2.4,hallPaper)
-        }
-    }
-    c.restore()
-    if (result) {
-        ticket(x+18, y+h-60, w-36, 54, hallPaper)
-        const attrText = S.a.map((v,i)=>attrs[i].n+' '+v)
-        const stat = [String(S.wins.length), String(S.life), attrText.join(' · ')]
-        for (let i=0;i<3;i++) {
-            const cx = x+[63, 142, 264][i]
-            label(['成交件数','余命 / 年','所得属性'][i], cx, y+h-46, 12, '#644228')
-            label(stat[i], cx, y+h-24, i===2?13:25, hallInk, 'center', i===2?146:70, true)
-        }
-        line(x+100,y+h-52,x+100,y+h-14,'#bd9d6e')
-        line(x+180,y+h-52,x+180,y+h-14,'#bd9d6e')
-    } else {
-        box(x+25,y+34,102,25,'rgba(41,23,25,.90)',5)
-        label('以寿换物',x+76,y+47,14,hallPaper,'center',96,true)
-    }
-    return true
+ if(part!=='home'&&part!=='result')return false
+ // 完全遮住旧宣传原画；同一套实物与台面贯穿初见、举牌和离场。
+ box(x,y,w,h,hallInk)
+ const light=c.createRadialGradient(x+w/2,y+25,5,x+w/2,y+h*.7,w*.65)
+ light.addColorStop(0,'#69433c');light.addColorStop(1,hallInk)
+ box(x,y,w,h,light)
+ for(let j=0;j<7;j++)line(x+j*w/6,y,x+j*w/6,y+h,'rgba(240,199,140,.045)',3)
+ if(part==='home') {
+  label('记 忆 拍 卖 馆',x+w/2,y+21,14,hallPaper,'center',w-24,true)
+  drawMemory('一次久别重逢',x+26,y+39,90,91)
+  drawMemory('雨天的旧书屋',x+122,y+31,116,111)
+  drawMemory('一封未来的回信',x+247,y+47,84,80)
+  box(x+15,y+h-32,w-30,3,hallBronze,1)
+  label('一件往事 · 几年余生',x+w/2,y+h-13,13,hallPaper)
+ }else{
+  const items=collectedMemories()
+  label(items.length?'这场带走的记忆':'把余生带回家',x+w/2,y+15,15,hallPaper,'center',w-20,true)
+  if(!items.length){
+   line(x+42,y+h-65,x+w-42,y+h-65,hallBronze,3)
+   label('空展台，也是一种选择',x+w/2,y+h*.48,18,hallPaper,'center',w-30,true)
+  }else{
+   const cols=items.length<=3?items.length:5,rows=Math.ceil(items.length/cols)
+   const cw=(w-28)/cols,ch=(h-58)/rows
+   items.forEach((v,i)=>{const xx=x+14+(i%cols)*cw,yy=y+30+Math.floor(i/cols)*ch
+    drawMemory(v.q[0],xx+2,yy,cw-4,ch-7)
+    line(xx+3,yy+ch-4,xx+cw-3,yy+ch-4,hallBronze,2)
+   })
+  }
+  label('珍藏 '+items.length+' 件  ·  余寿 '+S.life+' 年',x+w/2,y+h-14,16,hallPaper,'center',w-24,true)
+ }
+ return true
 }
 function hallBidder(r,i) {
     const x = i ? 306 : 54, pref = S.rivals[i]
@@ -294,35 +447,33 @@ function stage(q) {
     box(110,199,140,35,'#604031',7)
     line(120,230,239,230,'#996847',1)
     const lift = easeOut(anim('flip',600)), open = Math.abs(Math.cos(lift*Math.PI)), face = lift > .5
-    c.save();c.translate(180,145);c.scale(Math.max(.018,open),1)
-    frameBrass(-65,-50,130,110)
+    box(166,181,28,18,'#9b754e',3)
+    c.save();c.translate(180,142);c.scale(Math.max(.018,open),1)
+    frameBrass(-65,-46,130,86)
     if (face) {
-        const m = q.slice(1).indexOf(Math.max(...q.slice(1)))
-        box(-59,-44,118,98,'#f3e2bf',4)
-        box(-55,-40,110,91,'#efd7ab',3)
-        c.strokeStyle='rgba(155,115,74,.25)';c.lineWidth=.8
-        for (let i=0;i<4;i++) c.strokeRect(-49+i*3,-34+i*3,98-i*6,65-i*6)
-        c.strokeStyle='#b18a62';c.lineWidth=1.3; c.beginPath();c.ellipse(0,-2,34,24,0,0,Math.PI*2);c.stroke()
-        dot(0,-2,21,['#f3b3a5','#8ac5bc','#b6bfdc'][m])
-        attrIcon(m,0,-3,16)
-        dot(-44,-29,1.7,'#694b38');dot(44,-29,1.7,'#694b38')
-        label('编号 '+String(S.i+1).padStart(2,'0'),0,-31,9.5,'#62432e','center',80,true)
-        label(q[0],0,39,13.5,'#3e241b','center',109,true)
+        box(-59,-40,118,74,'#f3e2bf',4)
+        drawMemory(q[0],-54,-38,108,72)
+
+
     } else {
-        box(-59,-44,118,98,'#793c40',4)
-        for(let j=-2;j<=2;j++)line(j*17-18,-33,j*17+18,42,'#ac7058',1)
+        box(-59,-40,118,74,'#793c40',4)
+        for(let j=-2;j<=2;j++)line(j*17-18,-33,j*17+18,30,'#ac7058',1)
         drawHammer(0,6,-.65,1.06)
     }
     c.restore()
     const gp = anim('gavel',650)
     const tilt = gp < 1 ? -.62 - .45*Math.sin(gp*Math.PI*2) : -.55
     drawHammer(175,220,tilt,.65)
+    // 年签而非钱币：一根一年的视觉刻度，不把寿命画成现金。
     let shown = Math.round(fx.bidShown ?? S.bid)
-    for(let i=0;i<Math.min(shown,12);i++) {
-        let px=36+25*Math.floor(i/6),py=237-(i%6)*4
-        box(px,py,22,4,(i%3===0?'#d9aa5c':i%2?'#89594c':'#b78a6d'),1)
-        line(px+5,py+1.8,px+12,py+1.8,'#f2d6a5',1)
+    for(let i=0;i<Math.min(shown,12);i++){
+     const px=18+(i%6)*9,py=211+Math.floor(i/6)*15
+     box(px,py,6,12,i<6?'#d4b37a':'#a68159',1)
+     line(px+2,py+3,px+4,py+3,'#4b3829',1)
     }
+    label('押 '+shown+' 年',51,199,11.5,hallPaper,'center',72,true)
+    if(shown>12)label('+'+(shown-12),84,233,11,hallPaper,'center',29,true)
+
     c.restore()
 }
 
@@ -508,6 +659,7 @@ function ledgerPage() {
     btn('回到拍台',574,()=>{delete S.ledgerOpen},18,324,true,54)
 }
 function play() {
+    if (S.collectionOpen) return collectionPage()
     if (S.exchangeOpen) return exchangePage()
     if (S.ledgerOpen) return ledgerPage()
     if (S.catalog) return lotCatalog();
@@ -519,6 +671,8 @@ function play() {
     fx.aShown = fx.aShown || [0, 0, 0]
     S.a.forEach((v, i) => fx.aShown[i] += (v - fx.aShown[i]) * .14)
     stage(q)
+    label('珍藏 '+collectedMemories().length+' ›',180,78,13.5,hallPaper,'center',110,true)
+    hit(116,50,128,50,openCollection)
     const peeks = peeksLeft()
     const plan = purchase(q, S.bid)
     if (S.price != null) {
