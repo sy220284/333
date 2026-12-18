@@ -262,27 +262,84 @@ function nextPair() {
     S.second = b
 }
 
-// 电梯的投影窗：同一座铜框从门厅延续到三个展馆。封面只装两侧，不盖掉原画走廊。
-function paintGameArt(part, {x,y,w,h}) {
-    if (part !== 'home' && part !== 'result') return
-    const inset = part === 'result' && S.hp ? 10 : 25
-    for(const d of [-1,1]){
-        const edge = x + (d<0 ? w : 0)
-        const g=c.createLinearGradient(edge,0,edge+d*inset*3,0)
-        g.addColorStop(0,'#0a0d18');g.addColorStop(1,'rgba(10,13,24,0)')
-        box(d<0?edge-inset*3:edge,y,inset*3,h,g)
-        for (let i=0;i<3;i++) {
-            const bx=edge+d*(inset+i*5)
-            const top=y+23+i*6
-            line(bx,top,bx,y+h-30-i*4,'rgba(239,194,132,.56)',1)
-            line(bx,top,bx+d*17,top-12,'rgba(239,194,132,.56)',1)
+// 同一座夜巡馆贯穿封面、观察现场与巡馆档案。美术只读状态，不制造题目。
+const museumColors=[
+    {wall:'#294239',deep:'#122720',wood:'#674837',brass:'#c6a16a',paper:'#eadfc5',glass:'#a6c9bd'},
+    {wall:'#214750',deep:'#112d36',wood:'#675442',brass:'#c3ac76',paper:'#e6dfca',glass:'#a8d9d7'},
+    {wall:'#263942',deep:'#12242e',wood:'#514c49',brass:'#bdaa7b',paper:'#e9e2c7',glass:'#adc8d6'}
+]
+function patrolReceipt(){
+    const known=new Map()
+    for(const text of S.history||[]){
+        const m=/^第(\d+)站 (正确|误判|超时) · /.exec(text)
+        if(m&&!known.has(+m[1]))known.set(+m[1],m[2]==='正确'?'ok':m[2]==='超时'?'timeout':'miss')
+    }
+    return Array.from({length:Math.min(12,Math.max(0,S.i||0))},(_,i)=>({station:i+1,result:known.get(i+1)||'unknown'}))
+}
+function entrancePanel(g,w,h,day){
+    const p=museumColors[g]
+    const bg=c.createLinearGradient(0,0,0,h);bg.addColorStop(0,p.wall);bg.addColorStop(1,p.deep)
+    c.fillStyle=bg;c.fillRect(0,0,w,h)
+    // Fixed receding walls: no scan lines, moving motes, blinking number or false anomaly.
+    const cx=w*.50,top=13,doorW=73,base=h-11
+    for(const side of [-1,1]){
+        for(let i=0;i<3;i++){
+            const x=cx+side*(48+i*31),dy=13+i*7
+            line(x,dy,x,base,p.brass,1)
+            line(x,dy,x+side*24,dy-9,p.brass,1)
         }
+        poly([cx+side*47,base,cx+side*90,h,cx+side*w,h],p.deep)
     }
-    if (part==='result') for(let i=0;i<12;i++) {
-        const cx=x+w/2-99+i*18
-        box(cx-5,y+h-13,10,4,i<S.i?accent:'#524852',1)
+    box(cx-doorW/2-5,top,doorW+10,base-top,p.deep,2)
+    box(cx-doorW/2,top+6,doorW,base-top-6,p.wood,1)
+    box(cx-doorW/2+7,top+11,doorW-14,base-top-20,'rgba(0,0,0,.18)',1)
+    line(cx,top+10,cx,base,p.brass,1)
+    if(day){
+        box(cx-5,top+6,10,base-top-6,'#f5e8be')
+        poly([cx-5,base,cx+5,base,cx+46,h,cx-46,h],'rgba(246,231,188,.15)')
+    }else line(cx-doorW/2+4,base,cx+doorW/2-4,base,p.brass,2)
+    box(cx-16,top+22,32,23,p.paper,2)
+    label('12',cx,top+34,16,p.deep,'center',30,true)
+    for(const side of [-1,1]){
+        const x=cx+side*91
+        box(x-10,40,20,30,p.deep,2);box(x-7,44,14,20,day?'#e9dcc0':'#c9ad6b',1)
+        line(x-14,72,x+14,72,p.brass,2)
     }
-    return true
+}
+function paintGameArt(part,{x,y,w,h}){
+    if(part!=='home'&&part!=='result')return
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    c.fillStyle='#101e1c';c.fillRect(0,0,360,190)
+    if(part==='home'){
+        entrancePanel(0,360,190,false)
+        box(15,137,97,32,'#e7dcc3',2)
+        label('夜 巡 馆',64,153,17,'#263d32','center',87,true)
+        box(250,137,95,32,'#152c26',2)
+        label('八件陈设',297,148,12,'#dbcda9','center',85)
+        label('十二次开门',297,161,12,'#dbcda9','center',85)
+    }else{
+        const passed=!!S.hp,p=museumColors[S.gallery||0]
+        c.save();c.beginPath();c.rect(0,0,124,190);c.clip();entrancePanel(S.gallery||0,124,190,passed);c.restore()
+        box(127,9,221,172,p.paper,3)
+        box(139,18,4,154,p.brass)
+        label('巡馆档案',157,34,19,p.deep,'left',165,true)
+        label(passed?'已归来':'未归来',331,34,13,passed?'#306151':'#8a4e41','right',58,true)
+        line(156,49,332,49,'#b8ac8a',1)
+        const stamps=patrolReceipt()
+        for(let i=0;i<12;i++){
+            const e=stamps[i],xx=160+(i%6)*29,yy=65+Math.floor(i/6)*33
+            box(xx-10,yy-9,24,25,e?(e.result==='ok'?'#2d5b49':e.result==='unknown'?'#d1c6aa':'#9e6650'):'#ddd3b9',2)
+            label(String(i+1).padStart(2,'0'),xx+2,yy+2,12,e&&e.result!=='unknown'?p.paper:p.deep,'center',23,true)
+            if(e&&e.result==='ok')line(xx-4,yy+12,xx+8,yy+12,'#e4d7ad',1.5)
+            else if(e&&e.result==='miss'){line(xx-3,yy+10,xx+7,yy+14,p.paper,1.5);line(xx+7,yy+10,xx-3,yy+14,p.paper,1.5)}
+            else if(e&&e.result==='timeout')dot(xx+2,yy+12,2,p.paper)
+        }
+        label('评分',158,133,12,'#665d49','left',40)
+        label(String(S.score??0),158,155,25,p.deep,'left',112,true)
+        label('已巡 '+(S.i||0)+'/12',330,139,13,p.deep,'right',83)
+        label('灯油 '+(S.hp||0)+'/3',330,159,13,p.deep,'right',83)
+    }
+    c.restore();return true
 }
 
 // 布景只依赖展馆，不看答案、站数或时钟。底片与现场共享透视与光照。
@@ -320,12 +377,13 @@ function backdrop(sea) {
 }
 
 function gallery(changed){
-    const sea=S.gallery===1, gold='#ffe2a1', ice='#9de6f1', coral='#fa987e'
+    const sea=S.gallery===1, p=museumColors[S.gallery||0], gold=p.paper, ice=p.glass, coral=sea?'#ce8d72':'#c79478'
     const grad=c.createLinearGradient(0,63,0,484)
-    grad.addColorStop(0,sea?'#146a80':'#151739')
-    grad.addColorStop(1,sea?'#061e36':'#634574')
+    grad.addColorStop(0,p.wall)
+    grad.addColorStop(1,p.deep)
     c.fillStyle=grad;c.fillRect(14,62,332,424)
-    for(let i=0;i<68;i++)dot(20+(i*71)%315,73+(i*i*19)%380,i%4===0?2:1,'rgba(223,252,255,.32)')
+    for(const xx of [24,336])line(xx,83,xx,475,p.brass,1)
+    for(const yy of [84,475])line(24,yy,336,yy,p.brass,1)
     backdrop(sea)
     if(S.arrangement===1)for(const x of [112,245]){
         line(x,83,x,472,sea?'rgba(98,188,195,.26)':'rgba(168,135,207,.25)',4)
@@ -395,20 +453,20 @@ function gallery(changed){
             for(const x of [280,293]) dot(x,122,2.5,'#214965')
         })
     }else{
-        poly([14,379,109,244,225,405,346,312,346,486,14,486],'#272846')
+        poly([14,379,109,244,225,405,346,312,346,486,14,486],'#233541')
         for(let i=0;i<6;i++){
             const x=7+i*65, y=347+(i*37)%53
-            poly([x-68,410,x,y-17,x+64,410],'#1e223e')
+            poly([x-68,410,x,y-17,x+64,410],'#192d35')
         }
         exhibitAt(0,()=>{
-            dot(61,140,29,gold);dot(changed(0)?48:74,135,26,'#232044')
+            dot(61,140,29,gold);dot(changed(0)?48:74,135,26,'#263942')
         })
         exhibitAt(1,()=>{
             line(55,338,30,391,gold,4);line(55,338,80,391,gold,4)
             line(30,changed(1)?316:360,84,changed(1)?360:316,ice,17)
             const rim=changed(1)?360:316, sign=changed(1)?1:-1
             line(75,rim+10*sign,93,rim-10*sign,gold,6)
-            dot(55,338,6,'#4d446d');dot(55,338,3,gold)
+            dot(55,338,6,'#3b5151');dot(55,338,3,gold)
         })
         exhibitAt(2,()=>{
             ring(184,202,24,ice,2)
@@ -432,7 +490,7 @@ function gallery(changed){
             for(let i=0;i<(changed(5)?6:4);i++)line(250,342+i*10,294,342+i*10,'#885666',2)
         })
         exhibitAt(6,()=>{
-            for(let i=changed(6)?1:0;i<4;i++)box(110-i*13,422+i*14,104+i*26,12,'#9594b9',3)
+            for(let i=changed(6)?1:0;i<4;i++)box(110-i*13,422+i*14,104+i*26,12,'#98a9a6',3)
         })
         exhibitAt(7,()=>{
             dot(286,140,24,coral)
@@ -452,35 +510,32 @@ function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1, still = fa
     c.restore()
 }
 function drawPlate(b,other,still) {
-    const phase = still ? 0 : T
+    const phase = 0 // 观察图恒定：时间只影响外部计时条，不让证物自行摇摆。
     const changed = id => inverted(S.gallery || 0, id) !== (b === id || other === id)
     if(S.gallery)return gallery(changed)
     const flick = .82 + .18 * Math.sin(phase * 23) * Math.sin(phase * 7.3)
-    // —— 墙面：渐变墙纸 + 竖条纹 + 菱形暗纹 + 两侧透视阴影 ——
-    let wg = c.createLinearGradient(0, 65, 0, 487)
-    wg.addColorStop(0, '#4c4663'); wg.addColorStop(.62, '#3a3650'); wg.addColorStop(1, '#29283d')
-    box(15, 65, 330, 422, wg, 18)
-    for (let x = 34; x < 338; x += 24) line(x, 72, x, 366, 'rgba(255,249,236,.05)', 8)
-    c.save(); c.globalAlpha = .13
-    for (let r = 0; r < 8; r++) for (let i = 0; i < 9; i++)
-        dot(42 + i * 36 + (r % 2) * 18, 92 + r * 36, 2.2, '#cbb8d8')
-    c.restore()
-    poly([15, 65, 66, 94, 66, 370, 15, 487], 'rgba(0,0,0,.20)')
-    poly([345, 65, 294, 94, 294, 370, 345, 487], 'rgba(0,0,0,.20)')
-    poly([15, 65, 345, 65, 294, 94, 66, 94], 'rgba(0,0,0,.28)') // 天花板
-    box(15, 356, 330, 14, '#332f47') // 护墙板
-    line(15, 356, 345, 356, 'rgba(255,249,236,.10)', 2)
-    // —— 地板：透视木板 + 月光反光 ——
-    poly([15, 370, 345, 370, 345, 487, 15, 487], '#2b2940')
-    for (let i = -4; i <= 4; i++) line(180 + i * 26, 371, 180 + i * 58, 486, '#3d3852', 2)
-    ;[388, 410, 436, 464].forEach(y => line(15, y, 345, y, 'rgba(0,0,0,.30)', 2))
-    poly([258, 372, 322, 372, 306, 486, 196, 486], 'rgba(190,215,255,.06)')
-    line(15, 370, 345, 370, '#171625', 4)
+    const p=museumColors[0]
+    let wg=c.createLinearGradient(0,65,0,487)
+    wg.addColorStop(0,p.wall);wg.addColorStop(.7,'#203b31');wg.addColorStop(1,p.deep)
+    box(15,65,330,422,wg,3)
+    // Quiet wall panels carry the same museum joinery as the doorway illustration.
+    for(const x of [24,104,248,334])line(x,83,x,365,'rgba(206,180,128,.17)',1)
+    for(const y of [84,285,356])line(24,y,334,y,'rgba(206,180,128,.17)',1)
+    poly([15,65,40,84,40,370,15,487],'rgba(0,0,0,.13)')
+    poly([345,65,320,84,320,370,345,487],'rgba(0,0,0,.13)')
+    poly([15,65,345,65,320,84,40,84],'rgba(0,0,0,.18)')
+    box(15,356,330,14,'#493d2e')
+    line(15,356,345,356,p.brass,1.6)
+    poly([15,370,345,370,345,487,15,487],'#352e26')
+    for(let i=-4;i<=4;i++)line(180+i*26,371,180+i*58,486,'rgba(198,161,106,.15)',1)
+    for(const yy of [402,442,482])line(15,yy,345,yy,'rgba(0,0,0,.22)',1)
+    poly([258,372,322,372,306,486,196,486],'rgba(190,215,225,.07)')
+    line(15,370,345,370,'#101d17',3)
     exhibitAt(2,()=>{
         // —— 门：门框/木纹/嵌板/猫眼/把手/门缝光 + 门牌(2) ——
-        box(118, 152, 128, 218, '#191827', 8)
+        box(118, 152, 128, 218, '#0e211b', 8)
         let dg = c.createLinearGradient(128, 0, 236, 0)
-        dg.addColorStop(0, '#7c4741'); dg.addColorStop(.5, '#9a5a52'); dg.addColorStop(1, '#74413c')
+        dg.addColorStop(0, '#584333'); dg.addColorStop(.5, '#7a5d43'); dg.addColorStop(1, '#513e2f')
         box(128, 160, 108, 210, dg, 5)
         for (let x = 140; x < 232; x += 13) line(x, 164, x, 366, 'rgba(60,25,20,.18)', 2)
         box(140, 226, 84, 58, 'rgba(0,0,0,.14)', 6); box(146, 232, 72, 46, 'rgba(255,220,190,.07)', 5)
@@ -541,9 +596,9 @@ function drawPlate(b,other,still) {
         dot(mx, 120, 9, '#fff4c2'); dot(mx - 3, 117, 2.2, '#e3d29a'); dot(mx + 3.5, 123, 1.7, '#e3d29a')
         line(285, 96, 285, 178, dark, 5); line(254, 140, 318, 140, dark, 5)
         const cw = Math.sin(phase * 1.6) * 2
-        poly([246, 93, 256, 93, 253 + cw, 150, 246, 168], '#6e4a5d')
-        poly([325, 93, 315, 93, 318 - cw, 150, 325, 168], '#6e4a5d')
-        box(246, 181, 79, 6, '#4a4560', 3) // 窗台
+        poly([246, 93, 256, 93, 253 + cw, 150, 246, 168], '#345d50')
+        poly([325, 93, 315, 93, 318 - cw, 150, 325, 168], '#345d50')
+        box(246, 181, 79, 6, '#3d4d3b', 3) // 窗台
         poly([262, 184, 314, 184, 300, 470, 198, 470], 'rgba(190,215,255,.055)') // 月光束
     })
     exhibitAt(4,()=>{
@@ -575,8 +630,8 @@ function drawPlate(b,other,still) {
             c.save(); c.translate(lx + 6, ly + 9); c.rotate(i * .8 + .5 + Math.sin(phase * 2 + i) * .08); c.scale(1, .5)
             dot(0, 0, 8.5, '#5d9468'); c.restore()
         }
-        poly([32, 344, 80, 344, 73, 384, 39, 384], '#c97e52')
-        box(29, 338, 54, 11, '#e19765', 4)
+        poly([32, 344, 80, 344, 73, 384, 39, 384], '#99714e')
+        box(29, 338, 54, 11, '#b99a70', 4)
         line(38, 362, 74, 362, 'rgba(90,45,25,.4)', 3); line(41, 374, 71, 374, 'rgba(90,45,25,.3)', 2.4)
     })
     exhibitAt(5,()=>{
@@ -594,26 +649,19 @@ function drawPlate(b,other,still) {
     })
     exhibitAt(6,()=>{
         // —— 地毯(6)：双层边框/流苏，圆点个数为异常特征 ——
-        box(65, 425, 195, 49, '#a34a4e', 24)
-        box(72, 431, 181, 37, '#c25e5a', 18)
-        box(80, 436, 165, 27, '#ecaa77', 13)
+        box(65, 425, 195, 49, '#684332', 24)
+        box(72, 431, 181, 37, '#866244', 18)
+        box(80, 436, 165, 27, '#d1b686', 13)
         for (let i = 0; i < 9; i++) { dot(88 + i * 18.5, 434.5, 1.8, '#ffd9a0'); dot(88 + i * 18.5, 464.5, 1.8, '#ffd9a0') }
         for (let i = 0; i < (changed(6) ? 4 : 5); i++) {
-            dot(98 + i * 32, 449, 8, '#984650'); ring(98 + i * 32, 449, 8, 'rgba(255,217,160,.5)', 1.4)
+            dot(98 + i * 32, 449, 8, '#4b392d'); ring(98 + i * 32, 449, 8, 'rgba(255,217,160,.5)', 1.4)
         }
         for (let i = 0; i < 5; i++) { line(63, 432 + i * 9, 55, 434 + i * 9, '#c98a6a', 2); line(262, 432 + i * 9, 270, 434 + i * 9, '#c98a6a', 2) }
     })
-    // —— 浮尘 + 扫描线 + 暗角 ——
-    for (let i = 0; i < 15; i++) {
-        c.save(); c.globalAlpha = .16 + .14 * Math.sin(phase * 1.4 + i * 2.1)
-        dot(36 + (i * 61 + phase * 7) % 292, 96 + (i * 83 + Math.sin(phase + i) * 9) % 352, 1.3, '#ffe9c9'); c.restore()
-    }
-    c.save(); c.globalAlpha = .035
-    for (let y = 72; y < 484; y += 7) box(17, y, 326, 2, '#000')
-    c.restore()
-    let vg = c.createRadialGradient(180, 276, 130, 180, 276, 300)
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,4,10,.42)')
-    box(15, 65, 330, 422, vg, 18)
+    // Stable contact/shadow information only; no dust/scan/animated overlay inside evidence.
+    let vg=c.createRadialGradient(180,276,150,180,276,330)
+    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(4,18,12,.22)')
+    box(15,65,330,422,vg,3)
 }
 
 // 电梯转场：关门滚动楼层数字 → “叮” → 开门露出房间（开门前不受理作答）
@@ -665,9 +713,9 @@ function liftOverlay() {
 
 // 取景器与灯号不读取 bad/second，原图和现场上沿等高，永远避开吊灯与星座。
 function monitor(status) {
-    const tint=['#ffbd94','#96e6e0','#dcc4ff'][S.gallery||0]
+    const tint=museumColors[S.gallery||0].paper
     const area=(S.arrangement===1?['错位房间','深潜侧舱','观星侧台']:['原始房间','海底馆','观星台'])[S.gallery||0]
-    box(13,51,334,30,'#0d1020',6)
+    box(13,51,334,30,'#10241f',3)
     label(area,25,66,14,tint,'left',68,true)
     label(status,180,66,14,ink,'center',158,true)
     for(let i=0;i<12;i++) {
@@ -682,7 +730,7 @@ function monitor(status) {
 
 // HUD：站数 / 灯油火焰 / 回看 / 连对（面板在按钮上方，不动按钮坐标）
 function hud() {
-    box(15,491,330,34,'#28263b',6)
+    box(15,491,330,34,'#1c3029',3)
     for (const x of [108,205,284]) line(x,498,x,518,'#565066',1)
     label('第 ' + Math.min(12, S.i + (S.bad === -2 ? 0 : 1)) + ' / 12 站', 62, 508, 14, accent, 'center', 86, true)
     for (let i = 0; i < 3; i++) {
@@ -732,7 +780,9 @@ function patrolNotice() {
     const p=S.permit,g=S.gallery||0
     heading('第 '+(S.i+1)+' 站 · 交接单',91)
     label(['十二楼','海底馆','观星台'][g]+' · 馆员已盖章',180,128,15,accent)
-    box(20,161,320,190,'#28263b',12)
+    box(20,161,320,190,'#263c33',3)
+    line(35,177,325,177,'#b69a69',1)
+    line(35,335,325,335,'#b69a69',1)
     label(exhibits[g][p.id],180,197,27,ink,'center',292,true)
     label(details[g][p.id+1],180,235,16,dim)
     label(p.from+' → '+p.to,180,285,23,accent,'center',292,true)
@@ -826,7 +876,7 @@ function endGame() {
         story = S.hp
             ? '第十二次开门，门牌是 12，走廊尽头有天光。守夜人在身后数着灯油，说：“下次，它会模仿得更像。”'
             : '最后一格灯油熄灭时，房间安静下来。下一位住户推门进来，会看见八件陈设——其中一件，是你。'
-    finish(name, story + '\n经过 ' + S.i + ' 站，判断正确 ' + correct + ' 次，评分 ' + S.score + '，传说碎片 ' + frags + '/6。\n' + S.last)
+    finish(name, story + '\n经过 ' + S.i + ' 站 · 正确 ' + correct + ' 次\n评分 ' + S.score + ' 分\n传说碎片 ' + frags + '/6\n' + S.last)
 }
 
 function resolve(ok, timedOut, picked = -2) {
@@ -903,7 +953,7 @@ function reviewRound() {
         ring(x, y, 11, '#f1a4a0', 2);
         label('×', x, y, 15, '#f1a4a0', 'center', 22, true);
     }
-    box(15,489,330,72,'#252537',6)
+    box(15,489,330,72,'#1d3028',3)
     label('证据 · ' + (r.ids.length ? r.ids.length + ' 处异常' : '房间如常'),28,502,13,ink,'left',155,true)
     label(r.ok ? '找对了' : (r.timedOut?'超时':'误判')+' · 灯油−1，剩 '+S.hp,332,502,13,r.ok?'#8ce4bc':accent,'right',166,true)
     line(28,513,332,513,'#534956',1)
