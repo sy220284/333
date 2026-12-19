@@ -504,6 +504,7 @@ function dom(a) {
     return a.indexOf(Math.max(...a))
 }
 function statIcon(x, y, s, j) { // 钱币 / 心 / 飞鸟
+    const capture=accessibleCapture;accessibleCapture=false
     if (j === 0) {
         dot(x, y, s, '#e8b64c');
         dot(x, y, s * .68, '#f6d488');
@@ -523,6 +524,7 @@ function statIcon(x, y, s, j) { // 钱币 / 心 / 飞鸟
         c.arc(x + s * .55, y + s * .2, s * .55, Math.PI * 1.05, Math.PI * 1.95);
         c.stroke()
     }
+    accessibleCapture=capture
 }
 function paintGameArt(part, r) {
     if(part==='resultBody') {
@@ -558,7 +560,10 @@ function drawBars() {
         [S.a, prevA, 14, '你', '#ffe9b8'],
         [S.b, prevB, 188, '另一个你', '#cfd8ec']
     ].forEach(([a, prev, x, who, col]) => {
-        label(who, x + 79, 255, 11.5, col, 'center', 150, true);
+        const resourceLine=a.map((v,i)=>statNames[i]+' '+v+(v!==prev[i]&&anim('stats',1500)<1?'（'+(v>prev[i]?'+':'')+(v-prev[i])+'）':'')).join('、')
+        label(who, x + 79, 255, 11.5, col, 'center', 150, true,(x===14?'这页人生':'另一页人生')+' · '+resourceLine);
+        // The named line mirrors these visible bars. Avoid splitting icons and numbers into paragraphs.
+        const capture=accessibleCapture;accessibleCapture=false
         a.forEach((v, i) => {
             let y = 263 + i * 12,
                 shown = prev[i] + (v - prev[i]) * p;
@@ -574,6 +579,7 @@ function drawBars() {
                 c.globalAlpha = 1
             }
         })
+        accessibleCapture=capture
     })
 }
 // 每个回响保留来路和本次决定，续读、交换与改写都按当前页的路径取文案。
@@ -865,14 +871,25 @@ function play() {
         const y = 390 + k * 55, result = pathsFor(k,q,other)
         const gain = q[k + 4].indexOf(Math.max(...q[k + 4]))
         btn('', y, () => go(k), 18, 324, false,46,diaryChoiceName(k,q,other,result));
+        // The native button already contains both actions and their public net changes.
+        const capture=accessibleCapture;accessibleCapture=false
         line(218,y+6,218,y+39,'rgba(225,190,178,.33)',1)
-        if (result.useA || result.useB) label('旧约',40,y+23,12,accent,'center',36,true)
+        if (result.useA || result.useB) {
+            accessibleCapture=capture
+            label('旧约',40,y+23,12,accent,'center',36,true,q[k+2]+' · 旧约')
+            accessibleCapture=false
+        }
         else if (q.sender == null) statIcon(40,y+23,11,gain)
-        else label(q.sender === (k===0) ? '赴约' : '告别',40,y+23,13,accent,'center',36,true)
+        else {
+            accessibleCapture=capture
+            label(q.sender === (k===0) ? '赴约' : '告别',40,y+23,13,accent,'center',36,true,q[k+2]+' · '+(q.sender===(k===0)?'赴约':'告别'))
+            accessibleCapture=false
+        }
         label(q[k+2], 61, y+14, 15, ink, 'left', 159, true)
         label('另一页·'+other[3-k], 61, y+33, 12.5, dim, 'left', 159)
         label('我：'+pageDelta(S.a,result.a), 333, y+14, 12.5, accent, 'right', 110, true)
         label('另：'+pageDelta(S.b,result.b), 333, y+33, 12.5, '#bedcf9', 'right', 110)
+        accessibleCapture=capture
     });
     if ([5, 9].includes(S.i) && S.swap !== S.i) {
         // 交换按钮坐标不变：y505
