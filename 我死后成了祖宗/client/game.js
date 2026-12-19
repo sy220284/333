@@ -358,7 +358,7 @@ function drawFamilyBook() {
         box(x,y,48,40,selected?familyRed:record?'#d1be95':'#dfd0ae',3)
         label((i+1)+'代',x+24,y+12,11.5,selected?'#fff3d6':familyInk,'center',46,true)
         label(record?.name||(i>=S.i?'未传':'未录'),x+24,y+29,12,selected?'#fff3d6':familyInk,'center',46)
-        hit(x,y,48,40,()=>{familyRead={run:S,generation:i+1,notePage:0}})
+        hit(x,y,48,40,()=>{familyRead={run:S,generation:i+1,notePage:0}},'第'+(i+1)+'代 · '+(record?.name||(i>=S.i?'未传':'未录')))
     }
     line(25,194,335,194,'#ae9772',1)
     if(kin){
@@ -386,7 +386,7 @@ function drawFamilyBook() {
             const lines=entries.flatMap(s=>wrap(s,300,14)), pages=Math.max(1,Math.ceil(lines.length/4))
             const notePage=Math.min(familyRead.notePage,pages-1)
             lines.slice(notePage*4,notePage*4+4).forEach((s,i)=>label(s,28,447+i*20,14,familyInk,'left',302))
-            if(pages>1){label('更多记事 '+(notePage+1)+'/'+pages+' ›',180,540,13,familyRed,'center',300,true);hit(25,520,310,35,()=>familyRead.notePage=(notePage+1)%pages)}
+            if(pages>1){label('更多记事 '+(notePage+1)+'/'+pages+' ›',180,540,13,familyRed,'center',300,true);hit(25,520,310,35,()=>familyRead.notePage=(notePage+1)%pages,'更多记事 '+(notePage+1)+'/'+pages+' ›')}
         }
     }else{
         label(pos<S.i?'这一代的记录未保留':'这一代尚未结算',180,222,21,familyInk,'center',300,true)
@@ -398,7 +398,7 @@ function drawFamilyBook() {
                 label('接棒 · '+k.name+' · 愿'+jobs[k.t],80,y+18,16,familyInk,'left',246,true)
                 const clue=wish?'顺志可替'+wish.name+'立'+halls[k.t]:match?(S.books||[]).includes(Math.floor(k.skill/2))?'可与'+S.mentor.name+'重印家书':'可与'+S.mentor.name+'合著新卷':k.skill==null?traits[k.t]:crafts[k.skill][0]+' · '+crafts[k.skill][1]
                 label(clue,80,y+43,13,familyInk,'left',246)
-                hit(24,y,312,71,()=>{S.sel=i;familyRead=null;setFx('sel')})
+                hit(24,y,312,71,()=>{S.sel=i;familyRead=null;setFx('sel')},'接棒 · '+k.name+' · 愿'+jobs[k.t])
             })
             label('选人不花香火；下一页再决定托梦或顺志',180,548,12.5,familyInk,'center',304)
         }else{
@@ -418,7 +418,7 @@ function drawScene() {
     label(from,22,212,12.5,'#eadbb9','left',190,true)
     label(heir?'传给 '+heir.name+' · 愿'+jobs[heir.t]:'第'+(S.i+1)+'代 · 待选继承人',22,233,13,'#eadbb9','left',223,true)
     label('翻开家传 ›',296,223,12.5,'#efbd75','center',96,true)
-    hit(8,57,344,190,openFamilyBook)
+    hit(8,57,344,190,openFamilyBook,'翻开家传')
 }
 // 四条资源条（动画过渡 + 增减飘字）
 function drawRes() {
@@ -442,8 +442,8 @@ function drawRes() {
     })
 }
 // 按钮行卡片（坐标与原 choices 完全一致：x18 w324，y380 起每 55）
-function cardRow(y, f, draw) {
-    btn('', y, f, 18, 324, false);
+function cardRow(y, f, draw, name) {
+    btn('', y, f, 18, 324, false, 46, name);
     draw(y)
 }
 function drawHeirCard(k, i, y) {
@@ -566,7 +566,7 @@ function kinship() {
             poly([x - 16, yy - 2, x, yy - 15, x + 16, yy - 2], '#a95343');
             label('仓', x, yy + 6, 11, '#4a3626', 'center', 20, true)
         }
-    })));
+    }), row[0]));
     label('盟约持续三代，姻亲会照拂沈氏子孙', 180, 566, 12.5, dim)
 }
 // 乡约要求两代交接不同手艺；每代的试算也显示到期的回款，未完工有明确退路。
@@ -774,7 +774,7 @@ function play() {
                 label('俭', x, yy + 5, 11, '#4a3626', 'center', 20, true)
             } else if (i === 1) jobIcon(x, yy, 13, 1);
             else incense(x, yy + 12, 5)
-        })));
+        }), row[0]));
         label('祖训立下之后，还要为子孙定一门姻亲', 180, 566, 12.5, dim);
         return
     }
@@ -786,7 +786,7 @@ function play() {
             S.sel = i;
             setFx('sel');
             buzz()
-        }, y => drawHeirCard(k, i, y)));
+        }, y => drawHeirCard(k, i, y), '选择继承人 · '+k.name+' · 志向'+jobs[k.t]));
         familyLedger()
     } else {
         let k = S.kids[S.sel];
@@ -796,9 +796,9 @@ function play() {
             label(ledgerLine(refused,'没听劝 · '+jobs[k.t]), 180, 356, 13, refused.lost?'#ffb0a0':dim, 'center', 326)
         } else label('香火不足，顺志或重选继承人',180,356,13,accent)
         const alternatives = [0, 1, 2].filter(j => j !== k.t)
-        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y, refused)))
+        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y, refused), '托梦 · '+jobs[j]))
         btn('重选继承人', 490, () => { S.sel = -1; setFx('cards') })
-        cardRow(545, () => dream(3), y => drawDreamRow(3, y, refused))
+        cardRow(545, () => dream(3), y => drawDreamRow(3, y, refused), '顺其自然 · '+jobs[k.t])
         const wish = promiseFor(k.t)
         label('托梦花 2 香火，没听劝也扣。上方已算入。',180,606,12.5,dim)
         if (wish) label('顺志替' + wish.name + '立' + halls[k.t] + ' · 家产+3，往后' + hallBonus(k.t).label, 180, 627, 13, accent)
@@ -806,6 +806,22 @@ function play() {
     }
 }
 
+
+// 原生文字操作只镜像本帧已绘制的文字与触区，不读取整个存档或预演后代。
+// 同层的家传翻页保持按钮焦点；选人、托梦、家议各有独立返回位置。
+function keyboardScreen() {
+    const layer=familyRead?.run===S?'book':commissionRead?.run===S&&S.offer?'commission':
+        S.offer?'offer':S.betrothal?'kinship':S.decree?'decree':S.sel<0?'heirs':'dream'
+    return 'family:'+S.i+':'+layer
+}
+function keyboardHeading() {
+    if(familyRead?.run===S)return '沈氏家传'
+    if(commissionRead?.run===S&&S.offer)return '乡约工程'
+    if(S.offer)return '第'+S.i+'代家议'
+    if(S.betrothal)return '两姓之约'
+    if(S.decree)return '修订祖训'
+    return '第'+(S.i+1)+'代 · '+(S.sel<0?'挑选继承人':'顺志或托梦')
+}
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
