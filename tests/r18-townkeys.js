@@ -42,3 +42,9 @@ for(let culprit=0;culprit<3;culprit++)for(let keyOwner=0;keyOwner<3;keyOwner++)f
  checked++
 }
 console.log('R18 town public boundary: '+checked+' key/lock/subset fixtures passed')
+// The same public map and resource labels should read as coherent sentences, not tiny decorative fragments.
+const compact=boot();compact.press('接管钟楼小镇');const full=text(compact)
+assert(frame(compact).texts.includes('镇中地标 · 麦田 1 · 工坊 0 · 书院 0 · 粮仓'))
+assert(frame(compact).texts.includes('人口 4 · 粮 8 · 齿轮 5'))
+assert(frame(compact).texts.includes('麦田 × 1 · 每季 +2 粮 · 扩建 4 齿轮'))
+assert(!frame(compact).texts.includes('工坊空地'));assert(!frame(compact).texts.includes('粮 8'))

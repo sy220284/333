@@ -21,7 +21,7 @@ function catalog(){
  for(const route of['rescue','books','legacy'])split('r16-evidence','R16_WIDTHS',{R16_CASES:route},route);
  add('r16-landscape');split('r16-independent','BROWSER_WIDTH');
  split('r17-diarykeys','R17_WIDTHS');split('r17-familykeys','R17_WIDTHS');add('r17-reading');split('r17-independent','R17_WIDTHS');
- split('r18-godkeys','R18_WIDTHS');
+ split('r18-godkeys','R18_WIDTHS');split('r18-townkeys','R18_WIDTHS');
  return rows;
 }
 function plan({profile='quick',shard,tasks}={}){

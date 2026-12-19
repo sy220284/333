@@ -577,7 +577,12 @@ const townPlaces=[
     {name:'麦田',x:53,y:176,kind:0}, {name:'工坊',x:291,y:164,kind:1},
     {name:'书院',x:111,y:213,kind:2}, {name:'粮仓',x:286,y:216,kind:3}
 ]
+// 合并同一块已绘制内容的换行碎片；不从存档补充未公开的文字。
+function townReadGroup(start,lines) {
+    if(accessibleCapture)accessibleText.splice(start,accessibleText.length-start,...lines)
+}
 function townScene(x,y,w,h,summary=false) {
+    const readStart=accessibleText.length
     const a=townWorld(S),si=a.season%4,pal=SEASON_ART[si]
     c.save();c.translate(x,y);c.scale(w/360,h/190)
     const skyFill=c.createLinearGradient(0,0,0,190)
@@ -639,8 +644,9 @@ function townScene(x,y,w,h,summary=false) {
     }
     if(!a.people)label('街道无人',182,151,13,'#354c4b','center',80,true)
     const plaque=(str,cx,cy,width)=>{box(cx-width/2,cy-9,width,18,'#15353b',4);label(str,cx,cy,12,'#f4e7c8','center',width-5,true)}
-    plaque('麦田 '+a.buildings[0],53,123,68);plaque('工坊 '+a.buildings[1],291,108,68)
-    plaque('书院 '+a.buildings[2],111,156,67);plaque(a.solved?'粮仓已封':a.due?'粮仓 · 待归还':a.stolen?'粮仓 · 待查':'粮仓',285,159,87)
+    const placeLabels=['麦田 '+a.buildings[0],'工坊 '+a.buildings[1],'书院 '+a.buildings[2],a.solved?'粮仓已封':a.due?'粮仓 · 待归还':a.stolen?'粮仓 · 待查':'粮仓']
+    plaque(placeLabels[0],53,123,68);plaque(placeLabels[1],291,108,68)
+    plaque(placeLabels[2],111,156,67);plaque(placeLabels[3],285,159,87)
     if(summary){
         box(17,168,326,20,'#0e2c33',4)
         label(a.people+' 人 · '+a.food+' 粮 · '+(a.solved?'已破案':a.due?'待归还':a.clues+'/3 条线索')+' · '+(a.ended?(a.restored?'钟楼复原':'尚未复原'):'第 '+a.season+' 季'),180,178,13,gilt,'center',318,true)
@@ -649,6 +655,8 @@ function townScene(x,y,w,h,summary=false) {
         label('点地标查看 · 点钟推进',180,182,12,'#f4e7c8','center',230)
     }
     c.restore()
+    if(accessibleCapture)townReadGroup(readStart,['镇中地标 · '+placeLabels.join(' · '),
+        ...(!a.people?['街道无人']:[]),...(summary?[accessibleText.at(-1)]:['下季 · '+seasons[si],'点地标查看 · 点钟推进'])])
 }
 function paintGameArt(part,{x,y,w,h}) {
     if(part!=='home'&&part!=='result')return
@@ -812,14 +820,18 @@ function tick() {
 
 // 把人口、粮、齿轮与它们各自的单位放到同一栏。资源没有容量上限，不画假满格。
 function ledger() {
+    const readStart=accessibleText.length
     box(15,253,330,41,'#1a3941',6)
     for(const x of [125,235])line(x,261,x,286,'#426068',1)
     dot(35,269,5,gilt);box(28,276,14,6,gilt,3)
     vWheat(142,283,18,gilt,2)
     vGear(253,273,8,T*.28,gilt)
     ;['人口 '+S.p,'粮 '+S.food,'齿轮 '+S.g].forEach((s,i)=>label(s,50+i*110,274,15,ink,'left',72,true))
+    townReadGroup(readStart,[accessibleText.slice(readStart).join(' · ')])
+    const objectiveStart=accessibleText.length
     label('已过 '+S.q+' / 24 季',20,312,16,ink,'left',152,true)
     label('期末 8 人 + 破案',340,312,14,accent,'right',164,true)
+    townReadGroup(objectiveStart,[accessibleText.slice(objectiveStart).join(' · ')])
     if(firstTheftPending()) {
         label('失窃 −3 粮 · 自动暂停 · 拨针 '+S.pins+'/3',180,336,15,gilt,'center',318,true)
     } else {
@@ -917,12 +929,14 @@ function play() {
     if(V.place!==null&&V.place!==undefined){townPlacePanel(V.place);return}
     function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
     ;['麦田','工坊','书院'].forEach((n,i)=>{
+        const readStart=accessibleText.length
         const cy=392+i*55, price=3+S.b[i]
         box(18,cy-23,324,46,shade,9)
         label(n+' × '+S.b[i],71,cy-8,16,ink,'left',115,true)
         label(['每季 +2 粮','每季 +1 齿轮','双数季余粮 ≥3 时 +1 人'][i],71,cy+11,12,dim,'left',146)
         box(219,cy-16,114,32,S.g>=price?'#315855':'#152f37',6)
         label('扩建 '+price+' 齿轮',276,cy,14,S.g>=price?gilt:dim,'center',108,true)
+        townReadGroup(readStart,[accessibleText.slice(readStart).join(' · ')])
         hit(18,cy-23,324,46,()=>buildTown(i),'扩建'+n+' · '+price+' 齿轮')
     })
     // 建筑按钮图标（只画不改点击区）

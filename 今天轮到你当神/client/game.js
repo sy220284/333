@@ -225,15 +225,15 @@ function godMap(r,mode='play') {
         }
         box(x-65,9,130,24,live&&S.k===side?'#254e50':'#657e6c',6)
         label(coastName[side],x,21,13,'#fff5d8','center',120,true)
+        if((live||end)&&G.run===S&&G.before&&G.after){
+            const old=G.before[side],settled=G.after[side],delta=settled[1]-old[1],people=settled[0]-old[0]
+            const signed=n=>(n>0?'+':'')+n
+            // 已结算的实际净变化留到下一施法；装船另扣的资源不会混进上一世纪回执。
+            label('上世纪 林 '+signed(delta)+' 人 '+signed(people),x,82,12,'#284b48','center',122,true)
+        }
         if(end) {
             label('西东'[side]+'岸林 '+shore.forest+' · '+(shore.ruined?'无人':shore.population+'人'),x,202,13,'#f3e6c5','center',164,true)
         } else if(live){
-            if(G.run===S&&G.before&&G.after){
-                const old=G.before[side],settled=G.after[side],delta=settled[1]-old[1],people=settled[0]-old[0]
-                const signed=n=>(n>0?'+':'')+n
-                // 已结算的实际净变化留到下一施法；装船另扣的资源不会混进上一世纪回执。
-                label('上世纪 林 '+signed(delta)+' 人 '+signed(people),x,82,12,'#284b48','center',122,true)
-            }
             const queue=prayer(),done=S.promised||0
             queue.forEach(([k,j],order)=>{if(k!==side)return
                 const gx=x-20+order*38,completed=order<done,next=order===done
