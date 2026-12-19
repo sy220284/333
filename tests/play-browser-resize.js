@@ -9,6 +9,8 @@ function verifyBrowser(entry, read, assert) {
             const listeners={}
             const classes=new Set()
             const el={tag, style:{},children:[],hidden:false,dataset:{},
+                get tagName(){return tag.toUpperCase()},
+                replaceWith(node){const p=this.parentNode;if(p){p.insertBefore(node,this);this.remove()}},
                 classList:{add:v=>classes.add(v),contains:v=>classes.has(v),toggle(v,on){if(on===undefined)on=!classes.has(v);if(on)classes.add(v);else classes.delete(v)}},
                 focus(){context.document.activeElement=this},
                 querySelector(selector){return this.children.find(n=>'#'+n.id===selector)||this.children.map(n=>n.querySelector(selector)).find(Boolean)},

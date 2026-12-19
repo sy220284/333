@@ -39,7 +39,7 @@ const ink = '#fff9ec',
     dark = themes[title][0],
     shade = themes[title][1]
 // Opt-in browser pilot: only text actually painted in the current visible layer is exported.
-let accessibleText = [], accessibleCapture = false
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
 const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
@@ -132,7 +132,10 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
 function hit(x, y, w, h, f, name = '') {
@@ -173,6 +176,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -613,7 +617,7 @@ function shareText() {
 
 function render() {
     buttons = [];
-    accessibleText = []; accessibleCapture = accessiblePilot;
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
     // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
     const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
@@ -651,7 +655,7 @@ function render() {
     } else play()
     if (popup) {
         buttons = [];
-        accessibleText = []; // Covered gameplay/evidence is not part of the active modal.
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -704,7 +708,7 @@ function render() {
         const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
         wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
             heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
-            texts:accessibleText, controls,
+            texts:accessibleText, titles:accessibleTitles, controls,
             status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
             activate:(id,name)=>{
                 if(paused)return
