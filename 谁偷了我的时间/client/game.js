@@ -564,164 +564,121 @@ const SEASON_ART = [
     { sky: '#33455e', hill: '#5a6e86', ground: '#dfe9f2', wheat: '#c9b18c', name: '冬' }
 ]
 
+// 只投影公开状态。未知钥匙、嫌疑人身份及支案答案不进入镇景。
+function townWorld(s) {
+    const solved=!s.caseOpen&&(s.clue===3||s.caseConfirmed===true)
+    return {people:Math.max(0,s.p||0),food:Math.max(0,s.food||0),gears:Math.max(0,s.g||0),
+        buildings:(s.b||[1,0,0]).slice(),season:s.q||0,clues:s.clue||0,
+        stolen:s.thefts||0,solved,due:!!s.caseDue,restored:solved&&(s.p||0)>=8,
+        ended:!!s.end,scale:s.supplyResult==='scale',relay:s.relayResult||null}
+}
+const townPlaces=[
+    {name:'麦田',x:53,y:176,kind:0}, {name:'工坊',x:291,y:164,kind:1},
+    {name:'书院',x:111,y:213,kind:2}, {name:'粮仓',x:286,y:216,kind:3}
+]
+function townScene(x,y,w,h,summary=false) {
+    const a=townWorld(S),si=a.season%4,pal=SEASON_ART[si]
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    const skyFill=c.createLinearGradient(0,0,0,190)
+    skyFill.addColorStop(0,'#0d2630');skyFill.addColorStop(1,si===3?'#5a6c79':'#406c66')
+    box(0,0,360,190,skyFill)
+    // 纸雕的远岸与河床；基础轮廓不随案件答案变化。
+    poly([0,104,37,78,91,91,140,69,204,86,278,60,360,90,360,190,0,190],'#254849')
+    poly([0,124,70,105,128,123,215,98,310,113,360,101,360,190,0,190],'#416361')
+    poly([0,165,102,139,205,151,360,123,360,140,208,168,106,154,0,181],'#7db5ad')
+    for(let i=0;i<9;i++)line(9+i*42,169-i*3,26+i*42,166-i*3,'#add7c7',1)
+    // 同一座梯形地台容纳生产、居住与粮仓。低人口不会获得额外灯火。
+    poly([18,125,180,78,343,129,321,169,180,188,39,163],'#25403d')
+    poly([18,120,180,73,343,124,321,160,180,178,39,155],si===3?'#b4c7c5':'#88967a')
+    poly([49,145,171,113,304,145,181,164],'#c4b38b')
+    line(71,134,177,104,'#e0cda6',3);line(181,111,291,145,'#e0cda6',3)
+    // 每块麦田是一条地垄；超出示意容量仍用数量牌准确标示。
+    for(let k=0;k<Math.min(6,a.buildings[0]);k++){
+        const yy=99+k*4;poly([20,yy+16,69,yy,100,yy+9,52,yy+26],'#5a5140')
+        for(let j=0;j<6;j++)vWheat(28+j*10,yy+17-j*2,9+(j%2)*3,pal.wheat,Math.sin(T*1.5+j)*1.5)
+    }
+    function house(cx,base,width,height,roof,body,lights){
+        box(cx-width/2+3,base-height+3,width,height,'#243f3c',2)
+        box(cx-width/2,base-height,width,height,body,2)
+        poly([cx-width/2-4,base-height,cx,base-height-13,cx+width/2+4,base-height],roof)
+        line(cx-width/2-2,base-height,cx,base-height-12,'#e3cc9c',1.4)
+        for(let j=0;j<Math.min(6,lights);j++)box(cx-width/2+6+(j%3)*10,base-height+7+Math.floor(j/3)*10,5,6,'#f5d38f',1)
+        box(cx-4,base-13,8,13,'#2a4142',1)
+    }
+    if(a.buildings[1]){
+        house(291,116,48,23+Math.min(3,a.buildings[1])*5,'#8e5940','#ba8b66',a.people?3:0)
+        box(310,64,7,24,'#8e765d');vGear(280,102,9,a.people?T*.4:0,'#e1ba71')
+        if(a.people)for(let j=0;j<3;j++){const t=(T*.25+j/3)%1;c.globalAlpha=.35*(1-t);dot(313+9*t,62-19*t,3+5*t,'#d1d5c6')}c.globalAlpha=1
+    }else{line(266,113,316,113,'#748d83',2);label('工坊空地',291,106,12,'#f1ebd6','center',65)}
+    if(a.buildings[2]){
+        house(111,149,42,21+Math.min(3,a.buildings[2])*5,'#43676b','#d0b992',a.people?Math.min(6,a.buildings[2]*2):0)
+        box(104,119,7,10,'#f0e6c9');box(112,119,7,10,'#b76f59')
+    }else{line(88,147,133,147,'#647e74',2);label('书院空地',111,138,12,'#f1ebd6','center',62)}
+    // 仓窗与地窖是同一个地方：封条只表示已经公开的结案状态。
+    house(285,153,46,30,'#667163','#c6ab7e',0)
+    for(let j=0;j<Math.min(6,a.food);j++)box(265+(j%3)*11,132+Math.floor(j/3)*9,8,8,'#9a7047',3)
+    box(280,139,12,14,'#193139',2)
+    if(a.solved){line(281,141,291,151,'#e5d3aa',3);line(291,141,281,151,'#e5d3aa',3)}
+    else if(a.stolen){line(280,140,293,148,'#b6874d',2);dot(296,151,2,'#dac39a');dot(302,153,2,'#dac39a')}
+    if(a.scale){line(315,137,315,151,'#f2d39b',2);line(307,141,323,141,'#f2d39b',2);line(308,141,306,146,'#f2d39b',1);line(322,141,324,146,'#f2d39b',1)}
+    // 钟楼只在满足真实复原条件的结局亮灯；进行中沿季数报时。
+    house(180,132,38,82,'#385766','#b9b3a0',0)
+    box(171,94,18,25,a.restored?'#e9c77f':'#324a4b',3)
+    for(let j=0;j<3;j++)line(161,83+j*15,199,83+j*15,'#8f9688',1)
+    dot(180,50,36,'#203941');dot(180,50,32,'#ccaa6e');dot(180,50,28,'#f3e4bd')
+    for(let j=0;j<12;j++){const z=j*Math.PI/6;line(180+23*Math.sin(z),50-23*Math.cos(z),180+26*Math.sin(z),50-26*Math.cos(z),'#544b3c',j%3?1:2)}
+    const angle=a.season*Math.PI/2,minute=a.ended&&!a.restored?0:T*.3
+    line(180,50,180+15*Math.sin(angle),50-15*Math.cos(angle),'#2b494b',4)
+    line(180,50,180+22*Math.sin(minute),50-22*Math.cos(minute),'#a56649',2)
+    dot(180,50,3,'#8d6844')
+    // 居民点数与当前人口一致（多于24人时，牌面注明完整人数）。
+    for(let j=0;j<Math.min(24,a.people);j++){
+        const px=144+(j%8)*11,py=149+Math.floor(j/8)*9
+        dot(px,py-3,2.1,'#ead7b4');line(px,py,px,py+4,['#294f58','#825949','#d6be88'][j%3],3)
+    }
+    if(!a.people)label('街道无人',182,151,13,'#354c4b','center',80,true)
+    const plaque=(str,cx,cy,width)=>{box(cx-width/2,cy-9,width,18,'#15353b',4);label(str,cx,cy,12,'#f4e7c8','center',width-5,true)}
+    plaque('麦田 '+a.buildings[0],53,123,68);plaque('工坊 '+a.buildings[1],291,108,68)
+    plaque('书院 '+a.buildings[2],111,156,67);plaque(a.solved?'粮仓已封':a.due?'粮仓 · 待归还':a.stolen?'粮仓 · 待查':'粮仓',285,159,87)
+    if(summary){
+        box(17,168,326,20,'#0e2c33',4)
+        label(a.people+' 人 · '+a.food+' 粮 · '+(a.solved?'已破案':a.due?'待归还':a.clues+'/3 条线索')+' · '+(a.ended?(a.restored?'钟楼复原':'尚未复原'):'第 '+a.season+' 季'),180,178,13,gilt,'center',318,true)
+    }else{
+        box(116,0,128,18,'#112d35',4);label('下季 · '+seasons[si],180,9,13,gilt,'center',120,true)
+        label('点地标查看 · 点钟推进',180,182,12,'#f4e7c8','center',230)
+    }
+    c.restore()
+}
 function paintGameArt(part,{x,y,w,h}) {
     if(part!=='home'&&part!=='result')return
-    // 两侧残环露出原画的钟楼与灯窗；破案的摆轮重新转动。
-    const cy=y+h-44, spin=part==='result'&&S.clue<3?0:T*.23
-    for(let d of [-1,1]){
-        const cx=x+(d<0?w:0)
-        c.save();c.globalAlpha=.77
-        vGear(cx,cy,27,d*spin,'#b88f59')
-        vGear(cx+d*39,cy-27,15,-d*spin*1.8,'#cfb884')
-        for(let i=0;i<15;i++){
-            const a=i*.097
-            line(cx+d*74*Math.cos(a),cy-74*Math.sin(a),cx+d*79*Math.cos(a),cy-79*Math.sin(a),gilt,i%3?1:2)
-        }
-        c.restore()
-    }
+    townScene(x,y,w,h,true)
     return true
 }
-
-function art() {
-    const si = S.q % 4, sa = SEASON_ART[si]
-    // 远山与季节天象
-    poly([0, 214, 70, 150, 150, 214], sa.hill)
-    poly([190, 214, 272, 142, 360, 214], sa.hill)
-    if (si === 3) { dot(52, 86, 13, ink); dot(47, 82, 11, sa.sky) }
-    else {
-        c.globalAlpha = .3; dot(52, 86, 22, '#ffd166'); c.globalAlpha = 1
-        dot(52, 86, 14, si === 1 ? '#ffe29a' : '#ffd9a0')
-        if (si === 1) for (let j = 0; j < 8; j++) {
-            const a = j * Math.PI / 4 + T * .3
-            line(52 + 19 * Math.cos(a), 86 + 19 * Math.sin(a), 52 + 26 * Math.cos(a), 86 + 26 * Math.sin(a), '#ffd166', 2.4)
-        }
+function art(){townScene(0,57,360,190);vDrawParts()}
+// 选择建筑仅打开当地说明，扩建仍走原价钱与原奖励。视图状态不进存档。
+function inspectTown(i){V.place=i;V.placeRun=S;fxSfx('click')}
+function buildTown(i){
+    const n=['麦田','工坊','书院'][i],cost=3+S.b[i]
+    if(S.g<cost)return toast('齿轮不足，工坊师傅摊手')
+    S.g-=cost;S.b[i]++;V.buildAt[i]=Date.now()
+    vBurst(townPlaces[i].x,townPlaces[i].y,['#e8b64c','#ffb37a',accent][i],20)
+    fxSfx('good');fxFloat(n+'扩建');log('第'+S.q+'季'+BUILD_TXT[i])
+}
+function townPlacePanel(i){
+    townPaper(370,217)
+    if(i<3){
+        const n=['麦田','工坊','书院'][i],level=S.b[i],price=3+level
+        label(n+' · '+['生产地块','齿轮机房','学徒书屋'][i],180,397,20,paperInk,'center',280,true)
+        label('现有 '+level+' 处 · '+['每季共产 '+level*2+' 粮','每季建筑产 '+level+' 齿轮','双数季余粮≥3时，可来 '+level+' 人'][i],180,430,15,paperSepia,'center',285,true)
+        label(['口粮每季需要 '+Math.ceil(S.p/3)+'，余粮留给冬季','钟楼每季另产 1 齿轮，不计入建筑产量','粮食不足时居民会离开，先顾温饱'][i],180,455,14,paperSepia,'center',282)
+        btn('扩建'+n+' · '+price+' 齿轮',477,()=>buildTown(i),38,284,true,43)
+    }else{
+        label('粮仓 · 公开卷宗',180,397,20,paperInk,'center',280,true)
+        const ids=S.factIds||[],lines=evidence()
+        for(let j=0;j<3;j++)label(ids[j]===undefined?'证物 '+(j+1)+' · 未取得':lines[ids[j]],180,428+j*22,15,paperSepia,'center',276,true)
+        btn('翻开线索簿',494,()=>{V.place=null;S.caseBook=true},38,284,true,40)
     }
-    // 季节飘落物：春瓣/夏萤/秋叶/冬雪
-    for (let j = 0; j < 22; j++) {
-        const px = (j * 53 + T * (9 + j % 5) + 14 * Math.sin(T * 2 + j)) % 360
-        const py = 62 + ((j * 41 + T * (16 + j % 4 * 5)) % 168)
-        c.globalAlpha = .75
-        dot(px, py, si === 3 ? 2.4 : 2, ['#ffb3d9', '#ffe29a', '#e07f3a', ink][si])
-    }
-    c.globalAlpha = 1
-    // 地面与街道
-    box(0, 206, 360, 40, sa.ground)
-    box(0, 230, 360, 16, si === 3 ? '#b9c8d5' : '#8a7358')
-    for (let j = 0; j < 12; j++) dot(16 + j * 30, 238 + (j % 2) * 5, 2.2, 'rgba(0,0,0,.22)')
-    // 麦田（左）：穗数/高度随等级，波浪起伏
-    const pop0 = vProg(V.buildAt[0], 700), grow0 = V.buildAt[0] ? .82 + .18 * vBack(pop0) : 1
-    poly([8, 232, 20, 200, 104, 200, 112, 232], si === 3 ? '#c9d6e2' : '#6e5a33')
-    const stalks = Math.min(20, 6 + S.b[0] * 4)
-    for (let j = 0; j < stalks; j++) {
-        const wx = 18 + (j * 23) % 88, wy = 228 - (j % 3) * 7
-        const wh = (si === 3 ? 13 : 24 + Math.min(16, S.b[0] * 4)) * grow0
-        vWheat(wx, wy, wh, sa.wheat, 5 * Math.sin(T * 2.2 + wx * .07))
-    }
-
-    // 书院（中左）：随等级长高，未建时是待建空地
-    const pop2 = vProg(V.buildAt[2], 700), grow2 = V.buildAt[2] ? .8 + .2 * vBack(pop2) : 1
-    if (S.b[2] > 0) {
-        const ah = (42 + Math.min(38, S.b[2] * 11)) * grow2
-        box(116, 232 - ah, 38, ah, '#e8dcc0', 3)
-        poly([110, 232 - ah, 135, 232 - ah - 17, 160, 232 - ah], '#33526e')
-        for (let j = 0; j < Math.min(6, S.b[2] + 2); j++)
-            box(123 + (j % 2) * 15, 232 - ah + 10 + Math.floor(j / 2) * 17, 9, 11, Math.sin(T * 3 + j * 2) > -.4 ? '#ffd166' : '#8a9ab0', 2)
-        box(129, 214, 12, 18, dark, 2)
-        line(135, 232 - ah - 17, 135, 232 - ah - 29, '#8a5a33', 2.4)
-        poly([135, 232 - ah - 29, 149 + 3 * Math.sin(T * 6), 232 - ah - 24, 135, 232 - ah - 19], accent)
-
-    } else {
-        c.strokeStyle = 'rgba(255,249,236,.55)'; c.lineWidth = 2; c.setLineDash && c.setLineDash([5, 5])
-        c.strokeRect(116, 196, 38, 36); c.setLineDash && c.setLineDash([])
-        box(117,197,36,34,'rgba(18,38,51,.74)',3)
-        label('待建',135,214,12,ink,'center',36,true)
-    }
-    // 工坊（右）：随等级变宽长高，烟囱冒烟，墙上齿轮转动
-    const pop1 = vProg(V.buildAt[1], 700), grow1 = V.buildAt[1] ? .82 + .18 * vBack(pop1) : 1
-    const ww = (64 + Math.min(26, S.b[1] * 7)) * grow1, wh2 = (40 + Math.min(34, S.b[1] * 9)) * grow1
-    const wx0 = 340 - ww
-    if (S.b[1] > 0) {
-        box(wx0, 232 - wh2, ww, wh2, '#c98a6a', 3)
-        poly([wx0 - 5, 232 - wh2, wx0 + ww / 2, 232 - wh2 - 18, wx0 + ww + 5, 232 - wh2], '#7a4a3a')
-        box(wx0 + ww - 20, 232 - wh2 - 30, 11, 24, '#8a5a4a')
-        for (let j = 0; j < 5; j++) {
-            const sp = (T * .32 + j * .2) % 1
-            c.globalAlpha = .5 * (1 - sp)
-            dot(wx0 + ww - 14 + 9 * sp * Math.sin(T + j), 232 - wh2 - 34 - sp * 34, 4 + sp * 7, '#dfe9f2')
-        }
-        c.globalAlpha = 1
-        vGear(wx0 + 20, 232 - wh2 + 22, 11, T * 1.6, '#e8b64c')
-        box(wx0 + ww - 30, 208, 16, 24, dark, 2)
-        box(wx0 + 8, 214, 13, 11, '#ffd166', 2)
-    } else {
-        box(wx0 + 14, 204, 50, 28, '#a87a5e', 3)
-        poly([wx0 + 9, 204, wx0 + 39, 188, wx0 + 69, 204], '#7a4a3a')
-        box(wx0+14,204,50,28,'#634232',2)
-        label('待建', wx0 + 39, 219, 12, ink, 'center', 44, true)
-    }
-
-    // 钟楼（中）：大钟指针随季节转动，推进时扫过一格
-    box(158, 118, 44, 114, '#7a8698', 3)
-    for (let j = 0; j < 4; j++) line(160, 146 + j * 22, 200, 146 + j * 22, 'rgba(0,0,0,.18)', 2)
-    poly([150, 120, 180, 92, 210, 120], '#4a3a5e')
-    box(172, 206, 16, 26, dark, 6)
-    box(174, 162, 12, 15, '#ffd166', 5)
-    const seasonP = vEase(vProg(V.seasonAt, 1100))
-    const theftP = vProg(V.theftAt, 2600), rewindP = vProg(V.rewindAt, 1100)
-    let hourA = (S.q - (V.seasonAt ? 1 - seasonP : 0)) * Math.PI / 2
-    let minA = T * .35 + (V.seasonAt ? seasonP * Math.PI * 2 : 0)
-    if (theftP < 1) minA -= theftP * Math.PI * 4
-    if (rewindP < 1) { hourA -= (1 - rewindP) * Math.PI / 2; minA -= (1 - rewindP) * Math.PI * 4 }
-    const brass=c.createLinearGradient(161,75,200,155)
-    brass.addColorStop(0,'#fff2bc');brass.addColorStop(.38,'#ad7042')
-    brass.addColorStop(.72,'#e6bd77');brass.addColorStop(1,'#72432e')
-    for(const x of [163,196])box(x,144,3,81,'#4b4251')
-    dot(180,112,45,'#362d34');dot(180,112,43,brass)
-    dot(180,112,39,'#213b48');dot(180,112,35,'#fff3d9')
-    for(let j=0;j<60;j++) {
-        const a=j*Math.PI/30
-        if(j%5)line(180+32*Math.cos(a),112+32*Math.sin(a),180+34*Math.cos(a),112+34*Math.sin(a),'#a18859',1)
-    }
-    c.strokeStyle = ['#4a8a5f', '#e8b64c', '#e07f3a', '#6ec3ff'][si]; c.lineWidth = 5; c.beginPath()
-    c.arc(180, 112, 38, -Math.PI / 2 + si * Math.PI / 2, -Math.PI / 2 + (si + 1) * Math.PI / 2); c.stroke()
-    for (let j = 0; j < 12; j++) {
-        const a = j * Math.PI / 6
-        dot(180 + 30 * Math.sin(a), 112 - 30 * Math.cos(a), j % 3 ? 1.8 : 3, dark)
-    }
-    line(180, 112, 180 + 20 * Math.sin(hourA), 112 - 20 * Math.cos(hourA), dark, 5)
-    line(180, 112, 180 + 29 * Math.sin(minA), 112 - 29 * Math.cos(minA), '#b03a2e', 3.4)
-    dot(180,112,5,'#924c29');dot(180,112,3,gilt)
-    box(121,47,118,22,'#0e2027',5)
-    label('下季 · '+seasons[si],180,58,13,gilt,'center',106,true)
-    // 居民小人在街道走动
-    const folks = Math.min(10, S.p)
-    for (let j = 0; j < folks; j++) {
-        const span = 316, raw = (j * 41 + T * (11 + j % 4 * 3) * (j % 2 ? 1 : -1)) % span
-        vPerson(22 + (raw + span) % span, 240 + (j % 2) * 4, .8, ['#e8b64c', '#6ec3ff', '#ff9d9d', accent][j % 4], j * 1.9)
-    }
-    // 三位嫌疑人常驻镇中
-    vFace(106, 220, 10, 0, S.clue > 0 ? 1 : 0)
-    vFace(180, 196, 10, 2, S.clue === 3 ? 1 : 0)
-    vFace(228, 220, 10, 1, S.clue > 1 ? 1 : 0)
-    c.globalAlpha = .55 + .3 * Math.sin(T * 7); dot(241, 226, 7, '#ffd166'); c.globalAlpha = 1
-    box(237, 220, 8, 11, '#8a5a33', 2)
-    // 偷窃夜：夜幕 + 黑影抱粮袋掠过屋顶 + 黄铜脚印
-    if (theftP < 1) {
-        const na = .58 * Math.sin(Math.min(1, theftP * 1.15) * Math.PI)
-        box(0, 57, 360, 190, 'rgba(8,10,26,' + na + ')')
-        dot(322, 84, 13, ink); dot(317, 80, 11, '#141a30')
-        const sx = 330 - 290 * vEase(theftP), sy = 168 - 46 * Math.sin(theftP * Math.PI) + 6 * Math.sin(T * 9)
-        dot(sx, sy - 14, 8, '#10131f')
-        poly([sx - 9, sy + 16, sx, sy - 8, sx + 11, sy + 16], '#10131f')
-        dot(sx + 13, sy + 4, 8, '#6e5a33')
-        line(sx + 4, sy - 2, sx + 12, sy + 2, '#10131f', 5)
-        for (let j = 0; j < 7; j++) {
-            const fp = theftP - j * .09
-            if (fp > 0) { c.globalAlpha = .9; dot(330 - 290 * vEase(fp), 226 + (j % 2) * 7, 2.6, '#e8b64c'); c.globalAlpha = 1 }
-        }
-
-    }
-    vDrawParts()
+    btn('回到全镇',539,returnToTown(()=>{V.place=null}),38,284,false,38)
 }
 
 const seasons=['春汛','晒谷','商会','严冬']
@@ -914,7 +871,7 @@ function play() {
     S.winding=false
     sky(SEASON_ART[S.q % 4].sky);
     art();
-    hit(104, 65, 152, 152, () => {
+    hit(140, 69, 80, 85, () => {
         if (tick() || S.end || S.market) return
         if (S.pins < 1) {
             S.winding=true;S.mark=rnd(6);S.hits=0;
@@ -927,6 +884,8 @@ function play() {
         fxSfx('click')
         season()
     });
+    if(V.placeRun!==S)V.place=null
+    if(!S.market)townPlaces.forEach((p,i)=>hit(p.x-35,p.y-22,70,44,()=>inspectTown(i)))
     if (!S.market) ledger()
     btn('集市',100,()=>{S.market=true;fxSfx('click')},249,80,false,42)
     if (!S.market) {
@@ -952,6 +911,7 @@ function play() {
       label(firstTheftPending()?'首次失窃 · 自动暂停':'集市交易期间照常计时',180,566,14,dim)
       return
     }
+    if(V.place!==null&&V.place!==undefined){townPlacePanel(V.place);return}
     function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
     ;['麦田','工坊','书院'].forEach((n,i)=>{
         const cy=392+i*55, price=3+S.b[i]
@@ -960,16 +920,7 @@ function play() {
         label(['每季 +2 粮','每季 +1 齿轮','双数季余粮 ≥3 时 +1 人'][i],71,cy+11,12,dim,'left',146)
         box(219,cy-16,114,32,S.g>=price?'#315855':'#152f37',6)
         label('扩建 '+price+' 齿轮',276,cy,14,S.g>=price?gilt:dim,'center',108,true)
-        hit(18,cy-23,324,46,()=>{
-            let cost = 3 + S.b[i];
-            if (S.g < cost) return toast('齿轮不足，工坊师傅摊手');
-            S.g -= cost;
-            S.b[i]++;
-            V.buildAt[i] = Date.now()
-            vBurst([60, 300, 135][i], [206, 196, 188][i], ['#e8b64c', '#ffb37a', accent][i], 20)
-            fxSfx('good'); fxFloat(n + '扩建')
-            log('第' + S.q + '季' + BUILD_TXT[i])
-        })
+        hit(18,cy-23,324,46,()=>buildTown(i))
     })
     // 建筑按钮图标（只画不改点击区）
     ;[392, 447, 502].forEach((cy, i) => {
@@ -1258,21 +1209,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1643,7 +1615,13 @@ function render() {
     }
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save)
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
@@ -1728,6 +1706,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false

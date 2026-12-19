@@ -60,7 +60,12 @@ const images=names.map(n=>'./'+n+'/client/scene.jpg')
 const tags=['单人 · 双线叙事','单人 · 经营破案','3 人起 · 同机博弈','单人 · 家族经营','单人 / 同机 · 人生接力','单人 · 观察解谜','单人 · 策略竞价','单人 · 文明演化','单人 · 证词推理','单人 · 手绘竞速']
 const hooks=['做一次选择，看看另一种人生。','生产、办案，把失去的时间找回来。','看秘密任务，预测大家会投给谁。','挑选继承人，让一座旧宅撑过十二代。','轮流做选择，把一个人生接下去。','记住房间，再找出悄悄变化的陈设。','每次举牌都花掉寿命，什么值得换？','点选神迹，照看一河两岸的部族。','听完三条证词，找出矛盾救回未来。','按住画一笔，让它上赛道跑起来。']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
-addEventListener('hashchange',()=>location.reload())
+const loadedURL=location.href
+let canLeave=()=>true,approvedNavigation=false
+addEventListener('hashchange',()=>{
+ if(approvedNavigation||canLeave()) {approvedNavigation=true;location.reload()}
+ else history.replaceState(null,'',loadedURL)
+})
 if(!names[i]){
  const day=new Date().toDateString()
  const seed=[...day].reduce((a,c)=>a+c.charCodeAt(0),0)
@@ -140,10 +145,29 @@ if(t==='down')cv.setPointerCapture(e.pointerId)
 let r=cv.getBoundingClientRect()
 events[t]?.({touches:[{clientX:e.clientX-r.left,clientY:e.clientY-r.top}]})
 })
+// 页面内返回/切换先重试保存，失败须由玩家决定；重载使用浏览器原生保护。
+let pendingSave=false,retrySave=()=>true
+function flushSave(){return !pendingSave||retrySave()===true}
+function beforeUnload(e){
+ if(approvedNavigation||flushSave())return
+ e.preventDefault();e.returnValue=''
+}
+canLeave=()=>flushSave()||confirm('本局最新操作尚未保存，离开会丢失这些操作。已保存的旧进度会保留。\n取消可留在本页，释放其他存储空间后点“重试”；请勿清除本站数据。\n仍然离开？')
+back.addEventListener('click',e=>{
+ e.preventDefault()
+ if(canLeave()){approvedNavigation=true;location.hash=''}
+})
 let timer
 function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);timer=setTimeout(()=>msg.hidden=true,2400)}
 window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio,safeArea:{bottom:height-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0)}}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
 getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
+setSaveState:(pending,retry)=>{
+ retrySave=retry
+ if(pending===pendingSave)return
+ pendingSave=pending
+ if(pending)addEventListener('beforeunload',beforeUnload)
+ else removeEventListener('beforeunload',beforeUnload)
+},
 onTouchStart:f=>events.down=f,onTouchMove:f=>events.move=f,onTouchEnd:f=>events.up=f,onTouchCancel:f=>events.cancel=f,
 onShow:f=>events.show=f,onHide:f=>events.hide=f,onWindowResize:f=>events.resize=f,vibrateShort:()=>navigator.vibrate&&navigator.vibrate(18),reportEvent:()=>{},createOffscreenCanvas:()=>document.createElement('canvas'),getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),shareAppMessage:({title,query})=>{const target=new URL(location.href);target.search=query||''
  const online=/^https?:$/.test(target.protocol)
