@@ -1,7 +1,7 @@
 const title = "如果那天"
 const accent = '#ffb986',
     intro = '一张车票，两种人生。\n今夜，把日记递给另一个你。',
-    help = '第三至第五站可打开旧物来信：每局旧物不同，修复花2至3积蓄，或转让得2至3。第八站起，修好的旧物可共用（自由−2、亲密+3，往后实际用到旧物的选择可再得亲密）或转让得6至8积蓄，来信写明本局价钱。旧物跟着人物换页；不处理也能写完人生。\n日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。点任一张照片可翻读因果边注：只展示已发生的后果，未写的旧事留一个站点。\n三项数值是积蓄、亲密和自由，左右对照着涨落。按钮右侧是两页净变化（蓄、亲、自）。积蓄不够用自由补，结算后亲密不足 2 再扣 1 自由。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
+    help = '第三至第五站可打开旧物来信：每局旧物不同，修复花2至3积蓄，或转让得2至3。第八站起，修好的旧物可共用（自由−2、亲密+3，往后实际用到旧物的选择可再得亲密）或转让得6至8积蓄，来信写明本局价钱。旧物跟着人物换页；不处理也能写完人生。\n日记体双线人生：每道岔路你做一次选择，另一个你会走相反方向，两条人生在左右两页同时展开。点任一页可翻读因果边注，点「逐站图册」对照两人每一站留下的实物与文字：只展示已发生的后果，未写的旧事留一个站点。\n三项数值是积蓄、亲密和自由，左右对照着涨落。按钮右侧是两页净变化（蓄、亲、自）。积蓄不够用自由补，结算后亲密不足 2 再扣 1 自由。在第六站和第十站，可以交换两条人生——把日记递给另一个你。\n第四或第七站可寄一次信物，选路时花 2 自由。第十站拆开回信可换题，也可合上。寄信人选第一项、收信人选第二项就是两人赴约；最后两页亲密都达 10，便能共写结局。结局由各自最深的牵挂决定，记录里保留两个人的日记。通关后点「再来一局」，可回到第六或第十站，重选要不要交换。'
 // —— 双线日记文案：每站题面（日记体）+ 选项 + 选项后果短文 ——
 const years = [
     [17, '十七岁。校报只剩最后一版，编辑在等我。', '把我的小说登上去', '替同桌登寻人启事', [0, 0, 3],
@@ -315,6 +315,177 @@ function destiny(a,p){
  return [name,endingNotes[name]]
 }
 
+// —— 双人生实物日记：只投影已落笔的事实，不重放随机，不写存档。 ——
+const diaryMotifs = [
+    [['news','news'],['case','recipe'],['case','work'],['home','letter'],['key','plan'],['key','book'],['photo','work'],['roof','case'],['book','photo'],['school','work'],['map','letter'],['table','boat']],
+    [['letter','letter'],['map','work'],['map','map'],['boat','work'],['lamp','map'],['boat','book'],['whale','whale'],['lamp','work'],['letter','book'],['boat','boat'],['boat','stars'],['book','letter']]
+]
+const diaryEchoMotifs = [
+    {3:[['book','book'],['photo','work']],6:[['letter','plan'],['recipe','recipe']],8:[['news','work'],['painting','painting']],10:[['photo','key'],['letter','book']],11:[['school','roof'],['tree','case']]},
+    {3:[['letter','news'],['map','letter']],6:[['whale','boat'],['map','map']],8:[['box','photo'],['school','stars']],10:[['lamp','lamp'],['radio','radio']],11:[['school','whale'],['lamp','map']]}
+]
+function diaryEntry(path,i) {
+    const k=path?.[i],book=+!!S.island,base=(book?island:years)[i]
+    if(i>=S.i || !base || (k!==0&&k!==1)) return null
+    const use=promiseReceipt(path,i),echo=echoes[book][i]
+    let action=base[k+2],motif=diaryMotifs[book][i][k],from=null
+    if(i===9&&S.letter?.open) {
+        if(path[S.letter.source]==null)return {i,age:base[0],action:'回信的字迹已淡去',receipt:'旧档没有留下寄信人的原始选择。',motif:'blank',variant:k,from:null}
+        action=reply(path,base[0])[k+2];motif='letter';from=S.letter.source
+    } else if(echo&&path[echo[0]]!=null) {
+        const prior=path[echo[0]]
+        action=echo[1+prior][1+k];motif=diaryEchoMotifs[book][i][prior][k];from=echo[0]
+    }
+    if(use){action=use.action;motif=book?'boat':'photo'}
+    return {i,age:base[0],action,receipt:entryAt(path,i),motif,variant:k,from,oldItemUse:!!use}
+}
+function diaryFacts(side) {
+    const path=side?oppositePath():S.path||[],entries=[]
+    for(let i=0;i<Math.min(S.i||0,12);i++){const e=diaryEntry(path,i);if(e)entries.push(e)}
+    const owner=S.promise&&path[0]!=null&&path[0]===S.promise.owner
+    const item=owner?{name:promiseObject(),stage:S.promise.stage,present:S.promise.stage!=='sold'}:null
+    const letter=S.letter&&path[S.letter.source]!=null?{name:gift(S.letter)[0],sender:path[S.letter.source]===S.letter.choice,
+        open:!!S.letter.open,settled:S.i>9,joined:S.i>9&&!!S.letter.joined,source:S.letter.source}:null
+    return {entries,item,letter}
+}
+// 卷末插画须同时有已保存结局和这页实际路径；不由标题猜出旧物所有权。
+function diaryFinale(side) {
+    if(!S.end)return null
+    const name=side?(S.end[1].match(/另一页《([^》]+)》/)||[])[1]:S.end[0]
+    const path=side?oppositePath():S.path||[],facts=diaryFacts(side)
+    const routes=S.island?[
+        ['鲸群守望者',[2,6,11],'001','whale'],['海上的学校',[5,8,11],'100','school'],
+        ['两座灯塔',[0,7,10],'100','lamp'],['父亲的航线',[2,7,10],'110','map']
+    ]:[
+        ['校报最后一版',[0,3,6],'000','news'],['一张全家福',[0,3,10],'100','photo'],
+        ['屋檐下的夜校',[2,7,11],'100','school'],['无名畅销书',[0,5,10],'001','book']
+    ]
+    const route=routes.find(([n,keys,bits])=>n===name&&keys.map(i=>path[i]??'-').join('')===bits)
+    const joined=['合订的日记','海峡两封信'].includes(name)&&facts.letter?.joined
+    return {name:name||'另一页结局未留存',motif:joined?'letter':route?.[3]||'book',
+        evidence:joined?[facts.letter.source,9]:route?.[1]||[],joined}
+}
+// 照片/剪报是所选事件的插画，不当作背包库存；只有旧物标签声称当前所有权。
+function diaryObject(motif,x,y,s=1,variant=0,stage='') {
+    c.save();c.translate(x,y);c.scale(s,s)
+    const black='#34434b',blue='#60828d',red='#a1503e',paper='#f6eddb',gold='#b69157'
+    const stroke=(pts,col=black,w=1.2)=>{c.beginPath();pts.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.stroke()}
+    const sheet=(x,y,w,h)=>{box(x+3,y+4,w,h,'rgba(55,38,27,.14)',1);box(x,y,w,h,paper,1)}
+    const textLines=(x,y,w,n=4)=>{for(let i=0;i<n;i++)line(x,y+i*5,x+w-(i%3)*5,y+i*5,'#b0a18b',.8)}
+    const photo=(x,y,v)=>{sheet(x,y,56,47);box(x+4,y+4,48,31,v?'#6e8993':'#c6997b');poly([x+4,y+35,x+18,y+14,x+34,y+35],v?'#3c5966':'#8e6b58');dot(x+39,y+12,5,'#eddbaf');for(let j=0;j<(v?2:3);j++){dot(x+17+j*10,y+23,3,'#3c4449');line(x+17+j*10,y+27,x+17+j*10,y+33,'#3c4449',4)}}
+    const boat=()=>{poly([-43,10,44,10,31,29,-28,27],blue);line(-43,10,44,10,black,2);line(-24,18,30,20,'#e5c99a',2);line(-4,9,-4,-35,black,2);poly([-1,-34,-1,6,29,6],paper);line(-45,36,45,36,'#88a2a5',1);line(-25,41,29,41,'#bac9c4',1)}
+    const house=()=>{box(-35,-11,70,43,'#dfc9aa');poly([-43,-11,0,-38,43,-11],red);for(let i=0;i<5;i++)line(-31+i*12,-6,-22+i*10,-16,'#ad7864',1);box(-6,9,14,23,black);for(const xx of [-24,20]){box(xx,-1,12,13,paper);line(xx+6,-1,xx+6,12,gold,1)}}
+    if(motif==='camera') {
+        ell(0,36,48,5,'rgba(55,38,27,.12)');stroke([[-36,-14],[-47,-30],[-58,-16],[-53,25],[-36,26]],red,3)
+        box(-39,-19,78,49,black,6);box(-37,-10,74,34,'#69584b',2);box(-29,-28,25,11,black,2);box(13,-25,15,6,gold,2)
+        dot(1,6,23,'#c1ab83');dot(1,6,19,black);dot(1,6,13,'#6f94a1');dot(1,6,8,'#23353b');dot(-3,1,4,'#abc5c9')
+        box(-31,-14,12,6,'#d8c4a0',1);for(let i=0;i<5;i++)line(28,-7+i*5,34,-7+i*5,'#998976',1)
+        if(stage==='offer'){stroke([[-9,-6],[1,4],[-1,11],[9,19]],paper,1.4);line(32,38,51,18,gold,3);dot(52,17,4,gold)}
+        if(stage==='shared'){photo(24,9,variant);box(29,47,24,6,'#d4c4a2')}
+    } else if(motif==='boat')boat()
+    else if(motif==='news'){
+        c.rotate(-.065);sheet(-43,-34,86,75);line(-36,-20,36,-20,black,1.8);label(variant?'寻 人 启 事':'校 报 · 小 说',0,-26,8,black,'center',74,true)
+        if(variant){box(-32,-13,24,29,'#baac90');dot(-20,-5,5,black);box(-27,2,14,11,black,3);textLines(1,-10,31,5)}else{line(-33,-12,33,-12,red,2);textLines(-33,-4,29,7);textLines(6,-4,28,7)}
+        line(-32,30,31,30,gold,.8);box(-26,-39,29,8,'rgba(192,155,97,.45)',1)
+    } else if(motif==='photo'){c.rotate(.08);photo(-37,-24,variant);c.rotate(-.19);photo(-2,-11,1-variant)}
+    else if(['book','recipe','plan','map'].includes(motif)){
+        c.rotate(-.07);box(-47,-34,94,73,red,3);sheet(-42,-30,42,64);sheet(1,-30,42,64);line(0,-29,0,34,'#cab599',2)
+        if(motif==='map'){stroke([[-36,11],[-20,-13],[-8,4],[10,-17],[31,-5]],blue,2);stroke([[-32,-19],[-10,-3],[4,22],[27,14]],gold,1.2);dot(27,14,4,red);line(25,-26,25,-14,black,1);line(20,-20,30,-20,black,1)}
+        else if(motif==='plan'){for(let row=0;row<4;row++){box(-35,-20+12*row,4,4,'#8caa9b');line(-27,-18+12*row,-7,-18+12*row,black,.8)}textLines(8,-19,26,8)}
+        else {textLines(-35,-20,28,9);textLines(8,-20,26,9);if(motif==='recipe'){ell(24,15,11,8,'#c8b38e');stroke([[15,14],[22,5],[29,14]],red,1.5)}else{box(26,-34,6,25,blue);poly([26,-9,32,-9,29,-14],paper)}}
+        line(45,-25,55,30,black,3);line(53,23,55,30,gold,3)
+    } else if(motif==='letter'){
+        c.rotate(-.06);sheet(-38,-35,64,54);textLines(-30,-25,47,5);box(-45,-2,90,45,'#e1ccaa',2);poly([-45,-2,0,27,45,-2],paper);stroke([[-45,43],[-13,18],[0,27],[14,18],[45,43]],gold,.8);dot(0,20,7,red);line(-3,20,3,20,'#d9b180',1)
+        if(stage==='joined'){line(17,35,34,29,blue,1.4);line(13,38,31,35,red,1.4)}
+    } else if(['home','roof','school'].includes(motif)){
+        house();if(motif==='roof'){for(let j=0;j<5;j++)line(-30+j*15,-10,-20+j*10,-25,'#663c35',1)}
+        if(motif==='school'){box(-19,-5,37,19,black);line(-13,1,12,1,paper,1);line(-13,7,5,7,paper,.7);box(-50,32,100,6,'#9d7857')}
+    } else if(motif==='key'){
+        sheet(-31,-31,63,70);label('留下的钥匙',0,-19,8,black,'center',52);c.rotate(.6);dot(-11,-4,14,gold);dot(-11,-4,7,paper);line(0,-4,36,-4,gold,7);line(22,-4,22,9,gold,5);line(33,-4,33,6,gold,5)
+    } else if(motif==='case'){
+        box(-40,-22,80,56,'#9c7558',5);stroke([[-14,-22],[-14,-33],[14,-33],[14,-22]],black,3);for(const xx of [-24,24])box(xx-3,-22,6,56,'#654f43');box(-7,-1,14,10,gold,2);sheet(27,9,20,28);line(30,5,36,11,gold,1);label('远方',37,26,7,black)
+    } else if(motif==='work'||motif==='painting'){
+        box(-47,20,94,7,'#9b7659',2);line(-37,27,-41,44,black,4);line(37,27,41,44,black,4)
+        sheet(-24,-29,49,48);if(motif==='painting'){poly([-19,8,0,-18,19,8],blue);box(-19,3,38,10,'#c7ae7a');line(0,-37,0,21,gold,2)}else{textLines(-16,-19,33,6);box(-44,-4,16,21,blue,2);for(let i=0;i<3;i++)line(-41+i*4,-3,-44+i*6,-22,red,2)}
+    } else if(motif==='table'){
+        ell(0,5,49,24,'#b28462');for(let j=0;j<5;j++){const xx=-33+j*16;dot(xx,4+(j%2)*9,6,paper);dot(xx,4+(j%2)*9,3,'#8b9c76')}line(-33,24,-38,43,black,3);line(33,24,38,43,black,3)
+    } else if(motif==='lamp'){
+        box(-12,-38,24,11,black);poly([-12,-27,12,-27,22,35,-22,35],paper);box(-11,-27,22,15,gold);line(0,-44,0,-38,black,2);for(let i=0;i<3;i++)line(-16-i*2,-6+i*12,16+i*2,-6+i*12,red,3);poly([-12,-24,-50,-11,-12,-14],'rgba(192,157,80,.3)')
+    } else if(motif==='whale'){
+        ell(0,0,42,18,blue);poly([32,0,55,-21,48,3,57,15,31,8],blue);dot(-24,-3,2,black);stroke([[-22,9],[-12,12],[1,12]],paper,1);stroke([[-17,-19],[-20,-35],[-29,-39]],blue,2);stroke([[-17,-19],[-12,-36],[-3,-40]],blue,2);line(-48,31,46,31,'#a9bcb9',1)
+    } else if(motif==='stars'){
+        sheet(-43,-35,86,76);const pts=[[-29,-9],[-8,-21],[10,3],[30,-16],[14,26]];stroke(pts,blue,1);pts.forEach(([x,y])=>{dot(x,y,3,gold);line(x-5,y,x+5,y,gold,.7);line(x,y-5,x,y+5,gold,.7)})
+    } else if(motif==='radio'){
+        box(-43,-28,86,63,'#946f50',5);box(-34,-17,43,41,black,3);for(let j=0;j<6;j++)line(-30,-11+j*6,4,-11+j*6,'#7e8174',1);dot(25,11,10,gold);dot(25,11,5,black);box(15,-17,24,9,paper,1);line(-29,-28,-9,-49,black,2)
+    } else if(motif==='box'){
+        box(-42,-18,84,53,'#a58059',2);poly([-42,-18,-29,-35,40,-35,42,-18],'#c5a16e');line(-42,-16,42,-16,black,1);box(-7,-16,14,20,gold,2);dot(0,-8,2,black)
+    } else if(motif==='tree'){
+        line(0,34,0,-16,'#7a6150',7);line(0,0,-23,-15,'#7a6150',4);ell(-13,-16,25,20,'#739080');ell(18,-21,25,22,'#8ca08b');box(-40,29,70,5,gold,2);line(-33,34,-33,43,black,2);line(23,34,23,43,black,2)
+    } else {
+        sheet(-37,-35,74,76);textLines(-27,-11,53,6);line(27,-18,40,33,blue,3);label('未落笔',0,-22,10,'#aa9b84','center',61)
+    }
+    c.restore()
+}
+function diaryWrap(text,x,y,w,size=13,color='#57483d',lines=2,leading=17) {
+    wrap(text,w,size).slice(0,lines).forEach((s,i)=>label(s,x,y+i*leading,size,color,'left',w))
+}
+function drawDiaryBook(y,h,mode='play') {
+    const home=mode==='home',ending=mode==='result',paper='#efe1c7'
+    box(0,y,360,h,'#59473b');box(7,y+6,346,h-9,'#2f3c43',9);box(12,y+5,336,h-12,paper,5)
+    for(let i=0;i<50;i++){const xx=19+(i*83)%320,yy=y+13+(i*47)%(h-28);line(xx,yy,xx+2,yy+.4,'rgba(96,72,43,.10)',.7)}
+    box(177,y+6,7,h-13,'#cbb99c',2);line(180,y+7,180,y+h-8,'#f9efdc',1)
+    for(const side of [0,1]){
+        const x=21+side*171,facts=diaryFacts(side),entries=facts.entries
+        const finale=ending?diaryFinale(side):null
+        const picked=ending?(entries.find(e=>e.oldItemUse)||entries.find(e=>e.i===9&&facts.letter?.open)||entries.find(e=>e.i===6)||entries.at(-1)):entries.at(-1)
+        const col=side?'#4e6b7b':'#9a5745'
+        label(home?(side?'另一页':'你的这一页'):(side?'另一页 · 平行':'日记页')+(ending?' / 12':' / '+String((S.i||0)+1).padStart(2,'0')),x,y+19,11.5,col,'left',146,true)
+        line(x,y+28,x+145,y+28,'#c8b495',.8)
+        if(home){diaryObject('blank',x+73,y+82,.72,side);label('一行选择，写进两页',x+73,y+h-35,11.5,col,'center',148)}
+        else {
+            diaryObject(ending?finale.motif:picked?.motif||'blank',x+72,y+78,.78,ending?0:picked?.variant||0,finale?.joined?'joined':'')
+            label(ending?'卷末':picked?picked.age+'岁':'尚未落笔',x,y+117,11,col,'left',facts.item?40:145,true)
+            diaryWrap(ending?finale.name:picked?.action||'你会先写下哪一行？',x,y+133,144,12,'#4f463c',2,16)
+            if(facts.item){
+                const status={waiting:'修复后保留',shared:'共用中',sold:'已转让'}[facts.item.stage]||'旧约'
+                label(facts.item.name+' · '+status,x+145,y+117,10,col,'right',100,true)
+            }
+        }
+    }
+    if(ending){
+        const joined=S.letter?.joined&&Math.min(S.a[1],S.b[1])>=10
+        label(joined?'两页合订':'卷末留存',28,y+h-14,12,'#5c4938','left',138,true)
+        const f=diaryFacts(0)
+        label(f.letter?(f.letter.joined?'赴约 · ':'未赴约 · ')+f.letter.name:'两个结局，各自留痕',332,y+h-14,11.5,'#536777','right',154,true)
+    }
+}
+let albumRead=null
+function drawDiaryAlbum() {
+    const all=[diaryFacts(0),diaryFacts(1)],last=Math.max(0,Math.min(11,(S.i||1)-1))
+    const i=clamp(albumRead.i,0,last),age=(S.island?island:years)[i][0]
+    box(12,61,336,499,'#ecdec3',10)
+    label('两个人，同一岁',28,88,20,'#4c3c32','left',240,true)
+    label('第'+(i+1)+'站 · '+age+'岁',332,112,13,'#7e4e3b','right',180,true)
+    label('每页只留已经写下的选择',28,112,12,'#76624c','left',215)
+    for(const side of [0,1]){
+        const x=25+side*169,e=all[side].entries.find(e=>e.i===i),col=side?'#506d7e':'#9b5845'
+        box(x,134,141,160,side?'#d6deda':'#e5cbb0',5)
+        label(side?'另一页人生':'这条人生',x+70,151,12,col,'center',130,true)
+        diaryObject(e?.motif||'blank',x+70,214,.9,e?.variant||0)
+        label(e?e.age+'岁 · 落笔':'旧档未留此页',x+70,278,12,col,'center',132,true)
+        diaryWrap(e?.action||'原始选择缺失，保留空页。',x,316,142,14,'#473c33',3,19)
+        diaryWrap(e?.receipt||'没有补写一段没经历过的事。',x,384,142,13,'#665441',5,18)
+        if(e?.from!=null)btn('回看第'+(e.from+1)+'站的选择 ›',484,()=>{albumRead.i=e.from},x,141,false,38)
+        if(e?.oldItemUse)label('旧物真实用途 · 亲密+1',x,544,11.5,col,'left',146,true)
+    }
+    // 选择时间，只翻已写页；不会触发分支、奖励或改写。
+    const move=d=>{albumRead.i=clamp(i+d,0,last)}
+    btn('上一站',565,()=>move(-1),18,98,false,43)
+    btn('下一站',565,()=>move(1),122,98,false,43)
+    btn('合上图册',565,()=>{albumRead=null},226,116,true,43)
+    label('改写人生仍在通关后的第六 / 第十站',180,628,12,dim,'center',334)
+}
+
 // —— 程序化绘制：双线分屏 / 人物剪影 / 记忆物 ——
 function ell(x, y, rx, ry, col) {
     c.save();
@@ -350,280 +521,24 @@ function statIcon(x, y, s, j) { // 钱币 / 心 / 飞鸟
         c.stroke()
     }
 }
-function figure(cx, groundY, age, a, side, hop, tilt, alpha) {
-    // 剪影随年龄变姿态：年轻挺拔步子大，年老佝偻拄杖、头发变白
-    let stoop = clamp((age - 40) / 30, 0, 1),
-        h = 98 - stoop * 20 - (age < 20 ? 5 : 0),
-        d = dom(a),
-        cloth = [
-            ['#c98a3d', '#c96a7a', '#3d8a8a'],
-            ['#8a7a5a', '#7a5a72', '#4a6e8c']
-        ][side][d],
-        hair = age < 35 ? '#2b2118' : age < 50 ? '#5a4632' : age < 60 ? '#9a8f85' : '#e8e2d8',
-        stride = Math.sin(T * (age < 40 ? 3.2 : 1.7) + side * 2.1) * (age < 40 ? 11 : 5),
-        hipY = groundY - h * .48,
-        shY = groundY - h * .82 + stoop * 7,
-        lean = stoop * 13 + (tilt || 0),
-        shX = cx + lean,
-        headY = shY - h * .17;
-    c.save();
-    c.globalAlpha = alpha == null ? 1 : alpha;
-    ell(cx, groundY + 4, 30, 6, 'rgba(0,0,0,.35)');
-    // 腿
-    line(cx, hipY, cx + stride, groundY, '#2e2a3a', 7);
-    line(cx, hipY, cx - stride, groundY, '#3a3648', 7);
-    // 躯干（衣色随主导属性）
-    poly([cx - 13, hipY + 4, cx + 13, hipY + 4, shX + 11, shY, shX - 11, shY], cloth);
-    // 手臂姿态随主导属性：积蓄抱箱 / 亲密挥手 / 自由张开
-    let wave = Math.sin(T * 4 + side) * 5;
-    if (d === 0) {
-        line(shX - 9, shY + 6, cx - 8, hipY - 8, cloth, 6);
-        line(shX + 9, shY + 6, cx + 10, hipY - 8, cloth, 6);
-        box(cx - 13, hipY - 20, 26, 17, '#8a5a33', 3);
-        line(cx - 13, hipY - 12, cx + 13, hipY - 12, '#6e4525', 2.4)
-    } else if (d === 1) {
-        line(shX - 9, shY + 6, cx - 20, hipY - 4, cloth, 6);
-        line(shX + 9, shY + 6, shX + 22, shY - 16 + wave, cloth, 6);
-        dot(shX + 23, shY - 18 + wave, 4.6, '#f6cfa5');
-        statIcon(cx - 22, hipY - 12, 7, 1)
-    } else {
-        line(shX - 9, shY + 6, shX - 27, shY - 13 + wave * .5, cloth, 6);
-        line(shX + 9, shY + 6, shX + 27, shY - 13 - wave * .5, cloth, 6);
-        dot(shX - 28, shY - 14 + wave * .5, 4.4, '#f6cfa5');
-        dot(shX + 28, shY - 14 - wave * .5, 4.4, '#f6cfa5')
-    }
-    // 头 + 发（年龄变白、老了盘髻）
-    dot(shX, headY, h * .125, '#f6cfa5');
-    c.beginPath();
-    c.arc(shX, headY, h * .125, Math.PI, 0);
-    c.fillStyle = hair;
-    c.fill();
-    box(shX - h * .125, headY - h * .035, h * .25, h * .045, hair, 3);
-    if (age >= 57) dot(shX - h * .13, headY - h * .06, h * .055, hair);
-    dot(shX + (side ? -1 : 1) * h * .05, headY + h * .03, 1.7, '#2e2a3a');
-    if (age >= 57) line(cx + 24, hipY + 2, cx + 28, groundY, '#8a6a44', 3.4); // 拐杖
-    if (age < 23) box(cx - 20, shY + 8, 13, 20, side ? '#5a6e8c' : '#a95343', 3); // 书包
-    c.restore()
-}
-function halfScene(x, w, a, side, age) {
-    // 背景色温随主导属性：积蓄金 / 亲密玫瑰 / 自由青；右页更冷
-    let d = dom(a),
-        skies = side ? [
-            ['#4a4038', '#2c2838'],
-            ['#4a3444', '#2c2438'],
-            ['#2e4450', '#22243a']
-        ] : [
-            ['#8a5f30', '#4a3040'],
-            ['#8a4a58', '#46304a'],
-            ['#2e6e72', '#2a3050']
-        ],
-        g = c.createLinearGradient(0, 57, 0, 247);
-    g.addColorStop(0, skies[d][0]);
-    g.addColorStop(1, skies[d][1]);
-    box(x, 57, w, 190, g);
-    // 日记纸横线
-    c.globalAlpha = .13;
-    for (let y = 84; y < 240; y += 22) line(x + 8, y, x + w - 8, y, ink, 1);
-    c.globalAlpha = 1;
-    // 日月随年龄划过天际
-    let t = clamp((age - 16) / 54, 0, 1),
-        sx = x + 24 + t * (w - 48),
-        sy = 112 - Math.sin(t * Math.PI) * 34;
-    c.globalAlpha = .4;
-    dot(sx, sy, 21, side ? '#cfd8ec' : '#ffd97a');
-    c.globalAlpha = 1;
-    dot(sx, sy, 13, side ? '#e8ecf5' : '#ffe9a8');
-    if (side) {
-        dot(sx - 5, sy - 4, 11, skies[d][0])
-    }
-    // 远景随主导属性
-    if (d === 0) { // 屋顶天际线
-        for (let k = 0; k < 4; k++) {
-            let hx = x + 16 + k * 40,
-                hh = 34 + (k * 29 % 26);
-            box(hx, 232 - hh, 32, hh, 'rgba(20,18,32,.55)');
-            for (let j = 0; j < 3; j++) box(hx + 6 + (j % 2) * 13, 240 - hh + j * 12, 6, 7, 'rgba(255,217,122,.85)')
-        }
-    } else if (d === 1) { // 小屋与灯火
-        house(x + w / 2 - 44, 234, 24, side ? '#5a4a6e' : '#a95343');
-        tree(x + w - 26, 236, 30, side ? '#4a5a6e' : '#c17753');
-        for (let k = 0; k < 6; k++) {
-            c.globalAlpha = .5 + .4 * Math.sin(T * 2.6 + k * 1.8);
-            dot(x + 18 + k * 26, 196 + (k * 17 % 26), 2.2, '#ffd97a')
-        }
-        c.globalAlpha = 1
-    } else { // 山海与飞鸟
-        poly([x, 234, x + 52, 176, x + 104, 234], 'rgba(24,40,52,.6)');
-        poly([x + 62, 234, x + 122, 164, x + w, 234], 'rgba(18,32,46,.55)');
-        for (let k = 0; k < 4; k++) statIcon(x + 30 + k * 38 + Math.sin(T * 1.4 + k) * 5, 96 + (k % 2) * 22, 8, 2);
-        c.strokeStyle = 'rgba(160,225,215,.6)';
-        c.lineWidth = 2;
-        for (let r = 0; r < 2; r++) {
-            c.beginPath();
-            for (let px = 0; px <= w - 16; px += 8) {
-                let py = 226 + r * 9 + Math.sin(px * .16 + T * 3 + r) * 2.4;
-                px === 0 ? c.moveTo(x + 8 + px, py) : c.lineTo(x + 8 + px, py)
-            }
-            c.stroke()
-        }
-    }
-    ell(x + w / 2, 252, w * .62, 30, side ? 'rgba(16,16,30,.65)' : 'rgba(40,26,24,.6)');
-
-}
-function memoryIcon(x, y, i) {
-    // 回响记忆物：信 / 照片 / 船票 / 书，悬在书脊上发光
-    let bob = Math.sin(T * 2.2) * 3;
-    c.globalAlpha = .35 + .2 * Math.sin(T * 4);
-    dot(x, y + bob, 24, accent);
-    c.globalAlpha = 1;
-    dot(x, y + bob, 17, 'rgba(32,28,48,.92)');
-    if (i === 3) { // 信封
-        box(x - 11, y - 7 + bob, 22, 14, '#f3e9cf', 2);
-        poly([x - 11, y - 7 + bob, x + 11, y - 7 + bob, x, y + 2 + bob], '#e0cfa8');
-        dot(x, y + 3 + bob, 3, '#c94a3a')
-    } else if (i === 6) { // 照片
-        box(x - 9, y - 11 + bob, 18, 22, '#f3e9cf', 2);
-        dot(x - 3, y - 4 + bob, 3.4, '#e8b64c');
-        poly([x - 7, y + 7 + bob, x, y - 1 + bob, x + 7, y + 7 + bob], '#7ab8d9')
-    } else if (i === 8) { // 书
-        box(x - 10, y - 8 + bob, 20, 16, '#a95343', 2);
-        box(x - 7, y - 5 + bob, 14, 10, '#f3e9cf', 1);
-        line(x, y - 5 + bob, x, y + 5 + bob, '#c9b98a', 2)
-    } else { // 船票
-        box(x - 12, y - 7 + bob, 24, 14, '#ffe9b8', 2);
-        line(x + 4, y - 7 + bob, x + 4, y + 7 + bob, '#c9a45e', 2);
-        statIcon(x - 4, y + bob, 5, 2)
-    }
-    for (let k = 0; k < 5; k++) {
-        let a = T * 1.8 + k * 1.26;
-        c.globalAlpha = .6 + .4 * Math.sin(T * 5 + k);
-        dot(x + Math.cos(a) * 21, y + bob + Math.sin(a) * 21, 1.8, accent)
-    }
-    c.globalAlpha = 1
-}
-// 书纸上是并排装裱的两张旧相片；两页进度与信物章都可用路径直接回读。
-function paperCover() {
-    const paper = c.createLinearGradient(10,58,350,242)
-    paper.addColorStop(0,'#e4c7a3')
-    paper.addColorStop(.43,'#f1dfbd')
-    paper.addColorStop(.51,'#a38c7c')
-    paper.addColorStop(.56,'#d7ccbe')
-    paper.addColorStop(1,'#e7dfca')
-    box(8,57,344,191,'#533c36',9)
-    box(11,58,338,185,paper,7)
-    for (let j=0;j<4;j++) {
-        line(14,239+j,173,238+j,'rgba(103,75,55,.44)',.7)
-        line(187,238+j,346,239+j,'rgba(97,81,66,.44)',.7)
-    }
-    for (let j=0;j<88;j++) {
-        const x=16+(j*83)%327,y=61+(j*137)%171
-        line(x,y,x+2+(j%3),y+.3,'rgba(102,67,38,.17)',.7)
-    }
-}
-function pageStamp(q) {
-    const [left,right] = S.island ? ['守塔日记页','另一页 · 海上'] : ['日记页','另一页 · 平行']
-    const n = String(S.i+1).padStart(2,'0')
-    label(left+' / '+n,23,71,12,'#4d332b','left',130,true)
-    label(right+' / '+n,337,71,12,'#343748','right',130,true)
-    const saved = S.letter ? gift(S.letter)[0] : ''
-    let note = q.sender!=null ? '拆封 · '+saved : S.post && envelope() ? '待寄 · '+gift(envelope())[0] :
-        S.swap===S.i && S.i>0 ? '交换日记 · 两页易手' : q.memory ? '回响 · 旧事重现' :
-        S.island ? '守塔人的笔记' : '两个人，各写一页'
-    label(q[0]+' 岁',30,227,12,'#5e3f31','left',72,true)
-    label(note,330,227,12,q.memory||S.post?'#8b392f':'#485066','right',234,true)
-    for (let j=0;j<12;j++) {
-        const y=88+j*10.6
-        box(178,y,4,j===S.i?7:3,j<=S.i?'#884736':'rgba(60,35,35,.20)',2)
-    }
-}
-function diaryTicket(x,y,w,caption,serial) {
-    box(x+2,y+4,w,40,'rgba(7,6,14,.52)',6)
-    box(x,y,w,40,'#ecdbb2',5)
-    dot(x,y+20,4,'#503733');dot(x+w,y+20,4,'#503733')
-    for (let j=0;j<5;j++) line(x+w-25,y+5+7*j,x+w-25,y+9+7*j,'#a28b67',1)
-    label(caption,x+8,y+15,13,'#57382d','left',w-35,true)
-    label(serial,x+8,y+30,9.5,'#6c5543','left',w-35)
-}
 function paintGameArt(part, r) {
-    if (part==='resultBody') {
-        box(r.x,r.y+1,r.w,r.h-14,'#30253a',14)
-        for (let j=0;j<6;j++) line(22,288+j*23,338,288+j*23,'rgba(214,171,164,.09)',.8)
-        line(22,266,22,444,'#ab7960',2)
+    if(part==='resultBody') {
+        box(r.x,r.y+1,r.w,r.h-14,'#302a35',14)
+        line(23,265,23,445,'#ad8363',2)
         return true
     }
-    if (part!=='home' && part!=='result') return
-    const y = r.y+r.h-(part==='home'?69:47)
-    if (part==='home') {
-        diaryTicket(22,y,118,'单程车票','一张车票 / 两条岔路')
-        diaryTicket(220,y+7,118,'旧日笔记','两篇人生 / 十二站')
-    } else {
-        const joined=S.letter?.joined&&Math.min(S.a[1],S.b[1])>=10
-        diaryTicket(24,y,138,joined?'两页合订':'卷末留存','这条人生 / 第十二站')
-        diaryTicket(198,y,138,joined?'另一页已签名':'另一页留存','另一个你 / 第十二站')
-        line(166,y+20,194,y+20,'#e6c9a3',1.3)
-    }
+    if(part!=='home'&&part!=='result')return
+    drawDiaryBook(r.y,r.h,part)
     return true
 }
-
-function pageFigure(...args) {
-    // 画框缩短后保留人物比例，照片和底景依旧共用同一个裁剪面。
-    c.save()
-    c.translate(0,args[1])
-    c.scale(1,1/.70)
-    args[1]=0
-    figure(...args)
-    c.restore()
-}
 function drawScene(q) {
-    paperCover()
-    c.save()
-    c.beginPath()
-    c.rect(18,82,154,132)
-    c.rect(188,82,154,132)
-    c.clip()
-    c.translate(0,42)
-    c.scale(1,.70)
-    c.globalAlpha = .98;
-    halfScene(8, 172, S.a, 0, q[0]);
-    halfScene(180, 172, S.b, 1, q[0]);
-    c.globalAlpha = 1;
-    let cp = anim('choice', 1300), swapping = swapFrom && anim('swapFx', 950) < 1;
-    // 人物：平时各站一页；交换时旋转互换位置
-    if (swapping) {
-        let p = easeOut(anim('swapFx', 950)),
-            ang = p * Math.PI,
-            dx = Math.cos(ang) * 86,
-            dy = -Math.sin(ang) * 34;
-        if (p > .5 && !swapBurst) {
-            swapBurst = true;
-            burst(180, 150, accent, 24)
-        }
-        // 翻页
-        flipCard(120, 70, 120, 164, p, 'rgba(255,249,236,.14)');
-        pageFigure(180 - dx, 232 + dy, q[0], swapFrom[0], 0, 0, Math.sin(ang) * 16, 1);
-        pageFigure(180 + dx, 232 - dy, q[0], swapFrom[1], 1, 0, -Math.sin(ang) * 16, 1);
-
-    } else {
-        // 选项表示方向而非书页；两页同时向前走。
-        const hop = lastChoice >= 0 && cp < 1 ? Math.sin(cp * Math.PI) * 8 : 0
-        pageFigure(94, 232 - hop, q[0], S.a, 0, hop, 0, 1);
-        pageFigure(266, 232 - hop, q[0], S.b, 1, hop, 0, 1)
-    }
-    c.restore();
-    if (q.memory) {
-        c.save()
-        c.translate(322,99)
-        c.scale(.52,.52)
-        memoryIcon(0,0,S.i)
-        c.restore()
-    }
-    pageStamp(q)
-    for(let side=0;side<2;side++){
-        const x=17+side*171
-        hit(x,58,155,156,()=>{marginRead={run:S,side}})
-        box(x+4,84,49,18,'rgba(26,23,39,.84)',6)
-        label('边注 ›',x+28,93,11,'#ffeccc','center',45,true)
-    }
+    drawDiaryBook(57,190)
+    // 保留边注的直接入口，逐站图册是同一本日记的另一种读法。
+    for(let side=0;side<2;side++)hit(17+side*171,58,155,156,()=>{marginRead={run:S,side}})
+    label(q[0]+' 岁',24,227,11.5,'#6b4636','left',49,true)
+    const note=q.sender!=null?'拆封 · '+gift(S.letter)[0]:S.post&&envelope()?'待寄 · '+gift(envelope())[0]:S.swap===S.i&&S.i>0?'交换日记 · 两页易手':q.memory?'回响 · 旧事重现':'两个人，各写一页'
+    label(note,74,227,11.5,'#7b5341','left',168,true)
+    btn('逐站图册 ›',211,()=>{albumRead={run:S,i:Math.max(0,S.i-1)}},248,89,false,30)
 }
 // 两条线数值条对照（动画过渡）
 function drawBars() {
@@ -744,8 +659,8 @@ function choosePromise(k) {
 function drawPromise() {
     const stage=promiseStage(), obj=promiseObject(), owner=stage==='offer'?'a':promiseOwner(),terms=promiseTerms()
     box(16,72,328,548,'#ead9ba',14)
-    label('旧物来信 · '+obj,180,112,23,'#573b30','center',302,true)
-    label((owner==='a'?'收信人：这条人生':'收信人：另一页人生')+' · '+(terms.variant?'珍藏旧物':'寻常旧物'),180,149,14,'#755548')
+    label('旧物来信 · '+obj,180,104,23,'#573b30','center',302,true)
+    label((owner==='a'?'收信人：这条人生':'收信人：另一页人生')+' · '+(terms.variant?'珍藏旧物':'寻常旧物'),180,135,14,'#755548')
     const story=stage==='offer' ? (S.island?'修船师傅退休了，船坞里留下一条漏水的小船。':'照相馆关门了，老师问你要不要留下那台旧相机。') :
         stage==='ready' ? (S.island?'当年修好的船还在。岛上的孩子想借它去另一岸上课。':'修好的相机还在。街坊想请你把空屋改成照相馆。') :
         stage==='waiting' ? '旧物修好了。第八站，另一封来信会接上这个约定。' :
@@ -753,15 +668,23 @@ function drawPromise() {
              ? '旧物有人共用了。第九、十一站可遇见实际用途，选带「旧约」的一项才额外得 1 亲密。'
              : '旧物有人共用了。此人往后选第一项，额外获得 1 亲密。') : '旧物已经转让。所得积蓄留在收信人的那页。'
     // 此页采用深底文字区，让通用 paragraph 的浅字保持对比。
-    box(30,180,300,218,'#543e39',12)
-    paragraph(story,211,266,16)
+    box(30,155,300,132,'#dcc7a6',9)
+    if(stage==='sold'){
+        box(124,180,112,68,'#d1bc9a',3)
+        line(130,186,230,242,'#9d8467',1.5);line(130,242,230,186,'#9d8467',1.5)
+        label('已经转让 · 旧物不再留在这页',180,270,13,'#694f3c','center',278,true)
+    }else {
+        diaryObject(S.island?'boat':'camera',180,214,1.15,0,stage)
+        label(stage==='offer'?'等你决定去留':stage==='shared'?'共用中 · 用途由之后的选择留下':'修复后保留 · 旧约尚未落笔',180,274,12,'#694f3c','center',278,true)
+    }
+    box(30,298,300,112,'#543e39',9)
+    paragraph(story,318,270,14)
     if(stage==='offer') {
-        paragraph('修复花 '+terms.cost+' 积蓄。第八站可再选共用或转让（积蓄+'+terms.sale+'）；现在转让得 '+terms.immediate+' 积蓄。',289,266,14)
+        paragraph('第八站：共用旧物，或转让得 '+terms.sale+' 积蓄。',397,274,11.5)
         btn('修好留下 · 积蓄 −'+terms.cost,436,()=>choosePromise(0))
         btn('现在转让 · 积蓄 +'+terms.immediate,491,()=>choosePromise(1))
     } else if(stage==='ready') {
-        paragraph('共用：自由 −2、亲密 +3，'+(S.promiseVersion===2?'此后「旧约」用途亲密再 +1。':'往后选第一项亲密再 +1。')+
-            '转让：积蓄 +'+terms.sale+'。都只影响收信人。',289,266,14)
+        label('共用：自由 −2 / 亲密 +3 · 转让：积蓄 +'+terms.sale,180,397,11.5,ink,'center',278)
         btn('留给大家共用 · 兑现旧约',436,()=>choosePromise(0))
         btn('交给收藏者 · 积蓄 +'+terms.sale,491,()=>choosePromise(1))
     }
@@ -889,7 +812,9 @@ function drawMargins() {
     box(14,63,332,505,'#dfcbb0',13)
     box(19,68,322,494,'#f1e2c7',9)
     box(177,70,4,490,'rgba(129,97,80,.16)',2)
-    label('两页的因果边注',180,86,20,'#52392e','center',310,true)
+    label('两页的因果边注',28,86,18,'#52392e','left',200,true)
+    label('逐站图册 ›',328,86,12,'#80533f','right',100,true)
+    hit(237,65,100,36,()=>{albumRead={run:S,i:Math.max(0,S.i-1)};marginRead=null})
     const choose = i => {marginRead.side=i}
     ;['这条人生','另一页人生'].forEach((name,i)=>{
         const x=28+164*i
@@ -914,6 +839,7 @@ function drawMargins() {
 }
 
 function play() {
+    if (albumRead?.run===S) return drawDiaryAlbum()
     if (promiseRead?.run===S) return drawPromise()
     if (marginRead?.run===S) return drawMargins()
     drawPromiseReceipt()
@@ -1270,21 +1196,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1655,7 +1602,13 @@ function render() {
     }
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save)
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
@@ -1740,6 +1693,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false

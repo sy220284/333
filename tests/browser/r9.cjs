@@ -346,7 +346,7 @@ async function relay(page,tag){
 const scenarios = {
  '你画的它活了':{test:craftRace},'万物有价':{test:craftAuction},
  '消失的第13层':{start:'交接巡馆',test:patrol},'未来的我正在求救':{start:'灯塔救援',test:rescue},
- '如果那天':{test:diary},'我死后成了祖宗':{test:family},'今天轮到你当神':{test:voyage},
+ '如果那天':{test:diary},'我死后成了祖宗':{test:family,rngSeed:0},'今天轮到你当神':{test:voyage},
  '全群只有一个正常人':{test:party},'借我一分钟':{test:relay},
  '谁偷了我的时间':{test:town,clock:true,seed:townFixture}
 }
@@ -359,6 +359,9 @@ async function run(browser,entry,viewport){
   for(const [title,scenario] of Object.entries(scenarios)){
    if(process.env.R9_GAMES&&!process.env.R9_GAMES.split(',').includes(title))continue
    if(scenario.clock)await page.clock.install()
+   // This commissioned-project journey needs spare capital after two natural heirs.
+   // Fix browser RNG, not game state; keep the >cost assertion and all touch decisions intact.
+   if(Number.isInteger(scenario.rngSeed))await page.addInitScript(({hash,seed})=>{if(location.hash!==hash)return;Math.random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296},{hash:'#'+(titles.indexOf(title)+1),seed:scenario.rngSeed})
    // Seed only this scenario's browser RNG; game state and the save are still created by touch.
    if(scenario.seed)await page.addInitScript(seed=>{Math.random=()=>seed/0x100000000},scenario.seed(viewport.width).seed)
    await page.goto('about:blank')
