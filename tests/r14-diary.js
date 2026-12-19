@@ -46,6 +46,9 @@ function album(){
 function endings(){
  const g=enterDiary();while(!g.s.end)g.tap(180,412)
  assert(g.has('卷末留存')||g.has('两页合订'))
+ assert.equal(g.read('typeof diaryFinale'),'function','ending artifacts follow saved outcome, not a selected old memory')
+ assert.equal(g.read('diaryFinale(0).name'),g.s.end[0]);assert.equal(g.read('diaryFinale(0).motif'),'news')
+ assert(g.has('校报最后一版'))
  assert(g.has('相机 · 共用中'),'finale shows actual object rather than a train-station cover')
  const s=copy(g.s);g.read("paintGameArt('result',{x:0,y:57,w:360,h:190})");assert.deepEqual(copy(g.s),s)
  const legacy=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/r10-story-legacy.json')))
@@ -71,5 +74,21 @@ function parity(){
   }
  }
 }
-const tests={facts,objects,album,endings,parity}
+function historyProjection(){
+ for(let seed=0;seed<16;seed++)for(const island of [false,true]){
+  const g=launch(title,{seed});g.tap(180,island?556:439);let expected=[[],[]]
+  for(let i=0;i<12;i++){
+   if(i===2){g.press('旧物来信');g.press(seed%3?'修好留下':'现在转让');if(g.read('promiseRead?.run===S'))g.press('收好来信')}
+   if([5,9].includes(i)&&seed%2){g.press('交换人生');expected.reverse()}
+   if(i===7&&g.s.promise?.stage==='waiting'){g.press('旧约待兑现');g.press('留给大家共用');if(g.read('promiseRead?.run===S'))g.press('收好来信')}
+   if(i===3&&seed%2)g.tap(180,532)
+   if(i===9&&g.s.letter)g.tap(180,580)
+   const k=(seed+i)%2,q=g.read('fork()'),other=g.read('fork(oppositePath())')
+   expected[0].push(q[k+2]);expected[1].push(other[3-k]);g.tap(180,412+55*k)
+   assert.equal(g.s.i,i+1)
+   for(const side of [0,1])assert.deepEqual(copy(g.read(`diaryFacts(${side}).entries.map(e=>e.action)`)),expected[side],`each drawn event was really offered and selected: ${seed}/${island}/${i}/${side}`)
+  }
+ }
+}
+const tests={facts,objects,album,endings,historyProjection,parity}
 if(require.main===module)for(const name of process.argv.slice(2).length?process.argv.slice(2):Object.keys(tests)){tests[name]();console.log('R14 diary: '+name+' passed')}

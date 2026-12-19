@@ -348,6 +348,23 @@ function diaryFacts(side) {
         open:!!S.letter.open,settled:S.i>9,joined:S.i>9&&!!S.letter.joined,source:S.letter.source}:null
     return {entries,item,letter}
 }
+// 卷末插画须同时有已保存结局和这页实际路径；不由标题猜出旧物所有权。
+function diaryFinale(side) {
+    if(!S.end)return null
+    const name=side?(S.end[1].match(/另一页《([^》]+)》/)||[])[1]:S.end[0]
+    const path=side?oppositePath():S.path||[],facts=diaryFacts(side)
+    const routes=S.island?[
+        ['鲸群守望者',[2,6,11],'001','whale'],['海上的学校',[5,8,11],'100','school'],
+        ['两座灯塔',[0,7,10],'100','lamp'],['父亲的航线',[2,7,10],'110','map']
+    ]:[
+        ['校报最后一版',[0,3,6],'000','news'],['一张全家福',[0,3,10],'100','photo'],
+        ['屋檐下的夜校',[2,7,11],'100','school'],['无名畅销书',[0,5,10],'001','book']
+    ]
+    const route=routes.find(([n,keys,bits])=>n===name&&keys.map(i=>path[i]??'-').join('')===bits)
+    const joined=['合订的日记','海峡两封信'].includes(name)&&facts.letter?.joined
+    return {name:name||'另一页结局未留存',motif:joined?'letter':route?.[3]||'book',
+        evidence:joined?[facts.letter.source,9]:route?.[1]||[],joined}
+}
 // 照片/剪报是所选事件的插画，不当作背包库存；只有旧物标签声称当前所有权。
 function diaryObject(motif,x,y,s=1,variant=0,stage='') {
     c.save();c.translate(x,y);c.scale(s,s)
@@ -419,15 +436,16 @@ function drawDiaryBook(y,h,mode='play') {
     box(177,y+6,7,h-13,'#cbb99c',2);line(180,y+7,180,y+h-8,'#f9efdc',1)
     for(const side of [0,1]){
         const x=21+side*171,facts=diaryFacts(side),entries=facts.entries
+        const finale=ending?diaryFinale(side):null
         const picked=ending?(entries.find(e=>e.oldItemUse)||entries.find(e=>e.i===9&&facts.letter?.open)||entries.find(e=>e.i===6)||entries.at(-1)):entries.at(-1)
         const col=side?'#4e6b7b':'#9a5745'
         label(home?(side?'另一页':'你的这一页'):(side?'另一页 · 平行':'日记页')+(ending?' / 12':' / '+String((S.i||0)+1).padStart(2,'0')),x,y+19,11.5,col,'left',146,true)
         line(x,y+28,x+145,y+28,'#c8b495',.8)
         if(home){diaryObject('blank',x+73,y+82,.72,side);label('一行选择，写进两页',x+73,y+h-35,11.5,col,'center',148)}
         else {
-            diaryObject(picked?.motif||'blank',x+72,y+78,.78,picked?.variant||0,facts.letter?.joined?'joined':'')
-            label(picked?picked.age+'岁':'尚未落笔',x,y+117,11,col,'left',facts.item?40:145,true)
-            diaryWrap(picked?.action||'你会先写下哪一行？',x,y+133,144,12,'#4f463c',2,16)
+            diaryObject(ending?finale.motif:picked?.motif||'blank',x+72,y+78,.78,ending?0:picked?.variant||0,finale?.joined?'joined':'')
+            label(ending?'卷末':picked?picked.age+'岁':'尚未落笔',x,y+117,11,col,'left',facts.item?40:145,true)
+            diaryWrap(ending?finale.name:picked?.action||'你会先写下哪一行？',x,y+133,144,12,'#4f463c',2,16)
             if(facts.item){
                 const status={waiting:'修复后保留',shared:'共用中',sold:'已转让'}[facts.item.stage]||'旧约'
                 label(facts.item.name+' · '+status,x+145,y+117,10,col,'right',100,true)

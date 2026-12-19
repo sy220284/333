@@ -110,7 +110,7 @@ async function contrasting(b,w,entry,first){
   const state=await saved(p);assert.equal(state.i,4)
   await tap(p,'逐站图册 ›');await matching(p,'两个人，同一岁');await shot(p,tag)
   const labels=await labs(p),actual=first?'替他拍下重逢':'陪妈妈重走那段路'
-  assert(labels.some(t=>t===actual));assert(!state.promise,'ordinary photo illustration must never become an owned old camera')
+  assert(labels.some(t=>t===actual));await tap(p,'回看第1站的选择 ›');await pause(p);assert((await labs(p)).some(t=>t==='第1站 · 17岁'));await shot(p,tag+'-source');assert(!state.promise,'ordinary photo illustration must never become an owned old camera')
   await tap(p,'合上图册');await tap(p,await matching(p,'旧物来信'));await tap(p,await matching(p,'现在转让'))
   assert.equal((await saved(p)).promise.stage,'sold');await tap(p,await matching(p,'已转让'));await shot(p,tag+'-sold')
   assert((await labs(p)).some(t=>t.includes('已经转让')));await tap(p,'收好来信 · 返回日记')
@@ -119,11 +119,28 @@ async function contrasting(b,w,entry,first){
   await shot(p,tag+'-sold-end');assert.deepEqual(errs,[]);console.log('DIARY_CAUSE_SOLD_PASS',tag)
  }finally{await c.close()}
 }
+async function islandAudit(b,w,entry){
+ const {p,c,errs}=await open(b,w,'如果那天',124887,entry),tag=entry.replace('.html','')+'-'+w+'-island'
+ try{
+  await tap(p,await matching(p,'另一段人生'));await choose(p);await choose(p)
+  await tap(p,await matching(p,'旧物来信'));await shot(p,tag+'-boat-offer');await tap(p,await matching(p,'修好留下'))
+  while((await saved(p)).i<5)await choose(p)
+  await tap(p,'交换人生');while((await saved(p)).i<7)await choose(p)
+  await tap(p,await matching(p,'旧约待兑现'));await tap(p,'留给大家共用 · 兑现旧约');await choose(p)
+  const rows=await p.evaluate(()=>r9Probe.logicalRows.filter(x=>x.t==='旧约'));assert.equal(rows.length,1)
+  await choose(p,rows[0].y>440?1:0)
+  const used=await saved(p);assert(used.promise.receipts[8]);await album(p,tag+'-use')
+  const restored=await reload(p,'菜单');assert.deepEqual(restored.promise,used.promise)
+  while(!(await saved(p)).end)await choose(p)
+  await shot(p,tag+'-end');assert((await labs(p)).some(t=>t.includes('小渡船 · 共用中')));assert.deepEqual(errs,[])
+  console.log('DIARY_ISLAND_PASS',tag,used.promise.receipts[8].action)
+ }finally{await c.close()}
+}
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin=`http://127.0.0.1:${server.address().port}`
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']})
  try{console.log('Chromium',b.version());for(const entry of ['index.html','试玩.html'].filter(e=>!process.env.R14_ENTRY||e===process.env.R14_ENTRY))for(const w of[320,390].filter(w=>!process.env.R14_WIDTH||w===+process.env.R14_WIDTH)){
-   await diaryAudit(b,w,entry);for(const first of [0,1])await contrasting(b,w,entry,first)
+   await diaryAudit(b,w,entry);for(const first of [0,1])await contrasting(b,w,entry,first);await islandAudit(b,w,entry)
  }}finally{await b.close();server.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})
