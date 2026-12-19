@@ -543,7 +543,7 @@ function receiver(maxHp, goodP) {
         channelTrace(k,x+10,135,34,7,current?T*3:0)
         c.restore()
         label(name,x+73,136,16,current?ink:dim,'center',50,true)
-        hit(x,115,332/3-8,46,()=>selectLine(k))
+        hit(x,115,332/3-8,46,()=>selectLine(k),'切换到'+name)
     })
 }
 
@@ -576,7 +576,7 @@ function selectLine(k) {
 function board(q) {
     lineMeta.forEach((m, k) => {
         const x = 18 + k * 110, seen = S.seen & (1 << k), cur = S.k === k
-        hit(x, 268, 102, 62, () => selectLine(k))
+        hit(x, 268, 102, 62, () => selectLine(k), '阅读'+m[0]+'证词')
         if (cur) box(x - 2, 266, 106, 66, m[2], 12)
         box(x, 268, 102, 62, cur ? '#27436e' : shade, 11)
         if (cur) poly([x+7,276,x+15,281,x+7,286],ink)
@@ -984,6 +984,21 @@ function play() {
     c.restore()
 }
 
+// 浏览器文字操作只订阅正在绘制的公开文本；不枚举试题或预取物证。
+// 标识仅区分当前层，查阅同层物件时保持焦点；返回时恢复原入口。
+function keyboardScreen() {
+    if(S.branchPick)return 'branches'
+    if(Number.isInteger(S.dossier) && S.i>0)return 'dossier:'+clamp(S.dossier,0,S.i-1)
+    if(S.lab?.open && S.i<6)return 'evidence:'+S.i
+    return S.i===6?'last-choice':'case:'+S.i
+}
+function keyboardHeading() {
+    if(S.branchPick)return '旁路录音'
+    if(Number.isInteger(S.dossier) && S.i>0)return '已解卷宗'
+    if(S.lab?.open && S.i<6)return (S.rescue?rescueEvidence():'推演台')+' · 卷宗 '+(S.i+1)
+    return title
+}
+
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
     c = cv.getContext('2d')
@@ -1037,6 +1052,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -1124,7 +1153,7 @@ function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
     hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -1213,6 +1242,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) return
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1396,7 +1427,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1673,7 +1704,7 @@ function render() {
     if (accessiblePilot) {
         const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
         wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
-            heading:popup || (!S.active ? title : S.end ? S.end[0] : '拍卖操作'),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
             texts:accessibleText, controls,
             status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
             activate:(id,name)=>{
@@ -1765,10 +1796,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()
