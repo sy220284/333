@@ -16,7 +16,7 @@ async function tap(p,text,prefix=false){
 async function state(p){return p.evaluate(()=>JSON.parse(JSON.stringify(S)))}
 const economics=s=>JSON.stringify([s.life,s.a,s.i,s.wins,s.rivals,s.cash,s.looks,s.ledger,s.deck])
 ;(async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/tmp/chromium',headless:true,args:['--no-sandbox']})
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{for(const html of ['index.html','试玩.html'])for(const [width,height] of [[320,568],[390,844]]){
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:1})
   await ctx.addInitScript(()=>{

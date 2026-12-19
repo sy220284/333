@@ -462,7 +462,44 @@ function rescueArt({x,y,w,h}) {
     c.restore()
 }
 
+// 开卷先把玩家放在接收现场：三线汇入一台设备，而不是只在风景上贴波形。
+function receiverRoom({x,y,w,h}) {
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    const night=c.createLinearGradient(0,0,360,190)
+    night.addColorStop(0,'#122d3c');night.addColorStop(1,'#07131f')
+    c.fillStyle=night;c.fillRect(0,0,360,190)
+    box(20,8,320,107,'#214456',3);box(26,12,308,97,'#0d2536',2)
+    for(let i=0;i<17;i++){
+        const bx=30+i*18,bh=13+i*13%31
+        box(bx,105-bh,16,bh,i%2?'#1b3547':'#173042')
+        if(i%3===0)box(bx+4,109-bh,3,5,'#a7976d')
+        const ry=14+(i*19)%73;line(bx+6,ry,bx+2,ry+19,'#426577',.8)
+    }
+    line(180,10,180,107,'#587380',2);line(24,111,336,111,'#65818a',3)
+    poly([0,150,38,126,328,126,360,146,360,190,0,190],'#182b36')
+    for(let k=0;k<3;k++){
+        c.save();c.strokeStyle=lineMeta[k][2];c.lineWidth=2;c.globalAlpha=.5;c.beginPath();c.moveTo(12+k*10,179);c.lineTo(26+k*13,162);c.lineTo(44+k*14,162);c.lineTo(58+k*10,147);c.stroke();c.restore()
+    }
+    box(51,42,261,116,'#536c75',7);box(56,47,251,106,'#1f3443',5)
+    box(66,58,169,69,'#061822',4)
+    for(let k=0;k<3;k++){
+        const yy=71+k*22;label(lineMeta[k][0],88,yy,10,lineMeta[k][2],'center',35,true)
+        channelTrace(k,111,yy,112,5,T*.8)
+    }
+    box(242,58,54,43,'#132733',3)
+    for(let j=0;j<7;j++)line(248,63+j*5,290,63+j*5,'#6e8790',1)
+    for(const px of [253,282]){ring(px,123,11,'#819da4',3);dot(px,123,7,'#162b38');line(px,123,px+4,117,'#c3d8d5',1.6)}
+    for(const px of [64,299])for(const py of [51,149]){dot(px,py,2,'#8ba4a6');line(px-1,py-1,px+1,py+1,'#21313c',1)}
+    for(let k=0;k<3;k++){box(72+k*52,134,41,11,'#56717c',2);line(78+k*52,139,106+k*52,139,lineMeta[k][2],1.5)}
+    // 收到的纸条没有额外题面、时间或答案，首局信息仍在接通后出现。
+    c.save();c.translate(273,164);c.rotate(-.08);box(-35,-3,69,22,'#aeb6ad',2)
+    for(let j=0;j<3;j++)line(-27,2+j*5,21-j*7,2+j*5,'#778b89',1);c.restore()
+    const shade=c.createLinearGradient(0,165,0,190);shade.addColorStop(0,'rgba(17,30,49,0)');shade.addColorStop(1,dark);box(0,165,360,25,shade)
+    c.restore()
+}
+
 function paintGameArt(part,{x,y,w,h}) {
+    if(part==='home'){receiverRoom({x,y,w,h});return true}
     if(!['scene','home','result'].includes(part))return
     if(S.rescue && (part==='result' || (part==='scene' && S.i===6))){rescueArt({x,y,w,h});return true}
     const end=part==='result', cy=y+h-(part==='home'?38:21)
@@ -675,7 +712,104 @@ function openLab(q) {
     S.lab.open = true
 }
 
+// 物证模型只接收玩家本来就能查到的文字，不接收答案、真假列或隐藏生成条件。
+// 未识别的旧题保留原文；不猜测图解，也不改写冻结卷宗。
+function rescueExhibit(stage,name,scene) {
+    const base={kind:'text',label:name,scene},clock='(\\d{2}:\\d{2})'
+    let m
+    if(stage===0 && (m=scene.match(/^行程 (\d+) 分，校时后 (\d{2}:\d{2}) 到达，(通行|封闭)$/)))
+        return {...base,kind:'route',minutes:+m[1],arrival:m[2],access:m[3]}
+    if(stage===1 && (m=scene.match(new RegExp('^天线 '+clock+' 架好；从 '+clock+' 发到 '+clock+'$'))))
+        return {...base,kind:'send',ready:m[1],start:m[2],end:m[3]}
+    if(stage===2 && (m=scene.match(/^(\d+) 格电，(\d+) 公斤；能播 (\d+) 分钟$/)))
+        return {...base,kind:'battery',charge:+m[1],kg:+m[2],minutes:+m[3]}
+    if(stage===3 && (m=scene.match(/^按从左到右记为 (\d+)，有 (\d+) 道压痕$/)))
+        return {...base,kind:'plate',code:m[1],notches:+m[2]}
+    if(stage===4 && scene.split(' → ').length===3)
+        return {...base,kind:'voyage',stops:scene.split(' → ')}
+    if(stage===5 && (m=scene.match(new RegExp('^在 '+clock+' 离岸，'+clock+' 通过浅滩$'))))
+        return {...base,kind:'depart',start:m[1],end:m[2]}
+    return base
+}
+
+function paintRescueExhibit(e, routes=[]) {
+    // 同种物证用相同镜头、尺寸、色彩；仅玩家选择与公开数据能改变画面。
+    const x=18,y=270,w=324,h=105,metal='#819fa9',paper='#d7d7bf',light='#d7eef0'
+    box(x,y,w,h,'#0a1b2a',6)
+    for(const px of [24,336])for(const py of [276,369]){dot(px,py,2,'#597887');line(px-1,py-1,px+1,py+1,'#172f42',1)}
+    if(!e){
+        for(let k=0;k<3;k++){ring(109+k*71,309,18,metal,1);channelTrace(k,96+k*71,309,26,5,0)}
+        label('点上方项目，将物证放到查验台',180,350,14,dim)
+        return
+    }
+    if(e.kind==='route') {
+        // 已查过的路程留在同一张图上；未查只有题面已有的路名。高亮只跟随玩家所选。
+        // 三条线路等权且不按时间比例排版，封路/时间窗仍由玩家与证词对照。
+        for(let i=0;i<6;i++)line(38+i*54,281,38+i*54,357,'#183443',1)
+        routes.forEach((route,i)=>{
+            const yy=291+i*28,col=route.selected?light:'#aac0c9'
+            c.save();c.strokeStyle=col;c.lineWidth=route.selected?2.5:1.5;c.beginPath()
+            c.moveTo(43,319);c.lineTo(65,319);c.lineTo(92,yy);c.lineTo(269,yy);c.lineTo(295,319);c.lineTo(317,319);c.stroke();c.restore()
+            box(100,yy-10,162,21,'#0a1b2a',2)
+            label(route.label+' · '+(route.minutes==null?'待查':route.minutes+' 分'),181,yy,13,col,'center',158,true)
+        })
+        for(const px of [43,317]){dot(px,319,5,'#112a3a');ring(px,319,5,light,2)}
+        label('出发点',43,365,11,dim);label('水闸',317,365,11,dim)
+        label('示意线路 · 非距离比例',180,365,11,dim)
+    } else if(e.kind==='battery') {
+        box(67,286,15,10,metal,2);box(54,294,42,58,metal,4);box(59,299,32,46,'#234252',2)
+        for(let i=0;i<4;i++)line(63,309+i*9,87,309+i*9,'#8babb5',2)
+        label('＋',75,286,12,light)
+        label('铭牌 · '+e.label,119,292,14,dim,'left',205,true)
+        label(e.charge+' 格电',119,321,24,light,'left',125,true)
+        label(e.kg+' 公斤',262,321,22,light,'center',110,true)
+        line(119,338,314,338,metal,1)
+        label('铭牌额定值 · 电量与重量分开核对',180,361,12,dim)
+    } else if(e.kind==='plate') {
+        box(69,287,222,60,'#897c61',5);box(74,291,212,51,paper,3)
+        for(const px of [82,278]){ring(px,298,2.5,'#615d50',1);line(px-1,297,px+1,299,'#615d50',1)}
+        label(e.code,180,318,32,'#26383a','center',140,true)
+        for(let i=0;i<e.notches;i++)line(154+i*20,342,154+i*20,349,'#26383a',3)
+        label('正面原样 · 按证词指定方向读号',180,365,12,dim)
+    } else if(e.kind==='voyage') {
+        const xs=[66,180,294]
+        line(66,312,294,312,metal,2)
+        for(let i=0;i<2;i++)poly([112+i*114,308,120+i*114,312,112+i*114,316],light)
+        e.stops.forEach((s,i)=>{box(xs[i]-29,286,58,39,'#224352',5);label(String(i+1),xs[i],305,20,light,'center',36,true);label(s,xs[i],343,14,light,'center',94,true)})
+        label('所查航线的靠岸顺序',180,365,12,dim)
+    } else if(e.kind==='send'||e.kind==='depart') {
+        const send=e.kind==='send',items=send?[[e.ready,'天线架好'],[e.start,'开始发送'],[e.end,'发送完成']]:[[e.start,'救援艇离岸'],[e.end,'通过浅滩']]
+        const xs=send?[69,180,291]:[87,273]
+        line(xs[0],319,xs[xs.length-1],319,metal,2)
+        items.forEach(([time,caption],i)=>{line(xs[i],313,xs[i],325,light,2);label('['+time+']',xs[i],298,17,light,'center',96,true);label(caption,xs[i],341,13,dim,'center',104)})
+        label('时刻记录 · 等距排版，不代表间隔',180,365,12,dim)
+    } else label('旧卷物证 · 以上方原文为准',180,322,15,dim)
+}
+
+function showRescueLab(q) {
+    const lab=S.lab,choice=lab.choice,trial=q[9]?.find(t=>t.choice===choice)
+    heading(rescueEvidence()+' · 卷宗 '+(S.i+1),74)
+    label(q[0],180,109,17,ink,'center',318,true)
+    S.order[S.i].forEach((id,pos)=>btn(q[4][id],139,()=>{lab.inspected=evidenceMask()|(1<<id);lab.choice=id;lab.way=0},18+110*pos,104,id===choice))
+    label(evidenceStatus()+' · 对照下方三线证词',180,195,13,accent)
+    // 保留完整原文及同一位置，读屏/小屏/旧测试均可沿文字完成推理。
+    const note=trial?'假设：'+trial.scene:'逐项查阅，再与三条证词核对。'
+    wrap(note,310,14).slice(0,3).forEach((s,i)=>label(s,24,212+i*20,14,ink,'left',310,true))
+    const routes=S.i===0?S.order[S.i].map(id=>({label:q[4][id],selected:id===choice,
+        minutes:evidenceMask()&(1<<id)?rescueExhibit(0,q[4][id],q[9]?.find(t=>t.choice===id)?.scene||'').minutes:null})):[]
+    paintRescueExhibit(trial?rescueExhibit(S.i,q[4][choice],trial.scene):null,routes)
+    q.slice(1,4).forEach((text,i)=>{
+        const y=381+i*53,m=lineMeta[i]
+        box(18,y,324,49,'#1a3146',5);box(18,y+3,3,43,m[2],1)
+        label(m[0],29,y+10,11,m[2],'left',53,true);channelTrace(i,261,y+10,65,3,0)
+        wrap(text,300,14).slice(0,2).forEach((s,j)=>label(s,29,y+25+j*17,14,ink,'left',300))
+    })
+    label('三条证词均可信 · 查验不扣信号',180,547,13,dim)
+    btn('返回作答',562,()=>{lab.open=false},18,324,true)
+}
+
 function showLab(q) {
+    if(S.rescue)return showRescueLab(q)
     const lab = S.lab, choice = lab.choice, selected = choice >= 0
     const possible = q[9] ? q[9].filter(t => t.choice === choice) : []
     const trial = possible[lab.way]

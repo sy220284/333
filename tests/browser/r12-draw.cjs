@@ -1,13 +1,13 @@
 // R12：以真正 Canvas 触控走画稿→竞速→事实回执。可控时钟保留每个 RAF，避免测试机争用错过提示。
-// PLAYWRIGHT_MODULE=/path/to/playwright CHROMIUM_PATH=/tmp/chromium node tests/browser/r12-draw.cjs
+// 默认为 Playwright 配套 Chromium；可用 CHROMIUM_PATH 覆盖，R12_EVIDENCE_DIR 仅按需落图。
 // R12_ROOT 指向集成工作树；R12_BASELINE_DIR 可选，附加同画同赛道的旧版对照；R12_WIDTHS 默认 320,390。
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const assert = require('node:assert/strict')
-const fs = require('node:fs'), path = require('node:path'), os = require('node:os')
+const fs = require('node:fs'), path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const root = path.resolve(process.env.R12_ROOT || path.join(__dirname, '../..'))
-const out = process.env.R12_EVIDENCE_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'r12-draw-'))
-fs.mkdirSync(out, {recursive:true})
+const out = process.env.R12_EVIDENCE_DIR
+if(out)fs.mkdirSync(out, {recursive:true})
 function observe() {
     window.r12 = {labels:new Map()}
     const original = CanvasRenderingContext2D.prototype.fillText
@@ -50,7 +50,7 @@ async function draw(page) {
     await page.clock.runFor(40)
 }
 const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem(document.title+'@1')))
-const shot=(page,name)=>page.screenshot({path:path.join(out,name+'.png')})
+const shot=(page,name)=>out&&page.screenshot({path:path.join(out,name+'.png')})
 async function run(browser,width,version,dir) {
     const context=await browser.newContext({viewport:{width,height:width<=320?568:844},deviceScaleFactor:1,hasTouch:true,isMobile:true})
     try {
@@ -113,10 +113,10 @@ async function run(browser,width,version,dir) {
             if(process.env.R12_BASELINE_DIR)dirs.push(['baseline',path.resolve(process.env.R12_BASELINE_DIR)])
             for(const[version,dir]of dirs) {
                 records.push(await run(browser,width,version,dir))
-                fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(records,null,2))
+                if(out)fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(records,null,2))
                 console.log(version,width,'真实触控与回执通过')
             }
         }
     } finally {await browser.close()}
-    console.log(out)
+    if(out)console.log(out)
 })().catch(error=>{console.error(error);process.exitCode=1})
