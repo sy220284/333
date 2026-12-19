@@ -38,6 +38,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -48,6 +51,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -89,13 +106,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -114,26 +132,30 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -154,6 +176,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -222,6 +245,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -256,21 +281,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -384,7 +430,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -571,6 +617,9 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -582,9 +631,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -598,11 +650,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -623,8 +676,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],
@@ -633,15 +687,34 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
+            texts:accessibleText, titles:accessibleTitles, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -670,19 +743,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
@@ -720,6 +787,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -731,10 +799,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()

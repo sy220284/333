@@ -28,7 +28,7 @@ const obeyLines = ['孩儿记下了，祖宗放心。', '醒来便照梦里说�
 const disobeyLines = ['祖宗，时代变了。', '梦是好梦，可我有我的路。', '您那套，搁现在行不通啦。', '先斩后奏，回来再烧纸赔罪。']
 const endingNotes = {
     '三堂同春':'商会出资，义塾开门，义仓的米煮成了入学饭。那些没走成的路，晚辈都走到了。',
-    '三卷传世':'水渠、书坊与医车都留了下来。三卷家书，已经传到了沈家门外。',
+    '三卷传世':'合著的三卷家书都留了下来，记着前人和后人一起做过的事。' ,
     '旧宅易主': '族谱批注：田契易手那日，牌位被请进祠堂角落。香火未断，只是换了人家。',
     '百年世家': '族谱批注：十二代人，一块祖田。族谱合上时，满堂儿孙齐声喊了一声祖宗。',
     '天下名门': '族谱批注：沈氏之名传遍州县，族谱的纸都比别家厚三分。',
@@ -47,7 +47,6 @@ const allyRows = [
 ]
 // 动画用 fx + 本地临时量（不改规则状态结构）
 let resFrom = null,
-    lastDream = null,
     booted = false
 
 const crafts=[
@@ -179,20 +178,7 @@ function fresh() {
     }
 }
 
-function art() {
-    dot(258, 104, 31, accent);
-    for (let j = 0; j < 3; j++) {
-        poly([14, 217, 90 + j * 86, 98 + j * 18, 342, 220], ['#434859', '#354459', '#26364c'][j])
-    }
-    for (let i = 0; i < Math.min(S.p, 9); i++) tree(33 + i * 36, 218, 18 + i % 3 * 5, i % 2 ? '#c17753' : '#77895f')
-    for (let i = 0; i < 3; i++) {
-        let y = 226 - i * 31,
-            z = 48 - i * 8;
-        box(180 - z, y - 29, z * 2, 30, '#a95343');
-        for (let j = -1; j <= 1; j++) box(175 + j * z * .62, y - 22, 10, 22, accent);
-        poly([175 - z * 1.4, y - 26, 180, y - 53, 185 + z * 1.4, y - 26], dark)
-    }
-}
+function art() { drawCourtyard({x:0,y:57,w:360,h:190}) }
 
 // —— 程序化绘制小工具 ——
 function ell(x, y, rx, ry, col) {
@@ -204,15 +190,6 @@ function ell(x, y, rx, ry, col) {
     c.fillStyle = col;
     c.fill();
     c.restore()
-}
-function clipPanel(x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r);
-    c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r);
-    c.arcTo(x, y, x + w, y, r);
-    c.clip()
 }
 function jobIcon(x, y, s, j) { // 算盘 / 书卷 / 锄头
     if (j === 0) {
@@ -251,261 +228,197 @@ function incense(x, y, n) { // 香炉 + 上升香火粒子
     }
     c.globalAlpha = 1
 }
-function bubble(x, y, w, text, tailDown) {
-    box(x - w / 2, y - 14, w, 28, 'rgba(255,249,236,.95)', 12);
-    if (tailDown) poly([x - 6, y + 13, x + 8, y + 13, x, y + 24], 'rgba(255,249,236,.95)');
-    label(text, x, y + 1, 12.5, '#4a3626', 'center', w - 12, true)
-}
-function heirSeed(k, i) {
-    return (k.name.charCodeAt(1) + k.name.charCodeAt(2) + i * 7) % 24
-}
+// —— 纸本家传：院落中的事实、前后交接、逐代可翻阅 ——
 
-// —— 场景：家族树（左）+ 年景（右），画在 illustration 区 y57-247 ——
-
-const ordinals='一二三四五六七八九'
+// 家传以实际结算为依据；旧档只读已有日志，不推演出缺失的经历。
+let familyRead = null
+const familyInk = '#453f35', familyPaper = '#eadbb9', familyRed = '#9f4938'
 function recordsOfKin() {
     const records = []
-    for (const note of S.history) {
+    for (const note of S.history || []) {
         const m = /^第(\d+)代 · .*?(沈[^（]{2})（[^）]+）.*?选择了(经商|求学|务农)。/.exec(note)
-        if (m) records[+m[1]-1] = {name:m[2],job:jobs.indexOf(m[3])}
+        if (m && !records[+m[1]-1]) records[+m[1]-1] = {generation:+m[1],name:m[2],job:jobs.indexOf(m[3]),limited:true}
     }
+    for (const row of S.lineage || []) if(row.generation>=1 && row.generation<=12) records[row.generation-1]=row
     return records
 }
-function familyTablet(x,y,w,h,kin,status) {
-    const paper = c.createLinearGradient(x,y,x+w,y+h)
-    paper.addColorStop(0,kin?'#e5cc9a':status?'#b76c46':'#473627')
-    paper.addColorStop(1,kin?'#b99069':status?'#78382d':'#2d2521')
-    box(x,y,w,h,paper,4)
-    line(x+4,y+4,x+w-4,y+4,kin?'#f7e7c4':status?'#e8b075':'#77614c',1)
-    line(x+5,y+h-4,x+w-5,y+h-4,'rgba(81,49,40,.45)',1)
-    if (kin) box(x+2,y+8,3,h-14,jobCol[kin.job],1.5)
+function familyResources(s) { return {g:s.g,p:s.p,r:s.r,f:s.f} }
+function estateFacts() {
+    return {halls:[0,1,2].filter(j=>S.halls?.[j]),books:[0,1,2].filter(j=>S.books?.includes(j)),
+        projects:(S.projects||[]).filter(p=>p.completed)}
 }
-function drawTree(lineage) {
-    box(13,60,157,182,'rgba(19,15,15,.85)',12)
-    line(23,84,160,84,'rgba(237,195,141,.35)',1)
-    label('沈氏 · 十二代名录',91,74,12,'#f5d5a4','center',143,true)
-    for (let row=0;row<4;row++) {
-        const y=92+36*row
-        line(32,y+16,151,y+16,'rgba(218,163,100,.34)',1.2)
-        for (let col=0;col<3;col++) {
-            const i=row*3+col, x=20+48*col, kin=lineage[i], current=i===S.i
-            familyTablet(x,y,45,31,kin,current)
-            const name = kin?.name || (current?'待承':i<S.i?'前人': '·')
-            const tone = kin ? '#3e2a24' : current ? '#fff2cf' : '#99806b'
-            label('第'+(ordinals[i]||'十'+(ordinals[i-10]||''))+'代',x+22.5,y+10,9.5,tone,'center',42)
-            label(name,x+22.5,y+21,11.5,tone,'center',42,true)
+function kinPortrait(x,y,k,job=k?.t,s=1) {
+    c.save();c.translate(x,y);c.scale(s,s)
+    // 木刻轮廓，行当由帽形与随身器物辨认，不把职业当成脸色。
+    poly([-19,20,-15,-8,-8,-13,8,-13,15,-8,19,20],['#9a5d43','#4e7071','#6e7957'][job]||'#7a705d')
+    poly([-7,-12,0,-1,7,-12,3,20,-3,20],familyPaper)
+    ell(0,-20,10,13,'#c9a478');line(-9,-23,-6,-12,familyInk,1.4);line(9,-23,6,-12,familyInk,1.4)
+    line(-5,-21,-2,-21,familyInk,1.2);line(3,-21,6,-21,familyInk,1.2)
+    line(-2,-14,3,-14,familyInk,1)
+    if(job===2){poly([-18,-27,0,-39,19,-27], '#ba9656');line(-18,-27,19,-27,familyInk,2);for(let n=-2;n<=2;n++)line(0,-38,n*7,-28,'#826e48',1)}
+    else {box(-11,-35,22,12,familyInk,job===1?0:5);if(job===1){line(-18,-30,18,-30,familyInk,4);line(-7,-39,6,-39,familyInk,4)}else dot(0,-38,4,familyInk)}
+    jobIcon(10,10,10,job==null?1:job)
+    c.restore()
+}
+function woodRoof(x,y,w,h,col) {
+    poly([x-w/2-5,y+8,x-w*.34,y-h,x+w*.34,y-h,x+w/2+5,y+8],col)
+    line(x-w/2-5,y+8,x+w/2+5,y+8,familyInk,2)
+    for(let n=0;n<9;n++)line(x-w*.34+n*w*.085,y-h+2,x-w*.47+n*w*.117,y+5,'rgba(234,219,185,.32)',1)
+    line(x-w/2-5,y+6,x+w/2+5,y+6,'#baab85',1)
+    line(x-w/2-7,y+5,x-w/2+4,y+7,col,3);line(x+w/2-4,y+7,x+w/2+7,y+5,col,3)
+}
+function estateBuilding(x,y,id) {
+    const col=['#9d5d47','#536f70','#7b8055'][id]
+    box(x-31,y-32,62,42,'#d6bd90',1)
+    woodRoof(x,y-32,69,18,col)
+    line(x-31,y+10,x+31,y+10,familyInk,2)
+    if(id===0){ // 商会：布棚、货柜、算盘
+        box(x-30,y-32,60,10,col);for(let n=0;n<6;n++)box(x-29+n*10,y-32,5,10,'#e8d6ac')
+        box(x-24,y-19,48,24,'#8e7251');for(let n=0;n<3;n++){box(x-20+n*15,y-16,11,7,'#c9aa70');box(x-20+n*15,y-6,11,7,'#b48c56')}
+    } else if(id===1){ // 义塾：开窗，书架与座案
+        box(x-23,y-26,46,31,'#536562');for(let n=-1;n<=1;n++){line(x+n*14,y-24,x+n*14,y+2,'#c5b487',2)}
+        line(x-23,y-11,x+23,y-11,'#c5b487',2);box(x-14,y,28,4,'#a8895d')
+    } else { // 义仓：实心谷袋和通风窗
+        box(x-8,y-25,16,13,'#675d43');for(let n=0;n<3;n++)line(x-5+n*5,y-24,x-5+n*5,y-12,'#d4be8a',1)
+        for(let n=0;n<3;n++){ell(x-18+n*18,y+1,9,10,'#b9a35e');line(x-23+n*18,y-5,x-13+n*18,y-5,familyInk,1)}
+    }
+    box(x-21,y-40,42,15,familyPaper,1);label(halls[id],x,y-32,11.5,familyInk,'center',40,true)
+}
+function drawCourtyard(r,mode='scene') {
+    const top=r.y, h=r.h, base=top+h-38, facts=estateFacts(), lost=!!S.end&&S.end[0]==='旧宅易主'
+    // 不沿用山水宫殿底图：同一张纸、同一座小宅贯穿首页、家议、结局。
+    box(r.x,top,r.w,h,familyPaper,mode==='scene'?16:0)
+    for(let k=0;k<9;k++)line(14,top+11+k*21,346,top+13+k*21,'rgba(102,82,48,.06)',1)
+    for(let k=0;k<52;k++)line(14+(k*61)%322,top+5+(k*23)%Math.floor(h-10),18+(k*61)%322,top+6+(k*23)%Math.floor(h-10),'rgba(102,82,48,.08)',.7)
+    poly([10,top+78,41,top+65,61,top+70,91,top+49,130,top+62,175,top+59,210,top+71,267,top+46,350,top+68,350,top+105,10,top+105],'#c8c3a4')
+    poly([10,top+91,69,top+83,116,top+93,171,top+80,233,top+90,302,top+75,350,top+86,350,top+115,10,top+115],'#b8b996')
+    poly([10,top+h-86,55,top+h-97,126,top+h-83,205,top+h-94,350,top+h-73,350,top+h,10,top+h], '#d8c89d')
+    const weatherIndex=mode==='home'?null:S.w
+    const sunlight=weatherIndex===1?'#b96a42':'#be9957'
+    dot(308,top+36,16,sunlight);line(12,top+h-39,348,top+h-39,'#9d8a5c',1)
+    for(let k=0;k<3;k++){line(238+k*8,top+30+k*5,281+k*4,top+30+k*5,'#d4c49d',1)}
+    // 庭侧的老树和竹篱是固定地标，随季节改变叶色，而非虚构新产业。
+    const treeY=top+90, leaf=weatherIndex===1?'#93865b':'#6f7f64'
+    line(35,treeY+14,40,treeY-39,'#756849',4);line(38,treeY-10,20,treeY-26,'#756849',2);line(39,treeY-22,60,treeY-37,'#756849',2)
+    for(const [tx,ty,z] of [[26,-31,18],[48,-46,22],[62,-25,16]]){poly([tx-z,treeY+ty,tx-z*.4,treeY+ty-z*.5,tx+z*.25,treeY+ty-z*.62,tx+z,treeY+ty,tx+z*.5,treeY+ty+5,tx-z*.5,treeY+ty+5],leaf);for(let k=0;k<4;k++)line(tx-z*.55+k*z*.35,treeY+ty,tx-z*.55+k*z*.35+4,treeY+ty-4,'#a8ac7d',1)}
+    for(let n=0;n<7;n++)line(250+n*12,top+99,250+n*12,top+80+(n%2)*3,'#8f8763',1.5)
+    line(248,top+91,326,top+91,'#8f8763',1.5)
+    // 远处祖屋始终只有一间，不因存款数字凭空增建。
+    box(143,top+46,74,44,lost?'#9b8a70':'#ccb384')
+    woodRoof(180,top+46,88,24,familyInk)
+    box(170,top+61,20,29,lost?'#6b6255':'#564e3f');line(180,top+62,180,top+90,'#b9a47c',1)
+    box(168,top+49,24,9,familyPaper,1);label('沈宅',180,top+54,8,familyInk,'center',22,true)
+    for(const x of [145,165,193,215])line(x,top+49,x,top+88,'#8b7650',2)
+    line(140,top+90,220,top+90,'#8e805c',3);line(166,top+94,194,top+94,'#baae88',3)
+    for(let n=0;n<5;n++)line(146+n*14,top+84,156+n*14,top+84,'#b39c72',1)
+    for(const x of [150,198]){box(x,top+58,12,15,'#5c6251');line(x+6,top+59,x+6,top+71,'#c9bd92',1)}
+    if(lost){line(171,top+65,189,top+81,'#a55f47',3);line(189,top+65,171,top+81,'#a55f47',3)}
+    // 庭前道路连到同一间老宅；已建家业才出现对应建筑。
+    poly([172,top+91,188,top+91,216,base+9,144,base+9],'#efe3c5')
+    if(base>top+110)for(let n=0;n<4;n++){const yy=top+99+n*(base-top-96)/4,spread=8+n*5;line(180-spread,yy,180+spread,yy,'#b1a27b',1);line(180+(n%2?3:-3),yy,180+(n%2?3:-3),yy+5,'#c4b690',1)}
+    const positions=[66,180,294]
+    for(let j=0;j<3;j++) {
+        const x=positions[j]
+        if(facts.halls.includes(j)) estateBuilding(x,base-2,j)
+        else {
+            // 未建立的是空地/庄稼，不画“灰色待解锁楼”。
+            for(let n=0;n<4;n++) {
+                const px=x-20+n*12,py=base-1+(n%2)*4
+                line(px,py,px-3,py-15,'#7f8556',1.5)
+                line(px-3,py-10,px-8,py-16,'#7f8556',1.4)
+                if(weatherIndex!==1)ell(px-3,py-16,2.5,5,weatherIndex===0?'#ba954d':'#87915e')
+            }
         }
     }
-}
-function hallGate(x,y,available,col,id) {
-    const light=available?'#f7d2a1':'#897a69'
-    poly([x-38,y+21,x-23,y+6,x+23,y+6,x+38,y+21],available?'#733630':'#3a3a3d')
-    line(x-38,y+21,x+38,y+21,light,1.2)
-    box(x-28,y+22,56,30,available?'#805749':'#363238',3)
-    box(x-14,y+25,28,26,available?col:'#5f5853',3)
-    line(x-28,y+52,x+28,y+52,light,1.6)
-    if (available) jobIcon(x,y+37,8,id)
+    if(facts.books.length){for(let n=0;n<facts.books.length;n++){box(114+n*10,top+77,8,15,'#627b78',1);line(116+n*10,top+79,116+n*10,top+90,'#e4d2a4',1)}}
+    if(facts.projects.length){box(232,top+70,11,24,'#977b51',1);box(225,top+66,25,11,'#b49360',1);label('约',237,top+72,9,familyPaper,'center',20)}
+    label(mode==='home'?'沈氏 · 一宅十二代':lost?'旧宅封门 · 本局曾立家业':weather[S.w]+' · 第'+Math.min(12,S.i+1)+'代',22,top+17,12,familyInk,'left',278,true)
+    const built=facts.halls.map(j=>halls[j]).join('、')
+    const achievements=[built,facts.books.length?'家书 '+facts.books.length+' 卷':'',facts.projects.length?'乡约 '+facts.projects.length+' 项':''].filter(Boolean)
+    const summary=mode==='home'?'长辈的选择，留给后人怎样的家？':achievements.join(' · ')||'祖田一块 · 尚未圆愿立业'
+    label(summary,180,top+h-18,13,familyInk,'center',324,true)
 }
 function paintGameArt(part,r) {
-    if (part==='resultBody') {
-        box(r.x,r.y+2,r.w,r.h-13,'#352629',13)
-        line(r.x+8,r.y+14,r.x+8,r.y+r.h-26,'#af6651',2)
+    if(part==='resultBody') {
+        box(r.x,r.y+2,r.w,r.h-13,'#352e29',13)
+        line(r.x+8,r.y+14,r.x+8,r.y+r.h-26,'#ad8e57',2)
         return true
     }
-    if (part!=='home'&&part!=='result') return
-    const y=r.y+r.h-(part==='home'?76:64), grave=part==='result'&&S.end[0]==='旧宅易主'
-    for (let j=0;j<3;j++) {
-        const x=75+105*j, built=part==='home'||(!!S.halls?.[j]&&!grave)
-        if (part==='result') {
-            if (S.end[0]==='三卷传世') {
-                box(x-25,y+11,50,39,jobCol[j],4)
-                line(x-19,y+13,x-19,y+48,'#4a3a40',2)
-                for(let n=0;n<4;n++) line(x-12,y+21+n*6,x+15,y+21+n*6,'#49383a',1.2)
-            } else hallGate(x,y,built,jobCol[j],j)
-        }
-        else {
-            familyTablet(x-27,y,54,42,{job:j},false)
-            jobIcon(x,y+23,11,j)
-            line(x-7,y,x-7,y-12,'#d6ab7a',1)
-            line(x+7,y,x+7,y-12,'#d6ab7a',1)
-        }
-    }
+    if(part!=='home'&&part!=='result')return
+    drawCourtyard(r,part)
     return true
 }
-function drawWeather() {
-    let w = S.w,
-        p = easeOut(anim('weather', 750));
-    c.save();
-    c.globalAlpha = .25 + .75 * p;
-    if (w === 0) { // 丰收：金色麦浪
-        c.globalAlpha *= .5;
-        dot(312, 92, 30, '#ffd97a');
-        c.globalAlpha = .25 + .75 * p;
-        dot(312, 92, 19, '#ffe9a8');
-        house(168, 216, 17, '#a95343');
-        for (let x = 150; x <= 344; x += 10) {
-            let sway = Math.sin(T * 2.2 + x * .14) * 4,
-                h = 30 + (x * 7 % 17);
-            line(x, 240, x + sway, 240 - h, '#d9a84e', 2.2);
-            ell(x + sway, 238 - h, 3.4, 7, '#f0c96a');
-            ell(x + sway - 4, 244 - h, 2.6, 5.4, '#e0b455');
-            ell(x + sway + 4, 244 - h, 2.6, 5.4, '#e0b455')
-        }
-    } else if (w === 1) { // 大旱：烈日裂地
-        for (let k = 0; k < 12; k++) {
-            let a = T * .25 + k * Math.PI / 6;
-            line(302 + Math.cos(a) * 30, 90 + Math.sin(a) * 30, 302 + Math.cos(a) * 42, 90 + Math.sin(a) * 42, '#ffb066', 3)
-        }
-        dot(302, 90, 25, '#ff9a4e');
-        dot(302, 90, 18, '#ffc078');
-        // 枯树
-        line(338, 238, 334, 196, '#4a3626', 5);
-        line(334, 206, 316, 186, '#4a3626', 3);
-        line(334, 200, 348, 182, '#4a3626', 3);
-        line(320, 192, 308, 180, '#4a3626', 2);
-        // 裂地
-        for (let k = 0; k < 7; k++) {
-            let x = 158 + k * 27,
-                y = 224 + (k % 3) * 6;
-            line(x, y, x + 12, y + 4, 'rgba(40,24,14,.85)', 2.4);
-            line(x + 12, y + 4, x + 20, y - 2, 'rgba(40,24,14,.85)', 2);
-            line(x + 12, y + 4, x + 15, y + 11, 'rgba(40,24,14,.7)', 1.8)
-        }
-        // 热浪 + 空井
-        for (let k = 0; k < 5; k++) {
-            c.globalAlpha = (.25 + .75 * p) * (.35 + .2 * Math.sin(T * 3 + k));
-            line(176 + k * 26, 196, 180 + k * 26 + Math.sin(T * 4 + k) * 3, 168, ink, 2)
-        }
-        c.globalAlpha = .25 + .75 * p;
-        box(196, 214, 34, 22, '#6e6258', 3);
-        ell(213, 214, 17, 5, '#2e2620')
-    } else if (w === 2) { // 开市：灯笼街市
-        for (let s = 0; s < 2; s++) {
-            let y0 = 76 + s * 30;
-            for (let k = 0; k <= 6; k++) {
-                let x = 152 + k * 32,
-                    y = y0 + Math.sin(k / 6 * Math.PI) * 13 + Math.sin(T * 2 + k + s * 2) * 2;
-                if (k < 6) line(x, y, x + 32, y0 + Math.sin((k + 1) / 6 * Math.PI) * 13, 'rgba(255,233,184,.5)', 1.6);
-                c.globalAlpha = (.25 + .75 * p) * .4;
-                dot(x, y + 9, 13, '#ff9a4e');
-                c.globalAlpha = .25 + .75 * p;
-                ell(x, y + 9, 8.5, 10.5, k % 2 ? '#e8b64c' : '#c94a3a');
-                label('福', x, y + 10, 10, '#fff3d0', 'center', 18, true)
-            }
-        }
-        // 摊位 + 人群
-        for (let s = 0; s < 2; s++) {
-            let x = 176 + s * 104;
-            poly([x - 42, 196, x + 42, 196, x + 30, 178, x - 30, 178], s ? '#33526e' : '#a95343');
-            box(x - 36, 196, 72, 34, '#7a5a3a', 3);
-            for (let k = 0; k < 5; k++) dot(x - 26 + k * 13, 208, 5, ['#e8b64c', '#c94a3a', '#8ac97a', '#f3e9cf', '#7ab8d9'][k])
-        }
-        for (let k = 0; k < 7; k++) {
-            let x = 156 + k * 30,
-                bob = Math.abs(Math.sin(T * 3 + k * 1.4)) * 3;
-            dot(x, 226 - bob, 5.5, '#f6cfa5');
-            box(x - 5, 231 - bob, 10, 11, ['#33526e', '#a95343', '#3a6e4f', '#7a4a72'][k % 4], 3)
-        }
-    } else { // 科举：榜文
-        dot(160, 84, 15, '#e8ecf5');
-        dot(154, 80, 13, 'rgba(51,69,110,.9)');
-        box(232, 88, 104, 92, '#6e5136', 4);
-        box(238, 94, 92, 80, '#f3e9cf', 2);
-        box(238, 94, 92, 20, '#b03a2e', 2);
-        label('金榜', 284, 105, 15, '#fff3d0', 'center', 80, true);
-        for (let colI = 0; colI < 4; colI++)
-            for (let rI = 0; rI < 4; rI++) {
-                let x = 312 - colI * 20,
-                    y = 128 + rI * 12;
-                if (colI === 0 && rI === 0) {
-                    box(x - 6, y - 6, 12, 12, '#b03a2e', 2);
-                    label('沈', x, y + 1, 10, ink, 'center', 14, true)
-                } else line(x - 5, y, x + 5, y, 'rgba(58,44,30,.75)', 2.4)
-            }
-        // 桂枝 + 读书人
-        line(150, 238, 158, 190, '#4a3626', 5);
-        for (let k = 0; k < 9; k++) dot(146 + (k * 37 % 34), 168 + (k * 23 % 30), 6.5, k % 3 ? '#5a7a4a' : '#e8c96a');
-        avatar(196, 204, 13, 5, 1);
-        poly([182, 238, 210, 238, 204, 216, 188, 216], '#33526e');
-        jobIcon(196, 228, 11, 1)
+function openFamilyBook() { familyRead={run:S,generation:Math.max(1,S.i),notePage:0} }
+function drawFamilyBook() {
+    const records=recordsOfKin(), pos=familyRead.generation-1, kin=records[pos], previous=records[pos-1]
+    box(12,57,336,570,familyPaper,13)
+    label('沈氏家传 · 点一代翻阅',180,79,18,familyInk,'center',310,true)
+    for(let i=0;i<12;i++){
+        const x=24+i%6*52,y=96+Math.floor(i/6)*46,record=records[i],selected=i===pos
+        box(x,y,48,40,selected?familyRed:record?'#d1be95':'#dfd0ae',3)
+        label((i+1)+'代',x+24,y+12,11.5,selected?'#fff3d6':familyInk,'center',46,true)
+        label(record?.name||(i>=S.i?'未传':'未录'),x+24,y+29,12,selected?'#fff3d6':familyInk,'center',46)
+        hit(x,y,48,40,()=>{familyRead={run:S,generation:i+1,notePage:0}},'第'+(i+1)+'代 · '+(record?.name||(i>=S.i?'未传':'未录')))
     }
-    c.restore();
-    // 年景牌
-    box(286, 60, 60, 24, 'rgba(20,14,10,.55)', 12);
-    label(weather[w] + '之年', 316, 73, 12.5, accent, 'center', 56, true)
-}
-function drawBeamHeir(x, groundY, k, mood, shake, alpha) {
-    let p = easeOut(anim('sel', 750));
-    c.save();
-    c.globalAlpha = alpha;
-    let g = c.createLinearGradient(0, 57, 0, groundY);
-    g.addColorStop(0, 'rgba(255,233,168,' + (.55 * p) + ')');
-    g.addColorStop(1, 'rgba(255,233,168,.06)');
-    poly([x - 13, 57, x + 13, 57, x + 52, groundY, x - 52, groundY], g);
-    for (let j = 0; j < 12; j++) {
-        let ph = (T * .3 + j / 12) % 1;
-        c.globalAlpha = alpha * (1 - ph) * .8 * p;
-        dot(x + Math.sin(j * 2.4) * (10 + ph * 30), 66 + ph * (groundY - 90), 1.8, '#ffe9b8')
+    line(25,194,335,194,'#ae9772',1)
+    if(kin){
+        kinPortrait(57,259,{t:kin.job},kin.job,.85)
+        label('第'+kin.generation+'代 · '+kin.name,91,218,21,familyInk,'left',240,true)
+        label(previous?previous.name+' → '+kin.name:pos?'前代未录 → '+kin.name:'沈氏祖田 → '+kin.name,91,243,13,familyInk,'left',238)
+        const decision=kin.limited?'实际择业 · '+jobs[kin.job]:kin.asked==null?'顺其自然 · '+jobs[kin.job]:
+            '托梦'+jobs[kin.asked]+' · '+(kin.accepted?'听劝改行':'未听劝，仍')+jobs[kin.job]
+        label(decision,91,269,14,familyRed,'left',238,true)
+        if(kin.limited){
+            label('旧档仅留姓名与职业',180,344,17,familyInk,'center',302,true)
+            label('这一代的收支和传承细节未记录',180,374,14,familyInk)
+        } else {
+            const labels=['家产','人丁','声望','香火'],keys=['g','p','r','f']
+            label('这一代的家计 · 结算前 → 结算后',180,309,13,familyInk,'center',302,true)
+            keys.forEach((key,i)=>{
+                const x=61+i*80,delta=kin.after[key]-kin.before[key]
+                label(labels[i],x,333,12.5,familyInk,'center',76)
+                label(kin.before[key]+' → '+kin.after[key],x,357,16,familyInk,'center',76,true)
+                label((delta>=0?'+':'')+delta,x,380,14,delta<0?familyRed:'#536a4d','center',76,true)
+            })
+            line(25,399,335,399,'#ae9772',1)
+            label('这一代留下什么',28,420,16,familyInk,'left',300,true)
+            const entries=kin.notes.length?kin.notes:['这一代选择'+jobs[kin.job]+'，家计变化如上。']
+            const lines=entries.flatMap(s=>wrap(s,300,14)), pages=Math.max(1,Math.ceil(lines.length/4))
+            const notePage=Math.min(familyRead.notePage,pages-1)
+            lines.slice(notePage*4,notePage*4+4).forEach((s,i)=>label(s,28,447+i*20,14,familyInk,'left',302))
+            if(pages>1){label('更多记事 '+(notePage+1)+'/'+pages+' ›',180,540,13,familyRed,'center',300,true);hit(25,520,310,35,()=>familyRead.notePage=(notePage+1)%pages,'更多记事 '+(notePage+1)+'/'+pages+' ›')}
+        }
+    }else{
+        label(pos<S.i?'这一代的记录未保留':'这一代尚未结算',180,222,21,familyInk,'center',300,true)
+        if(pos===S.i && !S.offer && !S.decree && !S.betrothal){
+            label('接谁的心愿，续谁的家书？点人选看利害',180,254,13,familyInk,'center',302)
+            S.kids.forEach((k,i)=>{
+                const y=282+i*81,wish=promiseFor(k.t),match=S.mentor&&k.skill===(S.mentor.skill^1)
+                box(24,y,312,71,'#d5c4a1',5);kinPortrait(52,y+44,k,k.t,.62)
+                label('接棒 · '+k.name+' · 愿'+jobs[k.t],80,y+18,16,familyInk,'left',246,true)
+                const clue=wish?'顺志可替'+wish.name+'立'+halls[k.t]:match?(S.books||[]).includes(Math.floor(k.skill/2))?'可与'+S.mentor.name+'重印家书':'可与'+S.mentor.name+'合著新卷':k.skill==null?traits[k.t]:crafts[k.skill][0]+' · '+crafts[k.skill][1]
+                label(clue,80,y+43,13,familyInk,'left',246)
+                hit(24,y,312,71,()=>{S.sel=i;familyRead=null;setFx('sel')},'接棒 · '+k.name+' · 愿'+jobs[k.t])
+            })
+            label('选人不花香火；下一页再决定托梦或顺志',180,548,12.5,familyInk,'center',304)
+        }else{
+            label(pos===S.i?'先完成本次家议':pos<S.i?'后续新记录会逐代收入家传':'后面的年景与子孙还未出现',180,332,16,familyInk,'center',302,true)
+            label('翻阅不会消耗香火，也不会推进年景',180,373,13,familyInk,'center',300)
+        }
     }
-    c.globalAlpha = alpha;
-    ell(x, groundY + 2, 40, 8, 'rgba(255,217,122,.35)');
-    let pop = Math.max(.3, easeBack(anim('sel', 520))),
-        hx = x + (shake || 0);
-    poly([hx - 26 * pop, groundY, hx + 26 * pop, groundY, hx + 15 * pop, groundY - 46 * pop, hx - 15 * pop, groundY - 46 * pop], jobCol[k.t]);
-    box(hx - 15 * pop, groundY - 30 * pop, 30 * pop, 6, 'rgba(20,14,10,.5)', 3);
-    avatar(hx, groundY - 62 * pop, 23 * pop, heirSeed(k, S.i), mood);
-    jobIcon(hx + 30 * pop, groundY - 34 * pop, 12 * pop, k.t);
-    incense(x, groundY + 4, 12);
-    c.restore()
+    btn('上一代',570,()=>{familyRead.generation=Math.max(1,familyRead.generation-1);familyRead.notePage=0},20,92,false,44)
+    btn('返回家议',570,()=>familyRead=null,118,124,true,44)
+    btn('下一代',570,()=>{familyRead.generation=Math.min(12,familyRead.generation+1);familyRead.notePage=0},248,92,false,44)
 }
 function drawScene() {
-    let skies = [
-            ['#7a5426', '#3a2a1c'],
-            ['#9a6a35', '#4a2e1e'],
-            ['#5a3550', '#2e1e33'],
-            ['#33456e', '#1e2438']
-        ][S.w],
-        g = c.createLinearGradient(0, 57, 0, 247);
-    g.addColorStop(0, skies[0]);
-    g.addColorStop(1, skies[1]);
-    c.save();
-    clipPanel(8, 57, 344, 190, 18);
-    illustration();
-    c.globalAlpha = .94;
-    box(8, 57, 344, 190, g);
-    c.globalAlpha = 1;
-    ell(180, 256, 200, 44, ['#6e5a2e', '#7a5a38', '#4a3644', '#2e3a52'][S.w]);
-    drawWeather();
-    const lineage = recordsOfKin()
-    drawTree(lineage);
-    if (S.sel >= 0 && S.kids[S.sel]) {
-        drawBeamHeir(248, 232, S.kids[S.sel], 0, 0, 1);
-        bubble(248, 106, 138, '祖宗……是您吗？', true)
-    } else if (lastDream && anim('dreamFx', 1800) < 1) {
-        // 托梦结果：光柱罩住子孙，听劝点头、不听劝摇头
-        let p = anim('dreamFx', 1800),
-            fade = p < .75 ? 1 : 1 - (p - .75) / .25,
-            shake = lastDream.obeyed ? 0 : Math.sin(T * 34) * 4.5 * (1 - p),
-            nod = lastDream.obeyed ? Math.abs(Math.sin(T * 7)) * 4 * (1 - p) : 0;
-        c.globalAlpha = .38 * fade;
-        box(8, 57, 344, 190, '#140e0a');
-        c.globalAlpha = 1;
-        drawBeamHeir(261, 232 + nod, lastDream.kid, lastDream.obeyed ? 1 : -1, shake, fade);
-        c.globalAlpha = fade;
-        bubble(261, 106, 166, '「' + lastDream.line + '」', true);
-        c.globalAlpha = 1
-    }
-    const last = lineage[S.i-1]
-    const heir = S.sel>=0 && S.kids[S.sel]
-    const caption = heir ? '入梦 · '+heir.name+'盼'+jobs[heir.t] :
-        last ? '上代 · '+last.name+' / '+jobs[last.job] : '家谱第一页 · 沈氏祠堂'
-    box(177,214,169,28,'rgba(30,18,16,.91)',7)
-    label(caption,261,228,12,accent,'center',159,true)
-    if (S.ally != null) {
-        box(178,60,103,23,'rgba(20,14,10,.68)',11)
-        label(houses[S.ally]+' · 姻亲',229,72,11.5,accent,'center',99,true)
-    }
-    c.restore()
+    drawCourtyard({x:8,y:57,w:344,h:143})
+    const kin=recordsOfKin()[S.i-1],heir=S.sel>=0?S.kids[S.sel]:null
+    box(8,198,344,49,'#3b3930',9)
+    const from=kin?kin.name+' · '+jobs[kin.job]:'祖田交到后人手中'
+    label(from,22,212,12.5,'#eadbb9','left',190,true)
+    label(heir?'传给 '+heir.name+' · 愿'+jobs[heir.t]:'第'+(S.i+1)+'代 · 待选继承人',22,233,13,'#eadbb9','left',223,true)
+    label('翻开家传 ›',296,223,12.5,'#efbd75','center',96,true)
+    hit(8,57,344,190,openFamilyBook,'翻开家传')
 }
 // 四条资源条（动画过渡 + 增减飘字）
 function drawRes() {
@@ -529,8 +442,8 @@ function drawRes() {
     })
 }
 // 按钮行卡片（坐标与原 choices 完全一致：x18 w324，y380 起每 55）
-function cardRow(y, f, draw) {
-    btn('', y, f, 18, 324, false);
+function cardRow(y, f, draw, name) {
+    btn('', y, f, 18, 324, false, 46, name);
     draw(y)
 }
 function drawHeirCard(k, i, y) {
@@ -540,8 +453,7 @@ function drawHeirCard(k, i, y) {
     c.globalAlpha = Math.max(0, p);
     c.translate(dx, 0);
     box(18, y, 7, 46, jobCol[k.t], 3);
-    dot(50, y + 23, 19.5, 'rgba(255,249,236,.16)');
-    avatar(50, y + 23 + Math.sin(T * 2.4 + i * 2) * 1.4, 16.5, heirSeed(k, S.i), i === 1 ? 1 : 0);
+    kinPortrait(50,y+32,k,k.t,.6);
     const match=S.mentor&&k.skill===(S.mentor.skill^1)
     const wish = promiseFor(k.t)
     label(k.name+(k.skill==null?'':' · '+crafts[k.skill][0])+(match?' ★':'')+(wish?' 愿':''),76,y+15,15,match||wish?accent:ink,'left',143,true);
@@ -654,7 +566,7 @@ function kinship() {
             poly([x - 16, yy - 2, x, yy - 15, x + 16, yy - 2], '#a95343');
             label('仓', x, yy + 6, 11, '#4a3626', 'center', 20, true)
         }
-    })));
+    }), row[0]));
     label('盟约持续三代，姻亲会照拂沈氏子孙', 180, 566, 12.5, dim)
 }
 // 乡约要求两代交接不同手艺；每代的试算也显示到期的回款，未完工有明确退路。
@@ -693,16 +605,22 @@ function buildCommission(next,job,notes) {
     if(done){next.r+=4;next.f+=2}
     next.commissionReceipt=project.name+(done?'落成 · 家产+'+(project.reward||12)+' 声望+4 香火+2':'未完工 · 退回 2 家产')
     notes.push(next.commissionReceipt)
+    next.projects=[...(next.projects||[]),{name:project.name,generation:next.i+1,completed:done}].slice(-6)
     next.commission=null
 }
 function drawCommission() {
     const offer=commissionOffer()
     box(16,308,328,318,'#291f23',14)
-    heading('乡约工程 · '+offer.name,340)
-    paragraph('两代各做一次'+offer.jobs.map(j=>jobs[j]).join('、')+'，让两种本领接上。',374,302,15)
-    label('开工先付 '+offer.cost+' 家产 · 两代内完成',180,418,14,ink)
-    label('落成返 '+offer.reward+' 家产，声望+4、香火+2',180,442,14,accent)
-    label('未完工退2家产；托梦改行仍可能不听劝',180,466,13,dim)
+    heading('乡约工程 · '+offer.name,329)
+    label('先付 '+offer.cost+' 家产 · 两代各做一次'+offer.jobs.map(j=>jobs[j]).join('、'),180,354,14,ink,'center',300)
+    label('落成返 '+offer.reward+' 家产，声望+4、香火+2；未成退2',180,375,13.5,accent,'center',304)
+    label('本代候选 · 下代人选未定',180,400,13.5,ink,'center',300,true)
+    S.kids.forEach((k,i)=>{
+        const fits=offer.jobs.includes(k.t)
+        label(k.name+' · 顺志'+jobs[k.t]+(crafts[k.skill]?' · '+crafts[k.skill][0]:''),34,420+i*17,13,ink,'left',184)
+        label(fits?'可接一项':'需托梦改行',326,420+i*17,12.5,fits?accent:dim,'right',102)
+    })
+    label('托梦改行可能不听劝',180,474,12.5,dim,'center',300)
     btn('出资开工 · 家产 −'+offer.cost,490,()=>acceptCommission())
     btn('先不接 · 回到家议',570,()=>{commissionRead=null})
 }
@@ -747,26 +665,35 @@ function ledgerLine(plan, labelText) {
     const s = plan.next
     return (plan.lost ? '失宅·' : '') + labelText + ' '+household(s)+' 望'+s.r+' 香'+s.f
 }
+function drawSuccessionReceipt() {
+    const settled=S.succession
+    if (!settled || settled.generation!==S.i || !jobs[settled.job]) return
+    const natural = settled.asked == null, outcome = natural ? '顺志：'+jobs[settled.job] :
+        '托梦：'+jobs[settled.asked]+'  →  '+(settled.accepted?'听劝 · 改行':'未听劝 · 仍')+jobs[settled.job]
+    box(14,5,251,44,'#f3e7ce',11)
+    box(20,14,3,26,settled.accepted===false?'#a56247':'#62724a',1.5)
+    label('第'+settled.generation+'代 · '+settled.name,31,17,12.5,'#66513a','left',224,true)
+    label(outcome,31,35,14,'#3b2b26','left',224,true)
+}
 function dream(j) {
     let k = S.kids[S.sel],
         cost = j === 3 || j === k.t ? 0 : 2;
     if (S.f < cost) return toast('香火不足，试试顺其自然')
     resFrom = [S.g, S.p, S.r, S.f];
+    const before=familyResources(S),year=S.w
     const refuse = yearPlan(k,k.t,cost), offer = cost && yearPlan(k,j,cost)
     const terms = offer && talkTerms(k,j,offer,refuse)
     const obeyed = !cost || rnd(100)<terms.pct
     const job = obeyed&&cost ? j : k.t
     const plan = obeyed&&offer ? offer : refuse
     Object.assign(S,plan.next)
+    // 记真实结算而非预览；不从表情、概率或风味台词反推原因。
+    S.succession={generation:S.i+1,name:k.name,asked:cost?j:null,accepted:cost?obeyed:null,job}
+    S.lineage=[...(S.lineage||[]).filter(r=>r.generation!==S.i+1),
+        {...S.succession,wish:k.t,weather:year,before,after:familyResources(S),notes:plan.notes.slice()}].slice(-12)
     plan.notes.forEach(log)
     if (S.chain === 3) burst(254,153,'rgba(248,206,120,.48)',26)
     let line = cost ? (obeyed ? obeyLines[S.i % 3] : disobeyLines[(S.i + S.sel) % 4]) : '没等到托梦，他自己拿了主意。';
-    lastDream = {
-        kid: k,
-        obeyed,
-        line
-    };
-    setFx('dreamFx');
     setFx('res');
     setFx('grow');
     setFx('weather');
@@ -801,11 +728,13 @@ function dream(j) {
 }
 
 function play() {
+    if(familyRead?.run===S)return drawFamilyBook()
     if (!booted) {
         booted = true;
         setFx('cards');
         setFx('weather')
     }
+    drawSuccessionReceipt();
     drawScene();
     drawRes();
     if(commissionRead?.run===S && S.offer) return drawCommission()
@@ -845,7 +774,7 @@ function play() {
                 label('俭', x, yy + 5, 11, '#4a3626', 'center', 20, true)
             } else if (i === 1) jobIcon(x, yy, 13, 1);
             else incense(x, yy + 12, 5)
-        })));
+        }), row[0]));
         label('祖训立下之后，还要为子孙定一门姻亲', 180, 566, 12.5, dim);
         return
     }
@@ -857,7 +786,7 @@ function play() {
             S.sel = i;
             setFx('sel');
             buzz()
-        }, y => drawHeirCard(k, i, y)));
+        }, y => drawHeirCard(k, i, y), '选择继承人 · '+k.name+' · 志向'+jobs[k.t]));
         familyLedger()
     } else {
         let k = S.kids[S.sel];
@@ -867,9 +796,9 @@ function play() {
             label(ledgerLine(refused,'没听劝 · '+jobs[k.t]), 180, 356, 13, refused.lost?'#ffb0a0':dim, 'center', 326)
         } else label('香火不足，顺志或重选继承人',180,356,13,accent)
         const alternatives = [0, 1, 2].filter(j => j !== k.t)
-        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y, refused)))
+        alternatives.forEach((j, i) => cardRow(380 + i * 55, () => dream(j), y => drawDreamRow(j, y, refused), '托梦 · '+jobs[j]))
         btn('重选继承人', 490, () => { S.sel = -1; setFx('cards') })
-        cardRow(545, () => dream(3), y => drawDreamRow(3, y, refused))
+        cardRow(545, () => dream(3), y => drawDreamRow(3, y, refused), '顺其自然 · '+jobs[k.t])
         const wish = promiseFor(k.t)
         label('托梦花 2 香火，没听劝也扣。上方已算入。',180,606,12.5,dim)
         if (wish) label('顺志替' + wish.name + '立' + halls[k.t] + ' · 家产+3，往后' + hallBonus(k.t).label, 180, 627, 13, accent)
@@ -877,6 +806,22 @@ function play() {
     }
 }
 
+
+// 原生文字操作只镜像本帧已绘制的文字与触区，不读取整个存档或预演后代。
+// 同层的家传翻页保持按钮焦点；选人、托梦、家议各有独立返回位置。
+function keyboardScreen() {
+    const layer=familyRead?.run===S?'book':commissionRead?.run===S&&S.offer?'commission':
+        S.offer?'offer':S.betrothal?'kinship':S.decree?'decree':S.sel<0?'heirs':'dream'
+    return 'family:'+S.i+':'+layer
+}
+function keyboardHeading() {
+    if(familyRead?.run===S)return '沈氏家传'
+    if(commissionRead?.run===S&&S.offer)return '乡约工程'
+    if(S.offer)return '第'+S.i+'代家议'
+    if(S.betrothal)return '两姓之约'
+    if(S.decree)return '修订祖训'
+    return '第'+(S.i+1)+'代 · '+(S.sel<0?'挑选继承人':'顺志或托梦')
+}
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
@@ -918,6 +863,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -928,6 +876,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -969,13 +931,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -994,26 +957,30 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -1034,6 +1001,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -1102,6 +1070,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1136,21 +1106,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1264,7 +1255,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1451,6 +1442,9 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1462,9 +1456,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1478,11 +1475,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1503,8 +1501,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],
@@ -1513,15 +1512,34 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
+            texts:accessibleText, titles:accessibleTitles, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1550,19 +1568,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
@@ -1600,6 +1612,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1611,10 +1624,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()

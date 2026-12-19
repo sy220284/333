@@ -1,7 +1,7 @@
 const title = "谁偷了我的时间"
 const accent = '#99ead7',
     intro = '小镇的一季，只需一分钟。\n可每到第四季，钟楼的粮袋就少一角——有人在偷时间。',
-    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。每季每 3 人耗 1 粮，不足 3 人按 3 人算。双数季结余至少 3 粮，书院才增加人口。未破案时每四季失窃 3 粮。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，查清三次须跨过三次失窃。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。集齐证词后根据钥匙材质指认开锁人。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，普通限两次、漫长冬季三次。结算按人口、库存、线索与结局评分，并记录最佳成绩。第16季起，初案结案后可选查支钟停摆。对四份时刻记录，找出延误路段，再选择供粮或造齿轮；跳过也能照常完局。新开局第12季结案后，还可查冬粮账册：用发出、路损和实收对账，找出少计粮食的仓秤。查对后选择即刻追回六粮，或付两齿轮修秤，使后续每季保全一粮。两项只能选一项，均可跳过。'
+    help = '经营 24 季，每过去一分钟自动结算一季。点钟面可立即推进，但消耗拨针：共 3 枚，每 20 秒恢复 1 枚，用完后点钟面校准发条，命中金色区即可补针，连中三次额外得两枚齿轮。\n麦田供粮，工坊产齿轮，书院吸引居民。每季每 3 人耗 1 粮，不足 3 人按 3 人算。双数季结余至少 3 粮，书院才增加人口。未破案时每四季失窃 3 粮。首次失窃会暂停自动结算，离线时间也只算到这里。你可以先追查，也可点钟面推进，稍后再查。失窃后才能追查新线索，普通听证需等三次失窃；两条已知证据能唯一匹配时，可提前听证。花两齿轮追查先查钥匙，第一条找回两粮、第二条返还两齿轮。也可在失窃当季用两枚拨针截查，先查锁孔，不领追查返还，每季最多一次。\n第二条线索到手时若已知锁孔和一把钥匙，可在线索簿排除一名清白者，答对补一枚拨针，满针改送一齿轮。锁屑与已知钥匙一致时，可直接提前听证，不必再查第三条。第12季仍按原日程结算失窃，之后归还6粮。\n嫌疑人有三位：粮仓管理员阿穗、巡夜人阿澈、钟表匠老温。期末留下至少 8 人且查清真相即可复原钟楼。回拨撤销上一季，普通限两次、漫长冬季三次。结算按人口、库存、线索与结局评分，并记录最佳成绩。第16季起，初案结案后可选查支钟停摆。对四份时刻记录，找出延误路段，再选择供粮或造齿轮；跳过也能照常完局。新开局第12季结案后，还可查冬粮账册：用发出、路损和实收对账，找出少计粮食的仓秤。查对后选择即刻追回六粮，或付两齿轮修秤，使后续每季保全一粮。两项只能选一项，均可跳过。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (!quiet && typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (!quiet && typeof buzz === 'function') buzz() } catch (e) {} },
@@ -81,15 +81,27 @@ function evidence(){
     return [SUSPECTS[owners[0]].name+'保管铜钥匙', SUSPECTS[owners[1]].name+'拿的是银钥匙',
         '锁孔里留下了'+['铜','银','铁'][metal]+'屑']
 }
+// 只在已取得材质与已取得钥匙匹配时开放提前听证；不拿未知钥匙来排除人。
+function proofOwner() {
+    if (S.clue !== 2 || !S.factIds.includes(2)) return null
+    const known = S.factIds.find(id=>id===0||id===1)
+    if (known === undefined) return null
+    const {owners,metal}=keyFacts()
+    return known === metal ? owners[known] : null
+}
+const caseClosed = () => S.clue === 3 || S.caseConfirmed === true
+const canHearEarly = () => !S.caseDue && !caseClosed() && proofOwner() !== null
+
 function canIntercept() {
-    return S.q > 0 && S.q % 4 === 0 && S.q !== S.interceptAt && S.thefts > S.clue && S.clue < 3
+    return S.q > 0 && S.q % 4 === 0 && S.q !== S.interceptAt && !S.caseDue && !caseClosed() && S.thefts > S.clue
 }
 function collect(intercept) {
     // 触摸与自动换季可能在同一帧：先结算，不能按旧画面扣资源。
     const q = S.q
     tick()
-    if (S.end || q !== S.q || S.caseOpen) return
-    if (S.clue === 3) return toast('已经查清，粮仓已经封好')
+    if (S.end || q !== S.q || S.caseOpen || S.caseReceipt) return
+    if (S.caseDue) return toast('证据已确认 · 第 12 季统一结算')
+    if (caseClosed()) return toast('已经查清，粮仓已经封好')
     if (S.thefts <= S.clue) return toast('尚无新痕迹，每四季失窃一次')
     if (intercept) {
         if (!canIntercept()) return toast('只能在失窃当季截查一次，旧案可用齿轮')
@@ -107,7 +119,7 @@ function collect(intercept) {
     S.factIds.push(id)
     S.clue++
     if (S.clue === 1 && S.q === 4) S.time = Date.now()
-    if (S.clue === 3) {S.caseOpen=true;S.excluded=[];S.culprit=S.culprit??2}
+    if (S.clue === 3) {S.caseOpen=true;S.excluded=S.excluded||[];S.culprit=S.culprit??2}
     const s = evidence()[id]
     log('第' + q + '季 · ' + (intercept ? '截查' : '追查') + '：' + s)
     vBurst(180,112,'#ffd166',24)
@@ -116,7 +128,7 @@ function collect(intercept) {
     fxTrack('clue', {clue:S.clue, q, intercept:Number(intercept)})
 }
 function canInfer() {
-    return S.clue === 2 && S.factIds.includes(2) && !S.verified
+    return !S.caseDue && !caseClosed() && S.clue === 2 && S.factIds.includes(2) && !S.verified
 }
 function clearWitness(person) {
     tick()
@@ -184,39 +196,77 @@ function returnToTown(close) {
 }
 function caseBook() {
     townPaper(63,218)
-    label('钟楼线索簿 · '+S.clue+'/3',180,102,20,paperInk,'center',274,true)
+    label('钟楼线索簿 · '+(S.caseConfirmed?'已结案':S.clue+'/3'),180,102,20,paperInk,'center',274,true)
     evidenceRows(S.factIds,157)
     if (canInfer()) {
         label('铜、银、铁各一把。谁一定没开过锁？',180,306,16,ink,'center',320,true)
         label('选一位，仅一次 · 正确补 1 针，满针换 1 齿轮',180,340,14,accent)
         choices(SUSPECTS.map((s,i) => ['排除 ' + s.name, () => clearWitness(i)]),372)
         SUSPECTS.forEach((_,i)=>vFace(54,396+i*55,14,i))
+    } else if (S.caseConfirmed) {
+        paragraph(confessions[S.culprit??2],343)
     } else if (S.verified) {
         heading((S.verified.ok ? '推理成立' : '推理未成立') + ' · ' + S.verified.result,337)
         paragraph(S.verified.reason,392)
-    } else if (S.clue === 3) {
+    } else if (caseClosed()) {
         paragraph(confessions[S.culprit ?? 2],343)
+    } else if (S.caseDue) {
+        paragraph(SUSPECTS[S.culprit].name+'已承认 · 第 12 季归还 6 粮',343)
     } else {
         paragraph('追查 · 花 2 齿轮，优先查钥匙。第一条找回 2 粮，第二条退 2 齿轮。\n截查 · 失窃当季花 2 拨针，先查锁孔，无返还。\n若前两条里有锁屑，可在这里排除一人，答对补针。',310,300,15)
+    }
+    if (canHearEarly() && S.thefts>S.clue && !canInfer()) {
+        btn('继续取证 · 2 齿轮',481,()=>{S.caseBook=false;collect(false)},18,324,false,40)
     }
     label(firstTheftPending() ? '首次失窃 · 时钟暂停' : '查阅期间小镇照常计时',180,540,13,dim)
     btn('返回小镇',558,returnToTown(() => { S.caseBook = false }),18,324,true)
 }
+function openEarlyTrial() {
+    tick()
+    if (S.end || S.caseOpen || S.caseReceipt || !canHearEarly()) return
+    S.caseOpen='early'
+    S.earlyOpenedAt=Date.now()
+    S.excluded=S.excluded||[]
+}
+function closeEarlyTrial() {
+    S.time+=Math.max(0,Date.now()-S.earlyOpenedAt)
+    delete S.earlyOpenedAt
+    S.caseOpen=false
+}
+function payCase(i, proven=false) {
+    if (proven) {
+        delete S.caseDue
+        S.caseConfirmed=true
+    }
+    S.caseOpen=false
+    S.caseBook=S.market=S.winding=false
+    S.caseReceipt=true
+    S.food+=6
+    log('听证结案 · '+SUSPECTS[i].name+'归还 6 粮')
+    log(confessions[i])
+    fxSfx('good')
+}
 function trial(){
+    const early=S.caseOpen==='early'
     townPaper(66,239)
-    label('钟楼听证会',180,96,22,paperInk,'center',245,true)
+    label(early?'提前听证 · 两条证据相符':'钟楼听证会',180,96,21,paperInk,'center',245,true)
     label('三人各持一把钥匙 · 铜、银、铁各一把',183,130,14,paperSepia,'center',280,true)
-    evidenceRows([0,1,2],176)
+    evidenceRows(early?S.factIds:[0,1,2],176)
     label('谁开了粮仓？误判扣 2 粮，可重新指认',180,331,15,ink,'center',316,true)
     choices(SUSPECTS.map((p,i)=>[S.excluded.includes(i)?p.name+' · 已排除':p.name+' · '+p.role,()=>{
         if(S.excluded.includes(i))return
-        if(i!==S.culprit){
+        const answer=early?proofOwner():S.culprit
+        if(answer===null)return
+        if(i!==answer){
             S.excluded.push(i);S.food=Math.max(0,S.food-2)
             log(p.name+'出示了不在场证明');return toast('指认有误 · 损失口粮')
         }
-        S.caseOpen=false;S.caseReceipt=true;S.food+=6
-        log('听证结案 · '+p.name+'归还 6 粮')
-        log(confessions[i])
+        if(!early){payCase(i);return}
+        closeEarlyTrial()
+        if(S.q>=12){payCase(i,true);return}
+        S.caseDue=12
+        log('提前听证 · '+p.name+'承认开锁 · 第12季统一归还')
+        toast('提前听证成立 · '+p.name+'已承认')
         fxSfx('good')
     }]))
     SUSPECTS.forEach((_,i)=>{
@@ -228,7 +278,8 @@ function trial(){
             line(300,cy+2,312,cy-8,accent,2.4)
         }
     })
-    label('听证暂停结算 · 现有 '+S.food+' 粮',180,575,14,dim)
+    label(early&&S.q<12?'确认后第 12 季归还 6 粮 · 现有 '+S.food+' 粮':'听证暂停结算 · 现有 '+S.food+' 粮',180,568,14,dim)
+    if(early)btn('暂缓听证 · 返回小镇',589,returnToTown(closeEarlyTrial),18,324,false,39)
 }
 
 function caseReceipt() {
@@ -265,7 +316,7 @@ const relayPlans = [
     {id:'gear',label:'拨给工坊',resource:'food',cost:6,text:'付 6 粮 · 每季 +1 齿轮'}
 ]
 function relayAvailable() {
-    return S.relayVersion===1 && S.q>=16 && S.q<24 && S.clue===3 && !S.caseOpen && !S.caseReceipt
+    return S.relayVersion===1 && S.q>=16 && S.q<24 && caseClosed() && !S.caseOpen && !S.caseReceipt
 }
 function relayTimes() {
     // 使用已有本局参数决定故障与起始分，不改原案的抽签或档案。
@@ -343,7 +394,7 @@ function relayCase() {
 
 // 结案后的独立账案。只向 R9 新开局提供，不改变旧档的粮仓案和支钟案。
 function supplyAvailable(){
-    return S.supplyVersion===1 && S.q>=12 && S.q<24 && S.clue===3 && !S.caseOpen && !S.caseReceipt
+    return S.supplyVersion===1 && S.q>=12 && S.q<24 && caseClosed() && !S.caseOpen && !S.caseReceipt
 }
 function supplyRecords(){
     let seed=(S.supplySeed??((S.culprit??2)+2*(S.keyOwner??0)))>>>0
@@ -450,6 +501,7 @@ function vBurst(x, y, col, n = 16) {
 }
 function vDrawParts() {
     V.parts = V.parts.filter(b => Date.now() - b.t < 900)
+    if (reducedMotion) { c.globalAlpha = 1; return }
     V.parts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -513,178 +565,143 @@ const SEASON_ART = [
     { sky: '#33455e', hill: '#5a6e86', ground: '#dfe9f2', wheat: '#c9b18c', name: '冬' }
 ]
 
+// 只投影公开状态。未知钥匙、嫌疑人身份及支案答案不进入镇景。
+function townWorld(s) {
+    const solved=!s.caseOpen&&(s.clue===3||s.caseConfirmed===true)
+    return {people:Math.max(0,s.p||0),food:Math.max(0,s.food||0),gears:Math.max(0,s.g||0),
+        buildings:(s.b||[1,0,0]).slice(),season:s.q||0,clues:s.clue||0,
+        stolen:s.thefts||0,solved,due:!!s.caseDue,restored:solved&&(s.p||0)>=8,
+        ended:!!s.end,scale:s.supplyResult==='scale',relay:s.relayResult||null}
+}
+const townPlaces=[
+    {name:'麦田',x:53,y:176,kind:0}, {name:'工坊',x:291,y:164,kind:1},
+    {name:'书院',x:111,y:213,kind:2}, {name:'粮仓',x:286,y:216,kind:3}
+]
+// 合并同一块已绘制内容的换行碎片；不从存档补充未公开的文字。
+function townReadGroup(start,lines) {
+    if(accessibleCapture)accessibleText.splice(start,accessibleText.length-start,...lines)
+}
+function townScene(x,y,w,h,summary=false) {
+    const readStart=accessibleText.length
+    const a=townWorld(S),si=a.season%4,pal=SEASON_ART[si]
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    const skyFill=c.createLinearGradient(0,0,0,190)
+    skyFill.addColorStop(0,'#0d2630');skyFill.addColorStop(1,si===3?'#5a6c79':'#406c66')
+    box(0,0,360,190,skyFill)
+    // 纸雕的远岸与河床；基础轮廓不随案件答案变化。
+    poly([0,104,37,78,91,91,140,69,204,86,278,60,360,90,360,190,0,190],'#254849')
+    poly([0,124,70,105,128,123,215,98,310,113,360,101,360,190,0,190],'#416361')
+    poly([0,165,102,139,205,151,360,123,360,140,208,168,106,154,0,181],'#7db5ad')
+    for(let i=0;i<9;i++)line(9+i*42,169-i*3,26+i*42,166-i*3,'#add7c7',1)
+    // 同一座梯形地台容纳生产、居住与粮仓。低人口不会获得额外灯火。
+    poly([18,125,180,78,343,129,321,169,180,188,39,163],'#25403d')
+    poly([18,120,180,73,343,124,321,160,180,178,39,155],si===3?'#b4c7c5':'#88967a')
+    poly([49,145,171,113,304,145,181,164],'#c4b38b')
+    line(71,134,177,104,'#e0cda6',3);line(181,111,291,145,'#e0cda6',3)
+    // 每块麦田是一条地垄；超出示意容量仍用数量牌准确标示。
+    for(let k=0;k<Math.min(6,a.buildings[0]);k++){
+        const yy=99+k*4;poly([20,yy+16,69,yy,100,yy+9,52,yy+26],'#5a5140')
+        for(let j=0;j<6;j++)vWheat(28+j*10,yy+17-j*2,9+(j%2)*3,pal.wheat,Math.sin(T*1.5+j)*1.5)
+    }
+    function house(cx,base,width,height,roof,body,lights){
+        box(cx-width/2+3,base-height+3,width,height,'#243f3c',2)
+        box(cx-width/2,base-height,width,height,body,2)
+        poly([cx-width/2-4,base-height,cx,base-height-13,cx+width/2+4,base-height],roof)
+        line(cx-width/2-2,base-height,cx,base-height-12,'#e3cc9c',1.4)
+        for(let j=0;j<Math.min(6,lights);j++)box(cx-width/2+6+(j%3)*10,base-height+7+Math.floor(j/3)*10,5,6,'#f5d38f',1)
+        box(cx-4,base-13,8,13,'#2a4142',1)
+    }
+    if(a.buildings[1]){
+        house(291,116,48,23+Math.min(3,a.buildings[1])*5,'#8e5940','#ba8b66',a.people?3:0)
+        box(310,64,7,24,'#8e765d');vGear(280,102,9,a.people?T*.4:0,'#e1ba71')
+        if(a.people)for(let j=0;j<3;j++){const t=(T*.25+j/3)%1;c.globalAlpha=.35*(1-t);dot(313+9*t,62-19*t,3+5*t,'#d1d5c6')}c.globalAlpha=1
+    }else{line(266,113,316,113,'#748d83',2);label('工坊空地',291,106,12,'#f1ebd6','center',65)}
+    if(a.buildings[2]){
+        house(111,149,42,21+Math.min(3,a.buildings[2])*5,'#43676b','#d0b992',a.people?Math.min(6,a.buildings[2]*2):0)
+        box(104,119,7,10,'#f0e6c9');box(112,119,7,10,'#b76f59')
+    }else{line(88,147,133,147,'#647e74',2);label('书院空地',111,138,12,'#f1ebd6','center',62)}
+    // 仓窗与地窖是同一个地方：封条只表示已经公开的结案状态。
+    house(285,153,46,30,'#667163','#c6ab7e',0)
+    for(let j=0;j<Math.min(6,a.food);j++)box(265+(j%3)*11,132+Math.floor(j/3)*9,8,8,'#9a7047',3)
+    box(280,139,12,14,'#193139',2)
+    if(a.solved){line(281,141,291,151,'#e5d3aa',3);line(291,141,281,151,'#e5d3aa',3)}
+    else if(a.stolen){line(280,140,293,148,'#b6874d',2);dot(296,151,2,'#dac39a');dot(302,153,2,'#dac39a')}
+    if(a.scale){line(315,137,315,151,'#f2d39b',2);line(307,141,323,141,'#f2d39b',2);line(308,141,306,146,'#f2d39b',1);line(322,141,324,146,'#f2d39b',1)}
+    // 钟楼只在满足真实复原条件的结局亮灯；进行中沿季数报时。
+    house(180,132,38,82,'#385766','#b9b3a0',0)
+    box(171,94,18,25,a.restored?'#e9c77f':'#324a4b',3)
+    for(let j=0;j<3;j++)line(161,83+j*15,199,83+j*15,'#8f9688',1)
+    dot(180,50,36,'#203941');dot(180,50,32,'#ccaa6e');dot(180,50,28,'#f3e4bd')
+    for(let j=0;j<12;j++){const z=j*Math.PI/6;line(180+23*Math.sin(z),50-23*Math.cos(z),180+26*Math.sin(z),50-26*Math.cos(z),'#544b3c',j%3?1:2)}
+    const angle=a.season*Math.PI/2,minute=a.ended&&!a.restored?0:T*.3
+    line(180,50,180+15*Math.sin(angle),50-15*Math.cos(angle),'#2b494b',4)
+    line(180,50,180+22*Math.sin(minute),50-22*Math.cos(minute),'#a56649',2)
+    dot(180,50,3,'#8d6844')
+    // 居民点数与当前人口一致（多于24人时，牌面注明完整人数）。
+    for(let j=0;j<Math.min(24,a.people);j++){
+        const px=144+(j%8)*11,py=149+Math.floor(j/8)*9
+        dot(px,py-3,2.1,'#ead7b4');line(px,py,px,py+4,['#294f58','#825949','#d6be88'][j%3],3)
+    }
+    if(!a.people)label('街道无人',182,151,13,'#354c4b','center',80,true)
+    const plaque=(str,cx,cy,width)=>{box(cx-width/2,cy-9,width,18,'#15353b',4);label(str,cx,cy,12,'#f4e7c8','center',width-5,true)}
+    const placeLabels=['麦田 '+a.buildings[0],'工坊 '+a.buildings[1],'书院 '+a.buildings[2],a.solved?'粮仓已封':a.due?'粮仓 · 待归还':a.stolen?'粮仓 · 待查':'粮仓']
+    plaque(placeLabels[0],53,123,68);plaque(placeLabels[1],291,108,68)
+    plaque(placeLabels[2],111,156,67);plaque(placeLabels[3],285,159,87)
+    if(summary){
+        box(17,168,326,20,'#0e2c33',4)
+        label(a.people+' 人 · '+a.food+' 粮 · '+(a.solved?'已破案':a.due?'待归还':a.clues+'/3 条线索')+' · '+(a.ended?(a.restored?'钟楼复原':'尚未复原'):'第 '+a.season+' 季'),180,178,13,gilt,'center',318,true)
+    }else{
+        box(116,0,128,18,'#112d35',4);label('下季 · '+seasons[si],180,9,13,gilt,'center',120,true)
+        label('点地标查看 · 点钟推进',180,182,12,'#f4e7c8','center',230)
+    }
+    c.restore()
+    if(accessibleCapture)townReadGroup(readStart,['镇中地标 · '+placeLabels.join(' · '),
+        ...(!a.people?['街道无人']:[]),...(summary?[accessibleText.at(-1)]:['下季 · '+seasons[si],'点地标查看 · 点钟推进'])])
+}
 function paintGameArt(part,{x,y,w,h}) {
     if(part!=='home'&&part!=='result')return
-    // 两侧残环露出原画的钟楼与灯窗；破案的摆轮重新转动。
-    const cy=y+h-44, spin=part==='result'&&S.clue<3?0:T*.23
-    for(let d of [-1,1]){
-        const cx=x+(d<0?w:0)
-        c.save();c.globalAlpha=.77
-        vGear(cx,cy,27,d*spin,'#b88f59')
-        vGear(cx+d*39,cy-27,15,-d*spin*1.8,'#cfb884')
-        for(let i=0;i<15;i++){
-            const a=i*.097
-            line(cx+d*74*Math.cos(a),cy-74*Math.sin(a),cx+d*79*Math.cos(a),cy-79*Math.sin(a),gilt,i%3?1:2)
-        }
-        c.restore()
-    }
+    townScene(x,y,w,h,true)
     return true
 }
-
-function art() {
-    const si = S.q % 4, sa = SEASON_ART[si]
-    // 远山与季节天象
-    poly([0, 214, 70, 150, 150, 214], sa.hill)
-    poly([190, 214, 272, 142, 360, 214], sa.hill)
-    if (si === 3) { dot(52, 86, 13, ink); dot(47, 82, 11, sa.sky) }
-    else {
-        c.globalAlpha = .3; dot(52, 86, 22, '#ffd166'); c.globalAlpha = 1
-        dot(52, 86, 14, si === 1 ? '#ffe29a' : '#ffd9a0')
-        if (si === 1) for (let j = 0; j < 8; j++) {
-            const a = j * Math.PI / 4 + T * .3
-            line(52 + 19 * Math.cos(a), 86 + 19 * Math.sin(a), 52 + 26 * Math.cos(a), 86 + 26 * Math.sin(a), '#ffd166', 2.4)
-        }
+function art(){townScene(0,57,360,190);vDrawParts()}
+// 选择建筑仅打开当地说明，扩建仍走原价钱与原奖励。视图状态不进存档。
+function inspectTown(i){V.place=i;V.placeRun=S;fxSfx('click')}
+function buildTown(i){
+    const n=['麦田','工坊','书院'][i],cost=3+S.b[i]
+    if(S.g<cost)return toast('齿轮不足，工坊师傅摊手')
+    S.g-=cost;S.b[i]++;V.buildAt[i]=Date.now()
+    vBurst(townPlaces[i].x,townPlaces[i].y,['#e8b64c','#ffb37a',accent][i],20)
+    fxSfx('good');fxFloat(n+'扩建');log('第'+S.q+'季'+BUILD_TXT[i])
+}
+function townPlacePanel(i){
+    townPaper(370,217)
+    if(i<3){
+        const n=['麦田','工坊','书院'][i],level=S.b[i],price=3+level
+        label(n+' · '+['生产地块','齿轮机房','学徒书屋'][i],180,397,20,paperInk,'center',280,true)
+        label('现有 '+level+' 处 · '+['每季共产 '+level*2+' 粮','每季建筑产 '+level+' 齿轮','双数季余粮≥3时，可来 '+level+' 人'][i],180,430,15,paperSepia,'center',285,true)
+        label(['口粮每季需要 '+Math.ceil(S.p/3)+'，余粮留给冬季','钟楼每季另产 1 齿轮，不计入建筑产量','粮食不足时居民会离开，先顾温饱'][i],180,455,14,paperSepia,'center',282)
+        btn('扩建'+n+' · '+price+' 齿轮',477,()=>buildTown(i),38,284,true,43)
+    }else{
+        label('粮仓 · 公开卷宗',180,397,20,paperInk,'center',280,true)
+        const ids=S.factIds||[],lines=evidence()
+        for(let j=0;j<3;j++)label(ids[j]===undefined?'证物 '+(j+1)+' · 未取得':lines[ids[j]],180,428+j*22,15,paperSepia,'center',276,true)
+        btn('翻开线索簿',494,()=>{V.place=null;S.caseBook=true},38,284,true,40)
     }
-    // 季节飘落物：春瓣/夏萤/秋叶/冬雪
-    for (let j = 0; j < 22; j++) {
-        const px = (j * 53 + T * (9 + j % 5) + 14 * Math.sin(T * 2 + j)) % 360
-        const py = 62 + ((j * 41 + T * (16 + j % 4 * 5)) % 168)
-        c.globalAlpha = .75
-        dot(px, py, si === 3 ? 2.4 : 2, ['#ffb3d9', '#ffe29a', '#e07f3a', ink][si])
-    }
-    c.globalAlpha = 1
-    // 地面与街道
-    box(0, 206, 360, 40, sa.ground)
-    box(0, 230, 360, 16, si === 3 ? '#b9c8d5' : '#8a7358')
-    for (let j = 0; j < 12; j++) dot(16 + j * 30, 238 + (j % 2) * 5, 2.2, 'rgba(0,0,0,.22)')
-    // 麦田（左）：穗数/高度随等级，波浪起伏
-    const pop0 = vProg(V.buildAt[0], 700), grow0 = V.buildAt[0] ? .82 + .18 * vBack(pop0) : 1
-    poly([8, 232, 20, 200, 104, 200, 112, 232], si === 3 ? '#c9d6e2' : '#6e5a33')
-    const stalks = Math.min(20, 6 + S.b[0] * 4)
-    for (let j = 0; j < stalks; j++) {
-        const wx = 18 + (j * 23) % 88, wy = 228 - (j % 3) * 7
-        const wh = (si === 3 ? 13 : 24 + Math.min(16, S.b[0] * 4)) * grow0
-        vWheat(wx, wy, wh, sa.wheat, 5 * Math.sin(T * 2.2 + wx * .07))
-    }
-
-    // 书院（中左）：随等级长高，未建时是待建空地
-    const pop2 = vProg(V.buildAt[2], 700), grow2 = V.buildAt[2] ? .8 + .2 * vBack(pop2) : 1
-    if (S.b[2] > 0) {
-        const ah = (42 + Math.min(38, S.b[2] * 11)) * grow2
-        box(116, 232 - ah, 38, ah, '#e8dcc0', 3)
-        poly([110, 232 - ah, 135, 232 - ah - 17, 160, 232 - ah], '#33526e')
-        for (let j = 0; j < Math.min(6, S.b[2] + 2); j++)
-            box(123 + (j % 2) * 15, 232 - ah + 10 + Math.floor(j / 2) * 17, 9, 11, Math.sin(T * 3 + j * 2) > -.4 ? '#ffd166' : '#8a9ab0', 2)
-        box(129, 214, 12, 18, dark, 2)
-        line(135, 232 - ah - 17, 135, 232 - ah - 29, '#8a5a33', 2.4)
-        poly([135, 232 - ah - 29, 149 + 3 * Math.sin(T * 6), 232 - ah - 24, 135, 232 - ah - 19], accent)
-
-    } else {
-        c.strokeStyle = 'rgba(255,249,236,.55)'; c.lineWidth = 2; c.setLineDash && c.setLineDash([5, 5])
-        c.strokeRect(116, 196, 38, 36); c.setLineDash && c.setLineDash([])
-        box(117,197,36,34,'rgba(18,38,51,.74)',3)
-        label('待建',135,214,12,ink,'center',36,true)
-    }
-    // 工坊（右）：随等级变宽长高，烟囱冒烟，墙上齿轮转动
-    const pop1 = vProg(V.buildAt[1], 700), grow1 = V.buildAt[1] ? .82 + .18 * vBack(pop1) : 1
-    const ww = (64 + Math.min(26, S.b[1] * 7)) * grow1, wh2 = (40 + Math.min(34, S.b[1] * 9)) * grow1
-    const wx0 = 340 - ww
-    if (S.b[1] > 0) {
-        box(wx0, 232 - wh2, ww, wh2, '#c98a6a', 3)
-        poly([wx0 - 5, 232 - wh2, wx0 + ww / 2, 232 - wh2 - 18, wx0 + ww + 5, 232 - wh2], '#7a4a3a')
-        box(wx0 + ww - 20, 232 - wh2 - 30, 11, 24, '#8a5a4a')
-        for (let j = 0; j < 5; j++) {
-            const sp = (T * .32 + j * .2) % 1
-            c.globalAlpha = .5 * (1 - sp)
-            dot(wx0 + ww - 14 + 9 * sp * Math.sin(T + j), 232 - wh2 - 34 - sp * 34, 4 + sp * 7, '#dfe9f2')
-        }
-        c.globalAlpha = 1
-        vGear(wx0 + 20, 232 - wh2 + 22, 11, T * 1.6, '#e8b64c')
-        box(wx0 + ww - 30, 208, 16, 24, dark, 2)
-        box(wx0 + 8, 214, 13, 11, '#ffd166', 2)
-    } else {
-        box(wx0 + 14, 204, 50, 28, '#a87a5e', 3)
-        poly([wx0 + 9, 204, wx0 + 39, 188, wx0 + 69, 204], '#7a4a3a')
-        box(wx0+14,204,50,28,'#634232',2)
-        label('待建', wx0 + 39, 219, 12, ink, 'center', 44, true)
-    }
-
-    // 钟楼（中）：大钟指针随季节转动，推进时扫过一格
-    box(158, 118, 44, 114, '#7a8698', 3)
-    for (let j = 0; j < 4; j++) line(160, 146 + j * 22, 200, 146 + j * 22, 'rgba(0,0,0,.18)', 2)
-    poly([150, 120, 180, 92, 210, 120], '#4a3a5e')
-    box(172, 206, 16, 26, dark, 6)
-    box(174, 162, 12, 15, '#ffd166', 5)
-    const seasonP = vEase(vProg(V.seasonAt, 1100))
-    const theftP = vProg(V.theftAt, 2600), rewindP = vProg(V.rewindAt, 1100)
-    let hourA = (S.q - (V.seasonAt ? 1 - seasonP : 0)) * Math.PI / 2
-    let minA = T * .35 + (V.seasonAt ? seasonP * Math.PI * 2 : 0)
-    if (theftP < 1) minA -= theftP * Math.PI * 4
-    if (rewindP < 1) { hourA -= (1 - rewindP) * Math.PI / 2; minA -= (1 - rewindP) * Math.PI * 4 }
-    const brass=c.createLinearGradient(161,75,200,155)
-    brass.addColorStop(0,'#fff2bc');brass.addColorStop(.38,'#ad7042')
-    brass.addColorStop(.72,'#e6bd77');brass.addColorStop(1,'#72432e')
-    for(const x of [163,196])box(x,144,3,81,'#4b4251')
-    dot(180,112,45,'#362d34');dot(180,112,43,brass)
-    dot(180,112,39,'#213b48');dot(180,112,35,'#fff3d9')
-    for(let j=0;j<60;j++) {
-        const a=j*Math.PI/30
-        if(j%5)line(180+32*Math.cos(a),112+32*Math.sin(a),180+34*Math.cos(a),112+34*Math.sin(a),'#a18859',1)
-    }
-    c.strokeStyle = ['#4a8a5f', '#e8b64c', '#e07f3a', '#6ec3ff'][si]; c.lineWidth = 5; c.beginPath()
-    c.arc(180, 112, 38, -Math.PI / 2 + si * Math.PI / 2, -Math.PI / 2 + (si + 1) * Math.PI / 2); c.stroke()
-    for (let j = 0; j < 12; j++) {
-        const a = j * Math.PI / 6
-        dot(180 + 30 * Math.sin(a), 112 - 30 * Math.cos(a), j % 3 ? 1.8 : 3, dark)
-    }
-    line(180, 112, 180 + 20 * Math.sin(hourA), 112 - 20 * Math.cos(hourA), dark, 5)
-    line(180, 112, 180 + 29 * Math.sin(minA), 112 - 29 * Math.cos(minA), '#b03a2e', 3.4)
-    dot(180,112,5,'#924c29');dot(180,112,3,gilt)
-    box(121,47,118,22,'#0e2027',5)
-    label('下季 · '+seasons[si],180,58,13,gilt,'center',106,true)
-    // 居民小人在街道走动
-    const folks = Math.min(10, S.p)
-    for (let j = 0; j < folks; j++) {
-        const span = 316, raw = (j * 41 + T * (11 + j % 4 * 3) * (j % 2 ? 1 : -1)) % span
-        vPerson(22 + (raw + span) % span, 240 + (j % 2) * 4, .8, ['#e8b64c', '#6ec3ff', '#ff9d9d', accent][j % 4], j * 1.9)
-    }
-    // 三位嫌疑人常驻镇中
-    vFace(106, 220, 10, 0, S.clue > 0 ? 1 : 0)
-    vFace(180, 196, 10, 2, S.clue === 3 ? 1 : 0)
-    vFace(228, 220, 10, 1, S.clue > 1 ? 1 : 0)
-    c.globalAlpha = .55 + .3 * Math.sin(T * 7); dot(241, 226, 7, '#ffd166'); c.globalAlpha = 1
-    box(237, 220, 8, 11, '#8a5a33', 2)
-    // 偷窃夜：夜幕 + 黑影抱粮袋掠过屋顶 + 黄铜脚印
-    if (theftP < 1) {
-        const na = .58 * Math.sin(Math.min(1, theftP * 1.15) * Math.PI)
-        box(0, 57, 360, 190, 'rgba(8,10,26,' + na + ')')
-        dot(322, 84, 13, ink); dot(317, 80, 11, '#141a30')
-        const sx = 330 - 290 * vEase(theftP), sy = 168 - 46 * Math.sin(theftP * Math.PI) + 6 * Math.sin(T * 9)
-        dot(sx, sy - 14, 8, '#10131f')
-        poly([sx - 9, sy + 16, sx, sy - 8, sx + 11, sy + 16], '#10131f')
-        dot(sx + 13, sy + 4, 8, '#6e5a33')
-        line(sx + 4, sy - 2, sx + 12, sy + 2, '#10131f', 5)
-        for (let j = 0; j < 7; j++) {
-            const fp = theftP - j * .09
-            if (fp > 0) { c.globalAlpha = .9; dot(330 - 290 * vEase(fp), 226 + (j % 2) * 7, 2.6, '#e8b64c'); c.globalAlpha = 1 }
-        }
-
-    }
-    vDrawParts()
+    btn('回到全镇',539,returnToTown(()=>{V.place=null}),38,284,false,38)
 }
 
 const seasons=['春汛','晒谷','商会','严冬']
 function extras(){btn('挑战  ·  漫长冬季',538,()=>{startMode({winter:true,g:8,food:12,back:3});log('漫长冬季：严冬每四季损失六粮，春汛获得三粮。镇民裹紧了围巾。');fxTrack('start',{mode:'winter'})})}
 
 function endGame(name, desc) {
-    let win = S.clue === 3 && S.p >= 8
-    S.score = S.p * 10 + S.food * 2 + S.g * 3 + S.clue * 50 + S.back * 10 + (win ? 200 : 0) + (win && S.winter ? 100 : 0)
+    const solved=caseClosed(), win = solved && S.p >= 8
+    S.score = S.p * 10 + S.food * 2 + S.g * 3 + (solved?3:S.clue) * 50 + S.back * 10 + (win ? 200 : 0) + (win && S.winter ? 100 : 0)
     S.best = Math.max(S.best || 0, S.score)
     keepBest = S.best
     fxSfx(win ? 'win' : 'bad')
     if (!win) fxBuzz()
     fxTrack('finish', { score: S.score, win: win ? 1 : 0, winter: S.winter ? 1 : 0, q: S.q, clue: S.clue })
-    fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 最佳 ' + S.best, '第 ' + S.q + ' 季 · 人口 ' + S.p + ' · 线索 ' + S.clue + '/3', S.winter ? '漫长冬季挑战' : '普通小镇'])
+    fxShare(title + ' · ' + name, ['评分 ' + S.score + ' · 最佳 ' + S.best, '第 ' + S.q + ' 季 · 人口 ' + S.p + ' · ' + (solved?'已破案':'线索 ' + S.clue + '/3'), S.winter ? '漫长冬季挑战' : '普通小镇'])
     const report=S.relayResult==='food'?'\n灌渠支钟把最后一袋粮送进镇里。':S.relayResult==='gear'?'\n工坊支钟按点报时，机器整夜未停。':''
     finish(name, desc + report + '\n评分 ' + S.score + ' · 最佳 ' + S.best)
 }
@@ -732,8 +749,9 @@ function windClock(){
     line(180,238,180+96*Math.cos(angle),238+96*Math.sin(angle),gap<=width?'#8df6bb':ink,5)
     dot(180,238,8,accent)
     label('拨针 '+S.pins+'/3   ·   连中 '+S.hits+'/3',180,383,17,accent)
-    label('指针进入金色区就点，三连准加 2 齿轮',180,414,14)
-    hit(60,120,240,236,()=>strikeDial(gap))
+    label(gap<=width?'指针在金色区 · 可锁定':'指针在金色区外 · 等待进入',180,414,14)
+    label('每20秒自动恢复1枚拨针 · 三连准加2齿轮',180,601,13,dim)
+    hit(60,120,240,236,()=>strikeDial(gap)) // same action also has the named 锁定指针 button
     btn('锁定指针',445,()=>strikeDial(gap),18,324,true,56)
     btn('带着已拿到的拨针回镇',518,returnToTown(()=>{S.winding=false}))
 }
@@ -755,10 +773,10 @@ function season() {
      if(S.q%4===3)S.g+=w
     }
     if(S.q%6===0&&S.b[2]){let found=S.b[2]+1;S.g+=found;log('第'+S.q+'季，书院学徒在钟楼夹层修复了 '+found+' 枚齿轮')}
-    if (!(S.q % 4) && S.clue < 3) {
+    if (!(S.q % 4) && !caseClosed()) {
         S.food -= 3;
         S.thefts = (S.thefts || 0) + 1;
-        log('第' + S.q + '季 · ' + THEFT_TXT[(S.thefts - 1) % THEFT_TXT.length] + '，可追查新线索')
+        log('第' + S.q + '季 · ' + THEFT_TXT[(S.thefts - 1) % THEFT_TXT.length] + (S.caseDue?'，等待听证结算':'，可追查新线索'))
         if (!quiet) V.theftAt = Date.now()
         fxSfx('bad'); fxBuzz()
     }
@@ -767,7 +785,8 @@ function season() {
         S.p--;
         log('饥荒中一户居民离开了小镇，门牌还挂着')
     } else if (S.food >= 3 && S.q % 2 === 0) S.p += b
-    if (S.q === 24 || !S.p) endGame(S.clue === 3 && S.p >= 8 ? (S.winter?'长夜尽头':['地下麦田','远方的灯火','钟表匠归来'][S.culprit??2]) : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (S.clue === 3 ? confessions[S.culprit??2] : '旧齿轮里还有没解开的秘密，地窖脚印在子夜里渐渐淡去。'))
+    if (S.caseDue && S.q>=S.caseDue && S.p>0) payCase(S.culprit,true)
+    if (S.q === 24 || !S.p) endGame(caseClosed() && S.p >= 8 ? (S.winter?'长夜尽头':['地下麦田','远方的灯火','钟表匠归来'][S.culprit??2]) : '空荡的钟楼', '第 ' + S.q + ' 季，镇上有 ' + S.p + ' 人。\n' + (caseClosed() ? confessions[S.culprit??2] : '旧齿轮里还有没解开的秘密，地窖脚印在子夜里渐渐淡去。'))
 }
 
 // 由季数和证词推导暂停，读档和回拨都可还原；手动推进代表稍后追查。
@@ -783,7 +802,7 @@ function tick() {
     if (Date.now() - S.time >= 60000) {
         let q = S.q;
         quiet = true
-        while (!S.end && !firstTheftPending() && Date.now() - S.time >= 60000) {
+        while (!S.end && !S.caseReceipt && !firstTheftPending() && Date.now() - S.time >= 60000) {
             S.time += 60000;
             season()
         }
@@ -793,38 +812,45 @@ function tick() {
             S.time = Date.now()
             S.market = S.winding = false
             toast('粮仓失窃 · 钟已暂停，可追查')
-        } else toast('离线过去了 ' + (S.q - q) + ' 季')
+        } else if(!S.caseReceipt) toast('离线过去了 ' + (S.q - q) + ' 季')
         save()
-        return firstTheftPending()
+        return firstTheftPending() || !!S.caseReceipt
     }
 }
 
 // 把人口、粮、齿轮与它们各自的单位放到同一栏。资源没有容量上限，不画假满格。
 function ledger() {
+    const readStart=accessibleText.length
     box(15,253,330,41,'#1a3941',6)
     for(const x of [125,235])line(x,261,x,286,'#426068',1)
     dot(35,269,5,gilt);box(28,276,14,6,gilt,3)
     vWheat(142,283,18,gilt,2)
     vGear(253,273,8,T*.28,gilt)
     ;['人口 '+S.p,'粮 '+S.food,'齿轮 '+S.g].forEach((s,i)=>label(s,50+i*110,274,15,ink,'left',72,true))
+    townReadGroup(readStart,[accessibleText.slice(readStart).join(' · ')])
+    const objectiveStart=accessibleText.length
     label('已过 '+S.q+' / 24 季',20,312,16,ink,'left',152,true)
     label('期末 8 人 + 破案',340,312,14,accent,'right',164,true)
+    townReadGroup(objectiveStart,[accessibleText.slice(objectiveStart).join(' · ')])
     if(firstTheftPending()) {
         label('失窃 −3 粮 · 自动暂停 · 拨针 '+S.pins+'/3',180,336,15,gilt,'center',318,true)
     } else {
         const action=S.pins?'点钟推进':'点钟上发条'
         const pin=S.pins===3?'满针':pinWait()+' 秒补针'
         const left=clamp(Math.ceil((S.time+60000-Date.now())/1000),0,60)
-        label(action+' · '+S.pins+'/3 针 · '+pin+' · 自动 '+left+' 秒',180,336,14,dim,'center',320)
+        label(action+' · '+S.pins+'/3 针 · '+pin+' · 自动 '+left+' 秒',180,336,14,dim,'center',320,false,
+            action+' · 拨针 '+S.pins+'/3 · 每20秒补1针，每60秒自动结算一季')
     }
     const info=S.relayResult?'支钟供给 · '+(S.relayResult==='food'?'每季另 +2 粮':'每季另 +1 齿轮'):
         relayAvailable()?'左上可调查支钟 · 自选，不占季数':
-        firstTheftPending()&&!S.pins?'点钟上发条，或花齿轮追查':canInfer()?'左上线索簿可推理补针 · 第三条前有效':
+        firstTheftPending()&&!S.pins?'点钟上发条，或花齿轮追查':
+        S.caseDue?'第 12 季仍有失窃，随后归还 6 粮':canHearEarly()?'证据已相符 · 可提前听证'+(canInfer()?'，或查簿推理补针':''):
+        canInfer()?'左上线索簿可推理补针 · 第三条前有效':
         canIntercept()?['追查找回 2 粮 · 截查先验锁孔，仅限本季','失窃 −3 粮 · 追查返 2 齿轮 · 当季可截查','失窃 −3 粮 · 最后一次查证 · 当季可截查'][S.clue]:
         firstTheftPending()?'点钟继续，稍后仍可追查':
-        S.winter?['下季春汛 +3 粮','下季晒谷 · 备足口粮','下季商会 · 工坊加产',S.clue<3?'下季严冬 −6 粮，另计失窃':'下季严冬 −6 粮'][S.q%4]:
+        S.winter?['下季春汛 +3 粮','下季晒谷 · 备足口粮','下季商会 · 工坊加产',!caseClosed()?'下季严冬 −6 粮，另计失窃':'下季严冬 −6 粮'][S.q%4]:
         '每 3 人耗 1 粮，不足 3 人按 3 人计'
-    label(info,180,357,13,canIntercept()||canInfer()?gilt:dim,'center',320)
+    label(info,180,357,13,canIntercept()||canInfer()||canHearEarly()?gilt:dim,'center',320)
 }
 
 function suspectBoard() {
@@ -835,14 +861,17 @@ function suspectBoard() {
         const tip=firstTheftPending()?'可查案或点钟继续 · 旧案可用齿轮':
             S.thefts?'有待查证据 · 每次追查花 2 齿轮':'每四季失窃 · 留 2 齿轮追查或 2 拨针截查'
         label(tip,180,614,13,paperInk,'center',292,true)
-    } else if(S.clue<3) {
+    } else if(S.caseDue) {
+        vFace(51,615,11,S.culprit,1)
+        label(SUSPECTS[S.culprit].name+'已承认 · 第 12 季归还 6 粮',194,614,14,paperInk,'center',265,true)
+    } else if(!caseClosed()) {
         keyIcon(51,614,id)
         label('证词 '+S.clue+'/3',83,614,14,paperSepia,'left',85,true)
         label(evidence()[id],162,614,15,paperInk,'left',163,true)
     } else {
         vFace(51,615,11,S.culprit??2,1)
         label('已结案 · '+SUSPECTS[S.culprit??2].name+'归还 6 粮'+(relayAvailable()?' · 查旧案 ›':' · 期末留 8 人'),194,614,14,paperInk,'center',265,true)
-        if(relayAvailable())hit(15,590,330,44,()=>S.caseBook=true)
+        if(relayAvailable())hit(15,590,330,44,()=>S.caseBook=true,'查阅已结案件的线索簿')
     }
 }
 
@@ -857,7 +886,7 @@ function play() {
     S.winding=false
     sky(SEASON_ART[S.q % 4].sky);
     art();
-    hit(104, 65, 152, 152, () => {
+    hit(140, 69, 80, 85, () => {
         if (tick() || S.end || S.market) return
         if (S.pins < 1) {
             S.winding=true;S.mark=rnd(6);S.hits=0;
@@ -869,7 +898,9 @@ function play() {
         S.time = Date.now();
         fxSfx('click')
         season()
-    });
+    }, S.market?'':S.pins?'钟面 · 推进一季，消耗1枚拨针':'钟面 · 上发条补拨针');
+    if(V.placeRun!==S)V.place=null
+    if(!S.market)townPlaces.forEach((p,i)=>hit(p.x-35,p.y-22,70,44,()=>inspectTown(i),'查看'+p.name))
     if (!S.market) ledger()
     btn('集市',100,()=>{S.market=true;fxSfx('click')},249,80,false,42)
     if (!S.market) {
@@ -877,7 +908,7 @@ function play() {
             tick()
             if (!S.end && relayAvailable())S.relayOpenedAt=Date.now()
         },14,89,!S.relayResult,42)
-        else btn(canInfer() ? '推理奖针' : '线索簿 '+S.clue+'/3',100,() => {S.caseBook=true},14,89,canInfer(),42)
+        else btn(canInfer() ? '推理奖针' : S.caseConfirmed?'结案线索簿':'线索簿 '+S.clue+'/3',100,() => {S.caseBook=true},14,89,canInfer(),42)
     }
     if(S.market){
       box(8,252,344,356,dark)
@@ -895,24 +926,18 @@ function play() {
       label(firstTheftPending()?'首次失窃 · 自动暂停':'集市交易期间照常计时',180,566,14,dim)
       return
     }
+    if(V.place!==null&&V.place!==undefined){townPlacePanel(V.place);return}
     function trade(price,grain){if(S.g<price||S.food+grain<0)return toast('库存不足，阿穗摇头');S.g-=price;S.food+=grain;fxSfx('good');fxFloat(grain>0?'粮 +'+grain:'齿轮 +'+(-price));log('第'+S.q+'季集市交易，粮食变化 '+grain)}
     ;['麦田','工坊','书院'].forEach((n,i)=>{
+        const readStart=accessibleText.length
         const cy=392+i*55, price=3+S.b[i]
         box(18,cy-23,324,46,shade,9)
         label(n+' × '+S.b[i],71,cy-8,16,ink,'left',115,true)
         label(['每季 +2 粮','每季 +1 齿轮','双数季余粮 ≥3 时 +1 人'][i],71,cy+11,12,dim,'left',146)
         box(219,cy-16,114,32,S.g>=price?'#315855':'#152f37',6)
         label('扩建 '+price+' 齿轮',276,cy,14,S.g>=price?gilt:dim,'center',108,true)
-        hit(18,cy-23,324,46,()=>{
-            let cost = 3 + S.b[i];
-            if (S.g < cost) return toast('齿轮不足，工坊师傅摊手');
-            S.g -= cost;
-            S.b[i]++;
-            V.buildAt[i] = Date.now()
-            vBurst([60, 300, 135][i], [206, 196, 188][i], ['#e8b64c', '#ffb37a', accent][i], 20)
-            fxSfx('good'); fxFloat(n + '扩建')
-            log('第' + S.q + '季' + BUILD_TXT[i])
-        })
+        townReadGroup(readStart,[accessibleText.slice(readStart).join(' · ')])
+        hit(18,cy-23,324,46,()=>buildTown(i),'扩建'+n+' · '+price+' 齿轮')
     })
     // 建筑按钮图标（只画不改点击区）
     ;[392, 447, 502].forEach((cy, i) => {
@@ -920,10 +945,10 @@ function play() {
         else if (i === 1) vGear(50, cy, 11, T * 1.8, '#e8b64c')
         else { box(38, cy - 10, 11, 20, '#33526e', 2); box(50, cy - 10, 11, 20, '#7a4a5e', 2); line(49, cy - 10, 49, cy + 10, ink, 2) }
     })
-    const pending = S.clue < 3 && S.thefts > S.clue
+    const pending = !caseClosed() && S.thefts > S.clue, early=canHearEarly()
     row([
-        [supplyAvailable() ? (S.supplyResult?'冬粮回执':'冬粮复核') : S.clue === 3 ? '真相已明' : pending ? '追查·2齿轮' : '等待失窃', () => supplyAvailable()?openSupply():collect(false)],
-        [canIntercept() ? '截查·2拨针' : S.clue === 3 || S.q >= 20 ? '截查结束' : '截查·第' + (Math.floor(S.q/4)*4+4) + '季', () => collect(true)],
+        [supplyAvailable() ? (S.supplyResult?'冬粮回执':'冬粮复核') : caseClosed() ? '真相已明' : S.caseDue ? '等待归还' : early ? '提前听证 ›' : pending ? '追查·2齿轮' : '等待失窃', () => supplyAvailable()?openSupply():early?openEarlyTrial():collect(false)],
+        [canIntercept() ? '截查·2拨针' : caseClosed() || S.caseDue || S.q >= 20 ? '截查结束' : '截查·第' + (Math.floor(S.q/4)*4+4) + '季', () => collect(true)],
         ['回拨 × ' + S.back, () => {
             if (!S.prev || !S.back) return toast('没有可以回拨的时间');
             let b = S.back;
@@ -942,6 +967,25 @@ function play() {
     }
 }
 
+
+// 只接入本帧已绘制内容和同一触控处理器，不序列化案件答案或未来回执。
+// 经营主屏的秒数使用不随秒跳动的等义说明；图形端仍保留实时倒计时。
+function keyboardScreen() {
+    const layer=S.caseReceipt?'receipt':S.supplyOpenedAt&&supplyAvailable()?'supply':
+        S.caseOpen?'trial':S.relayOpenedAt&&relayAvailable()?'relay':S.caseBook?'casebook':
+        S.winding&&S.pins<3?'winding':S.market?'market':
+        V.placeRun===S&&V.place!=null?'place'+V.place:'town'
+    // 季数是会自行变化的数据，不是导航；自动结算不重置当前按钮焦点。
+    return 'town:'+layer
+}
+function keyboardHeading() {
+    const layer=keyboardScreen().split(':').pop()
+    return layer==='receipt'?'钟楼听证 · 结案回执':layer==='supply'?'钟楼卷三 · 冬粮复核':
+        layer==='trial'?(S.caseOpen==='early'?'提前听证':'钟楼听证会'):
+        layer==='relay'?'钟楼卷二 · 支钟停摆':layer==='casebook'?'钟楼线索簿':
+        layer==='winding'?'为钟楼上发条':layer==='market'?'钟楼下的集市':
+        layer.startsWith('place')?townPlaces[V.place].name+' · 地标详情':'第'+S.q+'季 · 钟楼小镇'
+}
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
@@ -983,6 +1027,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -993,6 +1040,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -1034,13 +1095,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -1059,26 +1121,30 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -1099,6 +1165,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -1167,6 +1234,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1201,21 +1270,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1329,7 +1419,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1516,6 +1606,9 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1527,9 +1620,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1543,11 +1639,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1568,8 +1665,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],
@@ -1578,15 +1676,34 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
+            texts:accessibleText, titles:accessibleTitles, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1615,19 +1732,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
@@ -1665,6 +1776,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1676,10 +1788,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()

@@ -9,7 +9,7 @@ function boot(hook = '', {load = true} = {}) {
     const trace=[], effects=[], storage={}
     const c = new Proxy({
         globalAlpha: 1,
-        fillText: (s,x,y) => trace.push(['text',s,x,y]),
+        fillText: (s,x,y) => trace.push(['text',s,x,y,c.font]),
         measureText: s => ({width:String(s).length * 13}),
         createLinearGradient: () => ({addColorStop(){}}),
         createRadialGradient: () => ({addColorStop(){}})
@@ -112,4 +112,16 @@ const full=long.snap()
 assert(full.trace.some(([cmd,s])=>cmd==='text'&&s==='完整结局'))
 assert.equal(long.run('S.end[1]'),result[1])
 
+// 可选大字版的换行、展开和触区单独验证，未订阅仍保持上方默认布局。
+const large = boot('function resultTextLayout(){return {size:18,lineHeight:22,maxLines:6}}')
+setScreen(large,'result')
+const big=large.snap()
+const bigLines=big.trace.filter(([cmd,s,x,y])=>cmd==='text'&&y>=300&&y<430)
+assert.equal(bigLines.length,6)
+assert(bigLines.every(([,s,x,y,font],i)=>font==='18px sans-serif'&&y===303+22*i&&y+9<=longButton.y))
+assert.deepEqual(big.hits,pane.hits,'改变字号后，查看记录和展开仍在原触区')
+large.run("buttons.find(b=>b.x===88&&b.w===184).f()")
+const bigFull=large.snap().trace.filter(([cmd,s,x,y])=>cmd==='text'&&x===26&&y>=102&&y<540)
+assert.deepEqual(bigFull.map(e=>e[1]).join('\n'),result[1])
+assert(bigFull.every(e=>e[4]==='18px sans-serif'),'展开后的正文仍用较大字号')
 console.log('通过：四层美术裁切、未订阅回退、结局触区和长提示不压现场')

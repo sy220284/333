@@ -14,6 +14,7 @@ function same(file){
 }
 try{
  run('tests/preflight.js')
+ run('tests/browser-matrix.js')
  for(const item of ['shared','tools','index.html','tests/preview.js',...games]){
    fs.cpSync(path.join(root,item),path.join(temp,item),{recursive:true})
  }
@@ -58,6 +59,15 @@ try{
  run('tests/gameplay-social-round6.js')
  run('tests/gameplay-story-round6.js')
  for(const lane of ['craft','mystery','story','social'])run('tests/r9-'+lane+'.js')
+ for(const lane of ['story','social'])run('tests/r10-'+lane+'.js')
+ for(const lane of ['craft','mysteries','story','resource','social'])run('tests/r11-'+lane+'.js')
+ for(const lane of ['auction','floor','draw'])run('tests/r12-'+lane+'.js')
+ for(const lane of ['family','god','future'])run('tests/r13-'+lane+'.js')
+ for(const lane of ['diary','town'])run('tests/r14-'+lane+'.js')
+ for(const lane of ['party','relay'])run('tests/r15-'+lane+'.js')
+ for(const lane of ['motion','evidence','future-motion'])run('tests/r16-'+lane+'.js')
+ for(const lane of ['diarykeys','familykeys','reading'])run('tests/r17-'+lane+'.js')
+ for(const lane of ['townkeys','godkeys'])run('tests/r18-'+lane+'.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})

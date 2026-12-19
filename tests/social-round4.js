@@ -81,7 +81,7 @@ function curtains() {
     const r=boot(relay)
     r.tap(437);r.tap(455);r.tap(425)
     for(let i=0;i<3;i++)r.tap(425)
-    r.tap(206)
+    r.tap(594);r.tap(206)
     const draft=copy(r.s.letter)
     r.resume(5000,true)
     assert(r.s.cover&&!r.has('封存预测'))
@@ -115,7 +115,7 @@ function localSeats() {
         }
         assert.equal(g.s.state.recap.length,n)
     }
-    for(let n=2;n<=6;n++) {
+    for(let n=2;n<=5;n++) {
         const g=boot(relay)
         g.tap(437)
         if(n===2)g.tap(329,48)
@@ -135,7 +135,13 @@ function localSeats() {
         g.tap(304);g.tap(425)
         assert.equal(g.s.state.owner,user)
     }
-    console.log('通过：同机 3～8 人投票、2～6 人接力与改选下一棒')
+    const cap=boot(relay)
+    cap.tap(437)
+    for(let i=0;i<2;i++)cap.tap(329,312)
+    assert(cap.has('同机人数   5 人'))
+    cap.tap(329,312);cap.tap(455)
+    assert.equal(cap.s.state.count,5,'新桌上限5人，继续增加应停在5人')
+    console.log('通过：同机 3～8 人投票、2～5 人接力与改选下一棒')
 }
 localSeats()
 
@@ -281,6 +287,7 @@ function relayChoices() {
         g.tap(437);g.tap(404)
         g.tap(425)
         for(let i=0;i<3;i++)g.tap(425)
+        g.tap(594)
         assert(g.has('追梦派'))
         g.tap(351,300)
         g.tap(546)

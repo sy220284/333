@@ -7,17 +7,18 @@ const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const actions = require('../home-actions')
 const titles = Object.keys(actions)
+const {publicRescue,solveRescue}=require('../r10-story')
 // Both real game seeds have two distinct valid warehouses with identical quantities.
 const townFixture = width => width===320?{seed:1125,answer:'坡顶运单'}:{seed:278,answer:'南仓运单'}
 
 function observe() {
- const p=window.r9Probe={labels:new Map(),ledgerNumbers:new Map(),painted:false}
+ const p=window.r9Probe={labels:new Map(),ledgerNumbers:new Map(),logicalRows:[],painted:false}
  const proto=CanvasRenderingContext2D.prototype,{fillText,drawImage}=proto
  proto.fillText=function(text,x,y,...rest){
   fillText.call(this,text,x,y,...rest)
   if(!this.canvas.isConnected)return
-  if(text===document.title){p.labels.clear();p.ledgerNumbers.clear()}
-  const t=String(text),pt=this.getTransform().transformPoint({x,y});p.labels.set(t,[pt.x,pt.y])
+  if(text===document.title){p.labels.clear();p.ledgerNumbers.clear();p.logicalRows=[]}
+  const t=String(text),pt=this.getTransform().transformPoint({x,y});p.labels.set(t,[pt.x,pt.y]);p.logicalRows.push({t,x,y})
   // Identical accounting text can be painted in distinct rows; retain both.
   if(t.startsWith('发出 '))p.ledgerNumbers.set(pt.y,t)
  }
@@ -121,20 +122,41 @@ async function patrol(page,tag){
  await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem(document.title+'@1')).end)
  assert((await saved(page)).end[0].includes('交接'))
 }
+async function visibleText(page,low,high){
+ return page.evaluate(({low,high})=>r9Probe.logicalRows.filter(r=>r.y>=low&&r.y<=high).map(r=>r.t).join(''),{low,high})
+}
+const compact=s=>s.replace(/\s/g,'')
 async function rescue(page,tag){
  const initial=await saved(page),book=initial.rescue
  assert.equal(book.length,6)
  for(let i=0;i<6;i++){
-  await tap(page,'白线');await tap(page,'灰线')
-  if(i===0){await tap(page,'推演台');await shot(page,tag+'-rescue-lab');await tap(page,'返回作答')}
-  if(i===2){const restored=await reload(page,'灰线');assert.equal(restored.rescueSeed,initial.rescueSeed);assert.deepEqual(restored.rescue,book);assert.equal(restored.seen,7)}
-  await tap(page,book[i][4][book[i][5]])
+  const expected=publicRescue(book[i]),visible={question:expected.question,lines:[],options:expected.options,exhibits:[]}
+  for(const [k,line] of ['蓝线','白线','灰线'].entries()){
+   await tap(page,line)
+   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(document.title+'@1')).k===k,k)
+   visible.lines.push(await visibleText(page,226,247))
+   assert.equal(compact(visible.lines[k]),compact(expected.lines[k]),'Full witness text is not visible at '+tag+' case '+(i+1)+' line '+k)
+  }
+  await tap(page,['查路线图','查时刻表','查电池','查门牌','查航线','查时刻表'][i])
+  for(const [choice,option] of expected.options.entries()){
+   await tap(page,option)
+   await page.waitForFunction(c=>JSON.parse(localStorage.getItem(document.title+'@1')).lab.choice===c,choice)
+   const scene=(await visibleText(page,212,252)).replace(/^假设：/,'')
+   assert.equal(compact(scene),compact(expected.exhibits.find(x=>x.choice===choice).scene),'Complete physical evidence not visible')
+   visible.exhibits.push({choice,scene})
+  }
+  if(i===0)await shot(page,tag+'-rescue-lab')
+  if(i===2){const restored=await reload(page,'返回作答');assert.equal(restored.rescueSeed,initial.rescueSeed);assert.deepEqual(restored.rescue,book);assert.equal(restored.seen,7)}
+  await tap(page,'返回作答')
+  // Derive the answer from rendered witnesses and physical evidence, not stored answer flags.
+  await tap(page,visible.options[solveRescue(visible,i)])
   const after=await saved(page);assert.equal(after.i,i+1);assert.equal(after.hp,initial.hp)
  }
  await shot(page,tag+'-rescue-finale')
  await tap(page,tag.endsWith('320')?'点亮航标 · 给后来者引路':'保存录音 · 留下这次救援')
  assert((await saved(page)).end)
 }
+
 async function readLedger(page){
  await page.waitForFunction(()=>r9Probe.labels.has('钟楼卷三 · 冬粮复核'))
  return page.evaluate(()=>{
@@ -195,14 +217,15 @@ async function town(page,tag){
 async function diary(page,tag){
  await logicalTap(page,180,412);await logicalTap(page,180,412)
  assert.equal((await saved(page)).i,2)
- await tap(page,'旧物来信');await shot(page,tag+'-diary-letter')
+ const letter=await matching(page,'旧物来信 · ')
+ await tap(page,letter);await shot(page,tag+'-diary-letter')
  const label=await matching(page,'修好留下 · 积蓄 −'),cost=Number(label.split('−')[1]),before=await saved(page)
  await tap(page,label)
  const accepted=await saved(page);assert.equal(accepted.promise.stage,'waiting');assert.equal(accepted.a[0],before.a[0]-cost)
- const resumed=await reload(page,'旧物的去处');assert.deepEqual(resumed.promise,accepted.promise);assert.equal(resumed.storySeed,accepted.storySeed)
+ const resumed=await reload(page,letter.replace('旧物来信','已修好'));assert.deepEqual(resumed.promise,accepted.promise);assert.equal(resumed.storySeed,accepted.storySeed)
  for(let n=0;n<8&&(await saved(page)).i<7;n++){const old=(await saved(page)).i;await logicalTap(page,180,412);assert.equal((await saved(page)).i,old+1,'Diary first choice did not advance')}
  assert.equal((await saved(page)).i,7)
- await tap(page,'旧约待兑现');await shot(page,tag+'-diary-payoff')
+ await tap(page,await matching(page,'旧约待兑现 · '));await shot(page,tag+'-diary-payoff')
  const due=await saved(page);await tap(page,'留给大家共用 · 兑现旧约')
  const after=await saved(page);assert.equal(after.promise.stage,'shared');assert.equal(after.a[1],due.a[1]+3);assert.equal(after.a[2],due.a[2]-2)
  for(let n=0;n<12&&!(await saved(page)).end;n++)await logicalTap(page,180,412)
@@ -279,7 +302,12 @@ async function party(page,tag){
    await tap(page,q[1][seat===3?1:0])
   }
   const revealed=await saved(page)
-  assert(['reveal','end'].includes(revealed.state.phase));assert(revealed.state.scene.previous.includes(q[1][0]))
+  assert(['reveal','end'].includes(revealed.state.phase))
+  if(before.state.scene.teamLocked){
+   assert.deepEqual(revealed.state.scene.a,before.state.scene.a,'Individual tie-break changed locked team resources')
+   assert.equal(revealed.state.scene.ending,before.state.scene.ending,'Individual tie-break changed locked team ending')
+   assert.equal(revealed.state.scene.previous,before.state.scene.previous,'Individual tie-break replaced public-round result')
+  }else assert(revealed.state.scene.previous.includes(q[1][0]))
   if(!round)assert.notDeepEqual(revealed.state.scene.a,before.state.scene.a,'A majority decision must affect the scene')
   if(!round)await shot(page,tag+'-party-reveal')
   if(revealed.state.phase==='end'){assert(revealed.state.scene.ending);await tap(page,'查看最终结果');assert((await saved(page)).end);return}
@@ -318,7 +346,7 @@ async function relay(page,tag){
 const scenarios = {
  '你画的它活了':{test:craftRace},'万物有价':{test:craftAuction},
  '消失的第13层':{start:'交接巡馆',test:patrol},'未来的我正在求救':{start:'灯塔救援',test:rescue},
- '如果那天':{test:diary},'我死后成了祖宗':{test:family},'今天轮到你当神':{test:voyage},
+ '如果那天':{test:diary},'我死后成了祖宗':{test:family,rngSeed:0},'今天轮到你当神':{test:voyage},
  '全群只有一个正常人':{test:party},'借我一分钟':{test:relay},
  '谁偷了我的时间':{test:town,clock:true,seed:townFixture}
 }
@@ -331,6 +359,9 @@ async function run(browser,entry,viewport){
   for(const [title,scenario] of Object.entries(scenarios)){
    if(process.env.R9_GAMES&&!process.env.R9_GAMES.split(',').includes(title))continue
    if(scenario.clock)await page.clock.install()
+   // This commissioned-project journey needs spare capital after two natural heirs.
+   // Fix browser RNG, not game state; keep the >cost assertion and all touch decisions intact.
+   if(Number.isInteger(scenario.rngSeed))await page.addInitScript(({hash,seed})=>{if(location.hash!==hash)return;Math.random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296},{hash:'#'+(titles.indexOf(title)+1),seed:scenario.rngSeed})
    // Seed only this scenario's browser RNG; game state and the save are still created by touch.
    if(scenario.seed)await page.addInitScript(seed=>{Math.random=()=>seed/0x100000000},scenario.seed(viewport.width).seed)
    await page.goto('about:blank')

@@ -2,7 +2,7 @@ const title = "借我一分钟"
 const accent = '#e7a37b',
     seats = 3,
     intro = '借你一分钟，替一个人过完一生。\n下一位，又会把他带去哪里？',
-    help = '同机 2 至 6 人，交接时可改选下一位；单人由两位 AI 队友接棒，交棒前可指定亲情派或追梦派，默认轮换；好友房则由微信好友在线接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。单人和同机可在入口切换海边的一生 / 小城来信；在线房间沿用海边的一生。小城来信的支线开局抽定，续玩不重抽。走完 15 站，在本局记录回看早年选择的后果：经典篇六处，小城篇七处。'
+    help = '新同机 2 至 5 人，15 站分 5 棒，首次接棒优先；旧 6 人局可继续。单人由两位 AI 队友轮流接棒，也可指定队友。微信好友房抢棒，不保证每人都能接棒。\n拿到接力棒后，一分钟内最多选三次。时间到没选完，剩下的交给下一位。每棒交接时可选择稳妥直交，积蓄 +1；也可封存预测，猜中亲情 +2、未猜中无加成。旧版好友房会显示当房原规则。\n选择下方列的是基础变化，兑现约定、预测和还债会另外结算。交棒时还可托付 2 积蓄给下一位的一个选项，和预测分开算。选中另加 3 点约定属性，另选退回 1 积蓄。单人送出托付后，电脑在交棒结算有 5 积蓄时也会回赠。每棒最后留下一个约定；下一位把约定属性净增至少 3，再获 3 点。单次积蓄增加至少 3，另奖 2 本金。单人和同机可在入口切换海边的一生 / 小城来信；在线房间沿用海边的一生。小城来信的支线开局抽定，续玩不重抽。走完 15 站，在本局记录回看早年选择的后果：经典篇六处，小城篇七处。'
 
 const kraft='#e9d6af', pale='#f7e6c7', paperInk='#302a23', postDark='#233433',
     postEdge='#857256', postGold='#d9a667', oxblood='#8e4c43', postMetal='#a9c3a9'
@@ -66,6 +66,20 @@ function postcardScene(x,y,w,h,k,tint='#d1b080') {
     const end=x+w*.8
     poly([x+w*.42,iy+ih,x+w*.59,iy+ih,x+w*.58,iy+ih*.81,end,iy+ih*.7,end-3,iy+ih*.69,x+w*.54,iy+ih*.78],'#b68b60')
 }
+// 只从规则已核验的公开选择史取图，不猜旧档路线，也不读取封存预测。
+function relayPostcards(r) {
+    return rules.causalTrail(Array.isArray(r?.history)?r.history:[])[0] || null
+}
+function memoryPostcard(entry,x,y,w,h,role) {
+    postPaper(x,y,w,h,pale,5)
+    box(x+6,y+6,w-12,63,postDark,3)
+    // 邮票中的物件来自这一站的公开事件，不把属性高低画成未做过的事。
+    stamp(x+w/2,y+37,42,role==='起因'?postGold:postMetal,iconFor(entry.scene),paperInk)
+    label(entry.stage+' · '+role,x+w/2,y+84,14,'#65513f','center',w-12,true)
+    const rows=wrap(entry.choice,w-22,16)
+    rows.slice(0,3).forEach((t,i)=>label(t,x+w/2,y+109+i*19,16,paperInk,'center',w-18,true))
+    line(x+12,y+h-12,x+w-12,y+h-12,'#c0a882',1)
+}
 function paintGameArt(part,{y,h}) {
     if(part==='resultBody') {
         postPaper(14,254,332,207,'#253935',6)
@@ -76,21 +90,36 @@ function paintGameArt(part,{y,h}) {
         return true
     }
     if(part!=='home'&&part!=='scene'&&part!=='result')return false
-    const yc=y+h*.48
-    ell(182,yc+63,122,21,'rgba(12,20,18,.38)')
-    c.save();c.translate(177,yc);c.rotate(-.13)
-    postcardScene(-113,-53,195,104,part==='result'?2:0)
-    stamp(57,-26,30,'#db966e',part==='result'?'letter':'train',paperInk)
-    c.restore()
-    c.save();c.translate(142,yc+24);c.rotate(.14)
-    waxEnvelope(-56,-30,160,86,part!=='result')
+    // 盖住旧通用人物插画，入口、交接与归档都属于同一条邮路。
+    box(0,y,360,h,postDark)
+    for(const [x,z] of grain)line(18+x,y+z%h,19+x,y+z%h,'rgba(232,211,163,.12)',1)
     if(part==='result') {
-        const result=S.end?.[1] || ''
-        const address=result.includes('最后一封信写给家人')?'家人收':result.includes('最后一封信写给世界')?'世界收':'已归档'
-        label(address,22,12,17,paperInk,'center',110,true)
+        const pair=relayPostcards(S.state)
+        if(pair) {
+            memoryPostcard(pair.cause,18,y+5,151,h-24,'起因')
+            memoryPostcard(pair.effect,191,y+5,151,h-24,'回响')
+            line(172,y+h*.48,188,y+h*.48,postGold,2)
+            poly([188,y+h*.48,183,y+h*.48-4,183,y+h*.48+4],postGold)
+            label('本局因果邮路 · 其余回响见本局记录',180,y+h-6,12,postMetal,'center',324)
+        } else {
+            waxEnvelope(99,y+17,162,85,false)
+            label('旧局未留完整选择记录',180,y+128,17,pale,'center',320,true)
+            label('保留原结局，不补画未记下的经历',180,y+155,13,postMetal,'center',320)
+        }
+        return true
     }
-    label(part==='result'?'八十岁 · 投递回执':'邮路 · 6 至 80 岁',24,41,12,'#654a37','center',132,true)
+    const cy=y+h*.60
+    line(33,cy,326,cy,postGold,2)
+    ;[6,18,35,60,80].forEach((age,i)=>{
+        const x=37+i*72
+        dot(x,cy,6,postGold)
+        label(age+'岁',x,cy+21,12,pale,'center',55,true)
+    })
+    c.save();c.translate(180,y+45);c.rotate(-.08)
+    waxEnvelope(-50,-30,100,60)
     c.restore()
+    label('五棒接力，写完同一个人的一生',180,y+h-30,16,pale,'center',320,true)
+    label('选择会留下回信，不只是改变数字',180,y+h-9,12,postMetal,'center',320)
     return true
 }
 function fresh() {
@@ -187,6 +216,7 @@ function glyph(kind, x, y, s, color) {
 function iconFor(text, fallback) {
     const t = String(text)
     if (/狗/.test(t)) return 'dog'
+    if (/钥匙/.test(t)) return 'key'
     if (/信|底片|相册|照片/.test(t)) return 'letter'
     if (/相机|摄影|影展|电影/.test(t)) return 'camera'
     if (/船|海|岛|灯塔|渡轮/.test(t)) return 'boat'
@@ -395,6 +425,26 @@ function addCausalTrail(r) {
             effect.stage+'那站，你选了「'+effect.choice+'」。'
         ]),...S.history]
 }
+// 新同机桌优先把接力交给尚未作出任何决定的人。超时不消耗人生站数，
+// 下棒仍按已完成的选择记录分配；在线房、旧档与AI不参与此轮转。
+function localSeatChoices(r) {
+    const seats = Array.from({length:playerCount(r)},(_,i)=>i).filter(i=>i!==r.last)
+    if (S.localRotation!==1) return seats
+    const served = new Set(r.history.flatMap(line=>{
+        const picked = /^(\d+)号 · /.exec(line)
+        return picked?[Number(picked[1])-1]:[]
+    }))
+    const fresh = seats.filter(i=>!served.has(i))
+    return fresh.length?fresh:seats
+}
+function rotateLocalSeat(r, from, dir, seats=localSeatChoices(r)) {
+    const n=playerCount(r)
+    for(let jump=1;jump<n;jump++){
+        const i=(from+n+dir*jump)%n
+        if(seats.includes(i))return i
+    }
+    return from
+}
 function passed(op) {
     let r = S.state
     if (op==='move' || r.owner!==r.i || S.letter && (S.letter.round!==r.round || S.letter.step!==r.step)) delete S.letter
@@ -412,11 +462,12 @@ function passed(op) {
         const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
         floats.length=0
         burst(180,150,accent,26)
+        bursts.length=0 // 投递回执不被结算粒子遮住
         return finish(title2,(r.chapterTitle?r.chapterTitle+' · ':'')+'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+
             (trail.length?trail.length+' 组人生回响 · 打开本局记录回看':'')+'\n'+tip)
     }
     if(S.solo){S.cover=false;S.user=0}
-    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser((S.user + 1) % playerCount(r))
+    if (S.local && !S.solo && r.owner < 0 && r.last === S.user) switchUser(rotateLocalSeat(r,S.user,1))
 }
 
 function optionEffects(r, choice, fallback) {
@@ -443,10 +494,13 @@ function fundingCard(r,letter,offer,next,on,modern) {
     const {choice,axis,cash} = offer
     const target = next[1+choice]
     postPaper(12,101,336,150,'#263a36',6)
+    // 公开便笺展开可读；与下方带蜡封的预测信明确分区。
+    postPaper(18,130,324,51,pale,3)
+    poly([324,130,342,148,324,148],'#b8a185')
     filmStrip(r,r.step)
     label('你选了「'+copyOf(r)[1+letter.v]+'」 · 结算后积蓄 '+cash,180,116,14,ink,'center',320,true)
-    label('托付后选「'+target+'」，另加 '+statMeta[axis][0]+' 3',180,143,15,'#ffd166','center',320,true)
-    label('另选退回 1 积蓄 · 托付公开，预测保密',180,165,13,dim)
+    label('公开托付 · 选中另加 '+statMeta[axis][0]+' 3',32,143,13,'#735239','left',288,true)
+    label('「'+target+'」',32,164,16,paperInk,'left',288,true)
     const slip=on?'#e2ab76':'#e5d0a7'
     postPaper(18,184,324,44,cash<2?'#45554a':slip,4)
     dot(18,206,3,postDark);dot(342,206,3,postDark)
@@ -458,7 +512,7 @@ function fundingCard(r,letter,offer,next,on,modern) {
               198,206,16,paperInk,'center',264,true)
         hit(18,184,324,44,()=>{if(!busy)letter.fund=!letter.fund})
     }
-    label(S.solo?'开启后，AI 交棒时积蓄≥5 就会回赠':'封存或直接交棒才会结算',180,243,12,dim)
+    label(S.solo?'AI 积蓄≥5 可回赠 · 另选退 1':'公开便笺 · 另选退 1 · 提交才结算',180,243,12,dim)
     // 房间提供的 cash 已含本次选择、本金和履约。只预扣公开托付，
     // 直交启动金仅计入新版直交，封存的猜测要等下一席选择后才结算。
     const left=cash-(on?2:0)
@@ -467,6 +521,30 @@ function fundingCard(r,letter,offer,next,on,modern) {
         glyph('coin',x+19,280,10,postGold)
         label(text,x+91,280,15,pale,'center',124,true)
     }
+}
+
+// 本机把常用交棒与可选玩法分开；选项只留在本席草稿，截止时刻沿用本棒。
+function quickHandoff(r,letter,offer,modern) {
+    filmStrip(r,r.step)
+    // 直交是一张写好就能寄的明信片；没有暗藏的预测，也不附加托付草稿。
+    postPaper(18,110,324,338,pale,8)
+    label('第 '+(r.step+1)+' / 15 站 · 交给下一棒',38,135,14,'#695240','left',268,true)
+    line(34,155,326,155,'#b79c74',1)
+    stamp(293,197,44,postMetal,iconFor(copyOf(r)[0]),paperInk)
+    label('待寄',293,231,12,'#6b5140','center',49,true)
+    label(ages[r.step]+' 岁',40,197,30,paperInk,'left',186,true)
+    label('我替他选了',40,237,16,'#695240','left',205)
+    wrap(copyOf(r)[1+letter.v],280,22).slice(0,2).forEach((t,i)=>
+        label(t,40,278+i*29,22,paperInk,'left',280,true))
+    line(34,329,326,329,'#b79c74',1)
+    if (offer) label('直交后积蓄 '+(offer.cash+Number(modern))+(letter.fund?' · 不含托付':''),40,358,16,'#6b4e2f','left',280,true)
+    label('下一段人生，留给下一位',40,387,14,'#695240','left',280)
+    label('本棒剩 '+remaining()+' 秒',40,419,14,remaining()<=10?'#a3392d':'#695240','left',280,true)
+    postButton('返回修改选择',459,()=>{if(!busy)delete S.letter},70,220,false,40)
+    postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v),18,324,true)
+    postButton(letter.fund?'更多交棒选项 · 有托付草稿':'更多交棒选项 · 预测 / 托付',574,()=>{
+        if(!busy)letter.options=true
+    },18,324,false,40)
 }
 
 function choiceTitle(r,cp,v) {
@@ -484,6 +562,13 @@ function panel(r) {
     const letter=S.letter
     if(letter && (letter.round!==r.round||letter.step!==r.step||letter.seat!==r.i||r.owner!==r.i||!r.upcoming||!remaining()))delete S.letter
     const offer=S.letter && r.offers?.[letter.v]
+    const modern=r.letterMode===2 && letter?.letterMode===2
+    if(S.letter)bursts.length=0
+    if (S.letter && S.local && !S.room && !(letter.options??Boolean(letter.fund||letter.bot))) {
+        floats.length=0
+        quickHandoff(r,letter,offer,modern)
+        return true
+    }
     if (!offer) {
         lifeScene(r)
         statCards(r)
@@ -493,9 +578,8 @@ function panel(r) {
         floats.length = 0
         const next=copyOf({q:r.upcoming})
         const fund=!!(offer && offer.cash>=2 && letter.fund)
-        const modern=r.letterMode===2 && letter.letterMode===2
         if (offer) fundingCard(r,letter,offer,next,fund,modern)
-        heading('猜猜下一位怎么选',317)
+        heading('猜猜下一位 · 密封预测',317)
         if (S.solo) {
             const bot=letter.bot || S.nextBot || 1
             for (const j of [1,2]) postButton((bot===j?'✓ ':'')+aiNames[j].slice(0,3),332,()=>{
@@ -507,14 +591,14 @@ function panel(r) {
         for(const j of [0,1]) {
             const y=405+j*55
             postPaper(18,y,324,46,j?'#e4d8ba':'#f0dcbc',6)
-            waxEnvelope(30,y+11,39,24,false)
-            dot(49.5,y+26,4,oxblood)
+            waxEnvelope(30,y+11,39,24,true)
             label('封存预测 · '+next[j+1],83,y+23,16,paperInk,'left',237,true)
             hit(18,y,324,46,()=>send('move',letter.v,j,fund))
         }
         postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
-        postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 70, S.room ? 194 : 220, false, 40)
+        postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 112, S.room ? 194 : 230, false, 40)
         if (S.room) postButton('刷新进度', 573, () => send('read'), 222, 120, false, 40)
+        else postButton('收起选项',573,()=>{if(!busy)letter.options=false},18,86,false,40)
         return true // 预测面板独占底部按钮区，房间工具不能覆盖返回。
     }
     let cp = copyOf(r)
@@ -532,6 +616,7 @@ function panel(r) {
             postButton('接棒 · 开始一分钟', 403, () => { sfx('good'); buzz(); send('claim') }, 18, 324, true)
             glyph('key', 52, 426, 12, dark)
             label(['这一站，轮到你替他做决定了', '六十秒，三次选择，手别抖', '人生不等人，顶多等你一分钟'][r.step % 3], 180, 472, 12, dim)
+            if(S.local && playerCount(r)>5)label('旧六人局 · 只有五棒，不一定人人轮到',180,500,13,pale,'center',280)
         }
     } else if (!remaining()) {
         label('一分钟到，胶片先停在这里', 180, 400, 12, '#ff5a4e')
@@ -644,6 +729,8 @@ function aiTurn(fast = false) {
 }
 function local(n) {
     S.local = rules.create(0);
+    if(S.solo)delete S.localRotation
+    else S.localRotation=1
     if(S.chapterChoice==='station')rules.openLocal(S.local,'station');
     for (let i = 1; i < n; i++) rules.act(S.local, i, {
         op: 'join'
@@ -738,7 +825,7 @@ function send(op,v,guess,fund) {
 function enter() {
     illustration();
     heading('选择玩法',271)
-    label('邮路编号 01—15 · 共同写完一生',180,294,12,postMetal,'center',324,true)
+    label('15 站 · 5 棒 · 共同写完一生',180,294,12,postMetal,'center',324,true)
     if (S.invitation) {
         bigCard('接受邀请并替换本局', '接过这根棒，续写他的人生', 380, () => {
             let id = S.invitation;
@@ -749,13 +836,18 @@ function enter() {
         bigCard('取消', '先让胶片停一停', 435, () => {delete S.invitation;S.active=!!S.beforeInvite;delete S.beforeInvite}, 'moon', '#8ecae6', 1)
         return
     }
-    const n=S.tableSize||seats
-    postButton('－',306,()=>{S.tableSize=n===2?6:n-1},18,58)
-    postButton('＋',306,()=>{S.tableSize=n===6?2:n+1},284,58)
+    const n=clamp(S.tableSize||seats,2,5)
+    for(const [x,symbol,dir,enabled] of [[18,'－',-1,n>2],[284,'＋',1,n<5]]) {
+        if(enabled)postButton(symbol,306,()=>{S.tableSize=clamp(n+dir,2,5)},x,58)
+        else {
+            postPaper(x,306,58,46,'#344640',7)
+            label(symbol,x+29,329,16,'#718178','center',44,true)
+        }
+    }
     label('同机人数   '+n+' 人',180,329,17,'#ffd166','center',184,true)
     bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
-    bigCard('同机传递 · ' + n + ' 人', '轮流拿手机，交棒时可选下一位', 435, () => local(n), 'phone', '#ffd166', 1)
-    bigCard('微信好友 · 创建房间', '发出邀请，好友可在线接棒', 490, () => send('create'), 'heart', '#8ecae6', 2)
+    bigCard('同机传递 · ' + n + ' 人', '15 站分 5 棒，优先没接过的人', 435, () => local(n), 'phone', '#ffd166', 1)
+    bigCard('微信好友 · 创建房间', '好友在线抢棒，不按席位轮流', 490, () => send('create'), 'heart', '#8ecae6', 2)
     postButton('本机篇章 · '+(S.chapterChoice==='station'?'小城来信':'海边的一生')+' ›',548,()=>{
         S.chapterChoice=S.chapterChoice==='station'?undefined:'station'
     },18,324,false,44)
@@ -828,12 +920,9 @@ function curtain() {
     c.restore()
     label('原封递交 · 仅接棒者打开',180,241,14,pale,'center',270,true)
     heading((resume?'请还给 ':'请交给 ')+(S.user+1)+' 号玩家',261)
-    if (!resume && n>2) {
-        const pick=d=>{
-            let next=(S.user+n+d)%n
-            if (next===r.last) next=(next+n+d)%n
-            switchUser(next)
-        }
+    const choices=resume?[]:localSeatChoices(r)
+    if (choices.length>1) {
+        const pick=d=>switchUser(rotateLocalSeat(r,S.user,d,choices))
         postButton('上一位',282,()=>pick(-1),14,79,false,48)
         postButton('下一位',282,()=>pick(1),267,79,false,48)
     }
@@ -842,8 +931,10 @@ function curtain() {
         if (resume && !remaining()) return send('read')
         S.cover=false
     },101,158,true,48)
-    label(resume?'本棒剩 '+remaining()+' 秒':n>2?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
-    label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',192)
+    label(resume?'本棒剩 '+remaining()+' 秒':choices.length>1?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
+    label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',230)
+    if (!resume && S.localRotation===1)label('优先还没做过选择的席位',180,415,13,pale,'center',275)
+    if (n>5)label('旧六人局 · 只有五棒，不一定人人轮到',180,443,13,pale,'center',280)
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
@@ -886,6 +977,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -896,6 +990,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -937,13 +1045,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -962,26 +1071,30 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -1002,6 +1115,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -1070,6 +1184,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1104,21 +1220,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1232,7 +1369,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1419,6 +1556,9 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1430,9 +1570,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1446,11 +1589,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1471,8 +1615,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],
@@ -1481,15 +1626,34 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
+            texts:accessibleText, titles:accessibleTitles, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1518,19 +1682,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
@@ -1568,6 +1726,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1579,10 +1738,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()

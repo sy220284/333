@@ -1,7 +1,7 @@
 const title = "未来的我正在求救"
 const accent = '#80d6ff',
     intro = '明天下午四点，你会从合照中消失。\n三条时间线的你，同时发来求救。',
-    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。新卷《灯塔救援》把校时、赶路、发送窗口、电池负重和撤离顺序连成一条救援链。三线证词都可信，接齐三线后作答；物证细节可免费到推演台看。新卷的题面开局保存，重进不会换题。'
+    help = '蓝线是十年后第一次求救的你，白线是留下记录的你，灰线……信号最旧，谁也不知道它循环了多久。切换发信人，交叉比对三条时间线。三线接通后，点「推演台」试算任何选项，不扣信号。有两种排法时，记得换一种再核对。选项每局洗牌，别背位置。\n随机案《午夜失城》每轮恰有一句假话，接通三线才能答题。误判后会排除该选项；完成一题后可在「已解卷宗」翻看之前的证词。横条中的已知事实可信，逐轮解开街巷、到店顺序、信物和船期。提示分两级：弱提示免费，只指方向；强提示消耗一点信号，直接点破。答错也会逐级给出提示，并损失一点信号。信号耗尽时通信中断，那条时间线就再也联系不上了。六次干预成功后，决定保留哪段未来。\n第二卷《没有终点的末班车》会完整重置进度（保留结局收藏），信号只有三点——二十年前的站台录音里，有明天的你。「旁路录音」分别提供各卷新的中段案；原卷可反复进入。新卷《灯塔救援》把校时、赶路、发送窗口、电池负重和撤离顺序连成一条救援链。三线证词都可信，接齐三线后点「查路线图」「查电池」等入口免费核对物证；已查数量会保留，查阅不扣信号。新卷的题面开局保存，重进不会换题。'
 // 外壳新全局（sfx/buzz/floatText/track/shareCard）的安全包装：外壳升级 sync 前后都不崩
 const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} },
     fxBuzz = () => { try { if (typeof buzz === 'function') buzz() } catch (e) {} },
@@ -10,6 +10,8 @@ const fxSfx = k => { try { if (typeof sfx === 'function') sfx(k) } catch (e) {} 
 // 可视化辅助安全包装（外壳 sync 前后都不崩）：动画只走 fx，不改规则状态
 const vFx = k => { try { if (typeof setFx === 'function') setFx(k) } catch (e) {} },
     vAnim = (k, d) => { try { return typeof anim === 'function' ? anim(k, d || 600) : 1 } catch (e) { return 1 } },
+    vMotion = p => { try { return typeof motionProgress === 'function' ? motionProgress(p) : p } catch (e) { return p } },
+    vQuiet = () => { try { return typeof reducedMotion !== 'undefined' && reducedMotion } catch (e) { return false } },
     vEase = p => { try { return typeof easeOut === 'function' ? easeOut(p) : 1 - Math.pow(1 - p, 3) } catch (e) { return 1 - Math.pow(1 - p, 3) } },
     vBurst = (x, y, col, n) => { try { if (typeof burst === 'function') burst(x, y, col, n || 16) } catch (e) {} },
     vAvatar = (x, y, r, seed, mood) => { try { if (typeof avatar === 'function') return avatar(x, y, r, seed, mood) } catch (e) {} dot(x, y, r, '#f6cfa5'); dot(x - r * .3, y, r * .1, dark); dot(x + r * .3, y, r * .1, dark) }
@@ -208,77 +210,130 @@ alternateStation[3]=branchQuestion('怎样接通东线的录音机？',[
     order=>[order[0]==='闩',order.indexOf('地')<order.indexOf('电'),new Set(order).size===3],
     order=>[...order].join(' → '),
     '找两个必须在前的动作，把它们合起来。','东线设备 · 通电前查接地','先解闩、再接地、末尾接电，录音机才会运作。')
-// 新卷存题面快照；种子只在开卷时使用，续档不会重抽证词或证物。
+// V2 的开卷生成器：先确定在案条件，再从选项中求出唯一路径；旧存档继续使用原题面。
+const RESCUE_VERSION = 2
 function lighthouseCases(seed) {
-    const draw=max=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*max)}
-    const n=draw(4),closed=draw(2),duration=2+draw(3),capacity=2+draw(2),base=22*60+draw(10),at=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
-    const routes=['旧栈桥','沿水渠','翻山径'],travel=[6,8,11],safe=1-closed
+    function draw(max) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        return Math.floor(seed / 4294967296 * max)
+    }
+    function shuffle(items) {
+        const a = items.slice()
+        for (let i=a.length-1;i>0;i--) {
+            const j=draw(i+1);
+            [a[i],a[j]]=[a[j],a[i]]
+        }
+        return a
+    }
+    const at = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+    const base = 22*60+draw(10)
+    const routes = ['旧栈桥','沿水渠','翻山径']
+    const closed=draw(3), slow=2+draw(3), trip=6+draw(4), near=draw(2)
+    const outside=trip+(draw(2)?-3:3)
+    const openTrips=shuffle([trip,outside])
+    const travel=routes.map((_,i)=>i===closed?trip+near:openTrips.shift())
+    const gateStart=base+trip-1, gateEnd=base+trip+1
     const rounds=[]
-    const add=(...args)=>{const q=branchQuestion(...args);rounds.push(q);return q}
-    add('走哪条路能赶到水闸？',[
-        '腕表慢三分钟，现在显示 '+at(base-3)+'。',
-        '水闸在 '+at(base+10)+' 关闭，到达不可晚于关闸。',
-        routes[closed]+'已封，别走。另两条路仍通。'
+    const add=(...args)=>{
+        const q=branchQuestion(...args)
+        rounds.push(q)
+        return q[5]
+    }
+    const route=add('走哪条路能赶到水闸？',[
+        '腕表慢'+slow+'分钟，显示 '+at(base-slow)+'。',
+        '闸口 '+at(gateStart)+'—'+at(gateEnd)+' 可通，不能在外等。',
+        routes[closed]+'已封，其余可通。'
     ],routes,travel.map((t,i)=>[t,i!==closed]),
-    ([travel,open])=>[travel>=0,base+travel<=base+10,open],
-    ([travel,open])=>'行程 '+travel+' 分，'+at(base+travel)+' 到达，'+(open?'通行':'封闭'),
-    '先校准慢表，再把每条行程加上去。','灯塔停电 · 潮水正淹进城',
-    routes[safe]+travel[safe]+'分钟到闸；'+routes[closed]+'封闭，山径赶不上。')
-    const arrival=base+travel[safe], start=arrival+2, end=start+duration
-    add('几点开始发送求救？',[
-        '从'+routes[safe]+'抵达 '+at(arrival)+'，架天线还需两分钟。',
-        '求救包持续'+duration+'分钟，中途不能断。',
-        '接收窗在 '+at(end)+' 关闭，最后一秒发完也有效。'
-    ],[at(start-1),at(start),at(start+1)],[start-1,start,start+1],
-    m=>[m>=arrival+2,m+duration<=end,m<=end],
-    m=>'从 '+at(m)+' 发到 '+at(m+duration),
-    '先算最早开播，再算最晚完播。','已确认 · '+routes[safe]+'到达水闸',
-    at(start)+' 开始，'+at(end)+' 恰好发完。')
-    const rate=3+n,need=rate*duration
-    add('带哪块电池去灯塔？',[
-        '求救持续'+duration+'分钟，每分钟耗 '+rate+' 格电。',
-        '绳梯只能带不超过'+capacity+'公斤的电池。',
-        '电池电量都可靠；只带一块，不可拆包。'
-    ],['轻型包','标准包','加厚包'],[[need-1,1],[need,capacity],[need+4,capacity+1]],
-    ([power,kg])=>[power>=need,kg<=capacity,true],
-    ([power,kg])=>power+' 格电，'+kg+' 公斤，可播 '+Math.floor(power/rate)+' 分钟',
-    '比较够不够播完整包，再核对负重。','已确认 · 求救发送窗口 '+at(start)+'—'+at(end),
-    '标准包 '+need+' 格刚够'+duration+'分钟，'+capacity+'公斤不超重。')
-    const shift=n+1,code=['427','538','649','750'][n],reverse=[...code].reverse().join('')
-    add('哪块牌属于避难仓？',[
-        '白线档案编号 '+code+'，现场门牌从右往左刻。',
-        '真门牌有三道压痕，翻刻品只有两道。',
-        '门牌只反转顺序，不把数字倒置。'
-    ],['甲牌','乙牌','丙牌'],[[code,3],[reverse,2],[reverse,3]],
-    ([id,marks])=>[[...id].reverse().join('')===code,marks===3,id.length===3],
-    ([id,marks])=>'门牌 '+id+'，'+marks+' 道压痕',
-    '倒读编号，再辨认压痕，缺一不可。','发信成功 · 回执指向 '+code+' 号避难仓',
-    '丙牌 '+reverse+' 倒读是 '+code+'，并有三道压痕。')
-    add('救援艇按哪条顺序接人？',[
-        '先去避难仓，拿到船用的通行钥匙。',
-        '北码头的人拿着绳梯，要先接他们再去灯塔。',
-        '三处各到一次，最后从灯塔出海。'
-    ],['仓→北→塔','北→仓→塔','仓→塔→北'],['仓北塔','北仓塔','仓塔北'],
-    order=>[order[0]==='仓',order.indexOf('北')<order.indexOf('塔'),order.endsWith('塔')],
-    order=>[...order].map(c=>({仓:'避难仓',北:'北码头',塔:'灯塔'})[c]).join(' → '),
-    '钥匙先拿，绳梯要早于登塔。','避难仓已确认 · 现在接通船长',
-    '先拿钥匙，再接绳梯，最后登塔接守灯人。')
-    const leave=base+25,pass=7+shift,deadline=leave+pass
-    add('最晚几点驶离灯塔？',[
-        '船已按仓、北、塔接齐所有人。',
-        '从灯塔驶过浅滩需要 '+pass+' 分钟。',
-        '潮位在 '+at(deadline)+' 封死浅滩；必须至少提前一分钟通过。'
-    ],[at(leave-1),at(leave),at(leave+1)],[leave-1,leave,leave+1],
-    m=>[true,m+pass<deadline,m>=leave-1],
-    m=>'在 '+at(m)+' 离塔，'+at(m+pass)+' 通过浅滩',
-    '封滩前还要留一分钟，不是压着封滩时刻。','接人顺序已核验 · 船上所有人已齐',
-    at(leave-1)+' 出发，'+at(deadline-1)+' 通过，恰留一分钟。')
+    ([t,open])=>[true,base+t>=gateStart&&base+t<=gateEnd,open],
+    ([t,open])=>'行程 '+t+' 分，校时后 '+at(base+t)+' 到达，'+(open?'通行':'封闭'),
+    '先校准慢表，再对照封路和开放窗口。','灯塔断电 · 请核对闸口地图',
+    '慢表补 '+slow+' 分，再加路程；既不能走封路，也不能早到或晚到。')
+
+    const arrival=base+travel[route], setup=1+draw(3), duration=2+draw(3)
+    const first=arrival+setup, sendStep=1+draw(2), sendRank=draw(3)
+    const close=first+duration+draw(sendStep)
+    const sendOpts=[0,1,2].map(i=>first+(i-sendRank)*sendStep)
+    const sent=add('几点开始发送求救？',[
+        '从'+routes[route]+'在 '+at(arrival)+' 到闸，架天线需 '+setup+' 分钟。',
+        '求救包连续发 '+duration+' 分钟。',
+        '收报窗 '+at(close)+' 关，准时发完有效。'
+    ],sendOpts.map(at),sendOpts,
+    m=>[m>=arrival+setup,m+duration<=close,true],
+    m=>'天线 '+at(first)+' 架好；从 '+at(m)+' 发到 '+at(m+duration),
+    '开播不能早于架好，播完不能晚于关窗。','已确认 · '+routes[route]+'抵达水闸',
+    '核对架好时刻与信号播完时刻，错过任一边都不行。')
+    const sending=sendOpts[sent]
+
+    // 先给出同一套有取舍的实物，再改变耗电/限重条件；不能靠“电量中位数”猜答案。
+    const stock=[0,1,2].map(i=>[(3+2*i)*duration+draw(duration),1+2*i])
+    const selectedStock=draw(3)
+    const rate=selectedStock ? Math.floor(stock[selectedStock-1][0]/duration)+1 : 2+draw(2)
+    const need=duration*rate, capacity=stock[selectedStock][1]+draw(2)
+    const batteries=['苇纹电池','岩纹电池','潮纹电池']
+    const supplies=shuffle(stock)
+    const power=add('带哪块电池去灯塔？',[
+        '连续发 '+duration+' 分钟，每分钟耗 '+rate+' 格电。',
+        '绳梯限重 '+capacity+' 公斤；只带一块。',
+        '三块都能供电；电池不能拆分。'
+    ],batteries,supplies,
+    ([charge,kg])=>[charge>=need,kg<=capacity,true],
+    ([charge,kg])=>charge+' 格电，'+kg+' 公斤；能播 '+Math.floor(charge/rate)+' 分钟',
+    '先乘出所需电量，再看看限重。','已确认 · 开播 '+at(sending)+'，完播 '+at(sending+duration),
+    '所需 '+need+' 格电；轻但电少、或电足却超重，都不能带。')
+
+    // 同一组门牌可在不同档案条件下分别成立，重复属性的交点不再必然是正牌。
+    const baseCode=['427','538','649','750'][draw(4)], reversed=[...baseCode].reverse().join('')
+    const platePool=[[baseCode,2],[baseCode,3],[reversed,2],[reversed,3]]
+    platePool.splice(draw(4),1)
+    const plates=shuffle(platePool),selectedPlate=draw(3),backwards=draw(2)===1
+    const [encoded,marks]=plates[selectedPlate]
+    const code=backwards?[...encoded].reverse().join(''):encoded
+    const plate=add('哪块牌属于避难仓？',[
+        '档案记号 '+code+'；门牌从'+(backwards?'右':'左')+'向'+(backwards?'左':'右')+'读。',
+        '正牌边缘有 '+marks+' 道压痕；翻刻件不符。',
+        '只改读的顺序，不翻转数字本身。'
+    ],['甲牌','乙牌','丙牌'],plates,
+    ([id,notches])=>[id===encoded,notches===marks,true],
+    ([id,notches])=>'按从左到右记为 '+id+'，有 '+notches+' 道压痕',
+    '编号方向与压痕都要对；推演台列出各牌细节。',
+    batteries[power]+'供电 · 收到'+code+'号避难仓回执',
+    '正确顺序读出 '+code+'，还必须有 '+marks+' 道压痕。')
+
+    const names=['避难仓','北码头','灯塔']
+    // 航线池先抽取，再由钥匙/绳梯所在地点确定目标；候选的首尾重复结构不能泄题。
+    const allItineraries=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]
+    const itineraries=shuffle(allItineraries).slice(0,3).sort((a,b)=>a.join('').localeCompare(b.join('')))
+    const [firstStop,secondStop,lastStop]=itineraries[draw(3)]
+    const short=['仓','北','塔']
+    const place=add('救援艇按哪条顺序接人？',[
+        '钥匙在'+names[firstStop]+'，拿到才能办理接人。',
+        '绳梯在'+names[secondStop]+'，最后到'+names[lastStop]+'接人时要用。',
+        '三处各靠岸一次，不可折返。'
+    ],itineraries.map(o=>o.map(i=>short[i]).join('→')),itineraries,
+    o=>[o[0]===firstStop,o.indexOf(secondStop)<o.indexOf(lastStop),new Set(o).size===3],
+    o=>o.map(i=>names[i]).join(' → '),
+    '钥匙必须先拿，绳梯必须早于最后一次接人。','已确认 · '+['甲牌','乙牌','丙牌'][plate]+'开启避难仓',
+    names[firstStop]+'取钥匙，'+names[secondStop]+'拿绳梯，再去'+names[lastStop]+'接人。')
+
+    const dock=itineraries[place][2], reach=sending+duration+9+draw(4)
+    const pass=[5,7,9][dock], leaveStep=1+draw(2), leaveRank=draw(3)
+    const deadline=reach+pass+1+draw(leaveStep)
+    const leaves=[0,1,2].map(i=>reach+(i-leaveRank)*leaveStep)
+    add('何时离岸才能驶过浅滩？',[
+        '在'+names[dock]+'接人，'+at(reach)+'才能全部登船。',
+        '从这里航行 '+pass+' 分钟才能过浅滩。',
+        at(deadline)+' 封滩；必须至少提前一分钟通过。'
+    ],leaves.map(at),leaves,
+    m=>[m>=reach,true,m+pass<deadline],
+    m=>'在 '+at(m)+' 离岸，'+at(m+pass)+' 通过浅滩',
+    '不能早于全员上船，也别卡着封滩时刻过。','最后一站 · '+names[dock],
+    '最早 '+at(reach)+' 离岸，最晚 '+at(deadline-pass-1)+'，才能把所有人带出去。')
     return rounds
 }
 function startRescue() {
     S={...fresh(),history:[],clears:S.clears||0,album:S.album||[],record:S.record||[],active:true}
-    S.rescueSeed=rnd(0x100000000);S.rescue=lighthouseCases(S.rescueSeed)
-    log('灯塔救援：三线证词都可信，六次决策决定撤离路线。先读三线，再在推演台查物证。')
+    S.rescueVersion=RESCUE_VERSION;S.rescueSeed=rnd(0x100000000);S.rescue=lighthouseCases(S.rescueSeed)
+    log('灯塔救援：三线证词都可信，六次决策决定撤离路线。先读三线，再点查阅入口核对物证。')
     save()
 }
 
@@ -368,8 +423,87 @@ function channelTrace(k,x,y,w,amp,phase) {
     c.stroke(); c.restore()
 }
 
+// 救援的结尾用同一张可复用海图构图，不再让咖啡馆承接海上撤离。
+function rescueArt({x,y,w,h}) {
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    const night=c.createLinearGradient(0,0,0,190)
+    night.addColorStop(0,'#101d36');night.addColorStop(.6,'#24465d');night.addColorStop(1,'#0d2335')
+    c.fillStyle=night;c.fillRect(0,0,360,190)
+    for(let i=0;i<19;i++)dot(18+(i*67)%333,16+(i*23)%68,i%4===0?1.2:.6,'#bcd2dc')
+    dot(283,35,13,'#bed4d4');dot(288,31,12,'#1a3147')
+    poly([0,115,32,106,48,116,83,102,112,113,136,105,161,118,360,113,360,190,0,190],'#163a4e')
+    for(let j=0;j<7;j++) {
+        const y=119+j*10
+        for(let k=0;k<5;k++){const x=11+k*79+Math.sin(T*.5+j)*4;line(x,y,x+38-j*2,y,'#386274',.9)}
+    }
+    poly([0,154,36,132,85,130,125,158,95,177,0,184],'#152b38')
+    poly([42,133,50,48,69,48,80,133],'#c0d5d2')
+    poly([61,48,69,48,80,133,66,133],'#7899a4')
+    box(46,42,29,9,'#9fb8ba',2);box(49,26,23,17,'#365569',2)
+    poly([46,27,60,15,76,27],'#1e3448')
+    const interrupted=S.end?.[0]==='信号中断',recording=S.end?.[0]==='被听见的守灯人',beacon=S.end?.[0]==='海上的路标'
+    box(54,30,12,9,interrupted?'#456070':'#ffe2a0',2)
+    if(!interrupted&&!recording)poly([64,32,244,62,249,8,64,38],'rgba(255,219,139,.17)')
+    box(55,112,14,21,'#233b4b',3)
+    for(let i=0;i<3;i++)box(57,58+i*17,7,8,'#e2c997',2)
+    // 船与航标只反映叙事选择，不读取试题答案或消耗玩法随机数。
+    if(!interrupted) {
+        c.save();c.translate(244+Math.sin(T*.3)*3,135+Math.sin(T*.8)*1.4)
+        poly([-50,0,45,0,34,15,-32,15],'#abc7cb');poly([-43,3,39,3,33,8,-35,8],'#446b7c')
+        box(-26,-23,42,23,'#7799a4',3);box(-21,-18,12,10,'#ffe0a1',2);box(-5,-18,12,10,'#ffe0a1',2)
+        line(-2,-24,-2,-43,'#c6d6d5',2);line(-2,-41,19,-36,'#87b7c4',2)
+        for(const px of [22,31]){dot(px,-10,3,'#e8cba7');box(px-3,-7,6,7,'#234457',2)}
+        if(recording){box(-22,-32,28,12,'#152c42',2);for(let k=0;k<5;k++)line(-17+k*4,-27,-17+k*4,-23-k%3,'#a9e4e5',1.4)}
+        c.restore()
+        for(let j=0;j<3;j++)line(194-j*9,153+j*4,270+j*11,153+j*4,'#6b929d',1)
+    }
+    box(148,149,7,18,'#648e9a',2);poly([139,168,163,168,158,175,144,175],'#81a5ad')
+    dot(151.5,147,beacon?5:3,beacon?'#ffe19a':'#a0bfbd')
+    if(beacon)for(let j=0;j<4;j++)line(147-j*5,178+j*3,157+j*5,178+j*3,'#ccbd83',1.4)
+    const fade=c.createLinearGradient(0,160,0,190);fade.addColorStop(0,'rgba(13,35,53,0)');fade.addColorStop(1,dark);box(0,160,360,30,fade)
+    c.restore()
+}
+
+// 开卷先把玩家放在接收现场：三线汇入一台设备，而不是只在风景上贴波形。
+function receiverRoom({x,y,w,h}) {
+    c.save();c.translate(x,y);c.scale(w/360,h/190)
+    const night=c.createLinearGradient(0,0,360,190)
+    night.addColorStop(0,'#122d3c');night.addColorStop(1,'#07131f')
+    c.fillStyle=night;c.fillRect(0,0,360,190)
+    box(20,8,320,107,'#214456',3);box(26,12,308,97,'#0d2536',2)
+    for(let i=0;i<17;i++){
+        const bx=30+i*18,bh=13+i*13%31
+        box(bx,105-bh,16,bh,i%2?'#1b3547':'#173042')
+        if(i%3===0)box(bx+4,109-bh,3,5,'#a7976d')
+        const ry=14+(i*19)%73;line(bx+6,ry,bx+2,ry+19,'#426577',.8)
+    }
+    line(180,10,180,107,'#587380',2);line(24,111,336,111,'#65818a',3)
+    poly([0,150,38,126,328,126,360,146,360,190,0,190],'#182b36')
+    for(let k=0;k<3;k++){
+        c.save();c.strokeStyle=lineMeta[k][2];c.lineWidth=2;c.globalAlpha=.5;c.beginPath();c.moveTo(12+k*10,179);c.lineTo(26+k*13,162);c.lineTo(44+k*14,162);c.lineTo(58+k*10,147);c.stroke();c.restore()
+    }
+    box(51,42,261,116,'#536c75',7);box(56,47,251,106,'#1f3443',5)
+    box(66,58,169,69,'#061822',4)
+    for(let k=0;k<3;k++){
+        const yy=71+k*22;label(lineMeta[k][0],88,yy,10,lineMeta[k][2],'center',35,true)
+        channelTrace(k,111,yy,112,5,T*.8)
+    }
+    box(242,58,54,43,'#132733',3)
+    for(let j=0;j<7;j++)line(248,63+j*5,290,63+j*5,'#6e8790',1)
+    for(const px of [253,282]){ring(px,123,11,'#819da4',3);dot(px,123,7,'#162b38');line(px,123,px+4,117,'#c3d8d5',1.6)}
+    for(const px of [64,299])for(const py of [51,149]){dot(px,py,2,'#8ba4a6');line(px-1,py-1,px+1,py+1,'#21313c',1)}
+    for(let k=0;k<3;k++){box(72+k*52,134,41,11,'#56717c',2);line(78+k*52,139,106+k*52,139,lineMeta[k][2],1.5)}
+    // 收到的纸条没有额外题面、时间或答案，首局信息仍在接通后出现。
+    c.save();c.translate(273,164);c.rotate(-.08);box(-35,-3,69,22,'#aeb6ad',2)
+    for(let j=0;j<3;j++)line(-27,2+j*5,21-j*7,2+j*5,'#778b89',1);c.restore()
+    const shade=c.createLinearGradient(0,165,0,190);shade.addColorStop(0,'rgba(17,30,49,0)');shade.addColorStop(1,dark);box(0,165,360,25,shade)
+    c.restore()
+}
+
 function paintGameArt(part,{x,y,w,h}) {
+    if(part==='home'){receiverRoom({x,y,w,h});return true}
     if(!['scene','home','result'].includes(part))return
+    if(S.rescue && (part==='result' || (part==='scene' && S.i===6))){rescueArt({x,y,w,h});return true}
     const end=part==='result', cy=y+h-(part==='home'?38:21)
     const panel=c.createLinearGradient(0,cy-32,0,cy+17)
     panel.addColorStop(0,'rgba(8,18,39,0)');panel.addColorStop(1,dark)
@@ -411,7 +545,7 @@ function receiver(maxHp, goodP) {
         channelTrace(k,x+10,135,34,7,current?T*3:0)
         c.restore()
         label(name,x+73,136,16,current?ink:dim,'center',50,true)
-        hit(x,115,332/3-8,46,()=>selectLine(k))
+        hit(x,115,332/3-8,46,()=>selectLine(k),'切换到'+name)
     })
 }
 
@@ -422,9 +556,9 @@ function dispatch(q) {
     box(18,187,324,74,'#1a344f',8)
     box(18,191,4,66,col,2)
     label(name+'  /  '+who,32,203,13,col,'left',202,true)
-    const p=vEase(vAnim('flip',300))
+    const flip=vAnim('flip',300), p=vEase(vMotion(flip))
     channelTrace(S.k,248,203,76,5,T*3)
-    if(p<1)line(246+80*p,193,246+80*p,213,ink,1.5)
+    if(flip<1)line(246+80*p,193,246+80*p,213,ink,1.5)
     wrap(q[S.k+1],294,16).slice(0,2).forEach((s,i)=>label(s,32,226+i*21,16,ink,'left',294,true))
 }
 
@@ -444,7 +578,7 @@ function selectLine(k) {
 function board(q) {
     lineMeta.forEach((m, k) => {
         const x = 18 + k * 110, seen = S.seen & (1 << k), cur = S.k === k
-        hit(x, 268, 102, 62, () => selectLine(k))
+        hit(x, 268, 102, 62, () => selectLine(k), '阅读'+m[0]+'证词')
         if (cur) box(x - 2, 266, 106, 66, m[2], 12)
         box(x, 268, 102, 62, cur ? '#27436e' : shade, 11)
         if (cur) poly([x+7,276,x+15,281,x+7,286],ink)
@@ -465,7 +599,7 @@ function board(q) {
 
 // 卷末只在图片下沿叠窄幅剪影，三段故事分别收在渡口、月台和咖啡店。
 function endScene() {
-    const t=vEase(vAnim('finale',1600))
+    const t=vEase(vMotion(vAnim('finale',1600)))
     box(18,241,324,46,'#091a2d',6)
     if (S.city) {
         for(let i=0;i<9;i++){
@@ -551,6 +685,21 @@ const checks = [
     ]
 ]
 
+// 展示物证的入口直接说清能查什么；查阅状态不参与判题。
+function rescueEvidence() {
+    return ['路线图','时刻表','电池','门牌','航线','时刻表'][S.i] || '物证'
+}
+function evidenceMask() {
+    const lab=S.lab
+    if(!lab)return 0
+    const seen=Number.isInteger(lab.inspected)?lab.inspected&7:0
+    return seen | (Number.isInteger(lab.choice)&&lab.choice>=0&&lab.choice<3?1<<lab.choice:0)
+}
+function evidenceStatus() {
+    const mask=evidenceMask()
+    return '已查 '+[0,1,2].filter(i=>mask&(1<<i)).length+'/3'
+}
+
 function openLab(q) {
     if (S.seen !== 7) {
         selectLine([0,1,2].find(i => !(S.seen & (1 << i))))
@@ -565,16 +714,114 @@ function openLab(q) {
     S.lab.open = true
 }
 
+// 物证模型只接收玩家本来就能查到的文字，不接收答案、真假列或隐藏生成条件。
+// 未识别的旧题保留原文；不猜测图解，也不改写冻结卷宗。
+function rescueExhibit(stage,name,scene) {
+    const base={kind:'text',label:name,scene},clock='(\\d{2}:\\d{2})'
+    let m
+    if(stage===0 && (m=scene.match(/^行程 (\d+) 分，校时后 (\d{2}:\d{2}) 到达，(通行|封闭)$/)))
+        return {...base,kind:'route',minutes:+m[1],arrival:m[2],access:m[3]}
+    if(stage===1 && (m=scene.match(new RegExp('^天线 '+clock+' 架好；从 '+clock+' 发到 '+clock+'$'))))
+        return {...base,kind:'send',ready:m[1],start:m[2],end:m[3]}
+    if(stage===2 && (m=scene.match(/^(\d+) 格电，(\d+) 公斤；能播 (\d+) 分钟$/)))
+        return {...base,kind:'battery',charge:+m[1],kg:+m[2],minutes:+m[3]}
+    if(stage===3 && (m=scene.match(/^按从左到右记为 (\d+)，有 (\d+) 道压痕$/)))
+        return {...base,kind:'plate',code:m[1],notches:+m[2]}
+    if(stage===4 && scene.split(' → ').length===3)
+        return {...base,kind:'voyage',stops:scene.split(' → ')}
+    if(stage===5 && (m=scene.match(new RegExp('^在 '+clock+' 离岸，'+clock+' 通过浅滩$'))))
+        return {...base,kind:'depart',start:m[1],end:m[2]}
+    return base
+}
+
+function paintRescueExhibit(e, routes=[]) {
+    // 同种物证用相同镜头、尺寸、色彩；仅玩家选择与公开数据能改变画面。
+    const x=18,y=270,w=324,h=105,metal='#819fa9',paper='#d7d7bf',light='#d7eef0'
+    box(x,y,w,h,'#0a1b2a',6)
+    for(const px of [24,336])for(const py of [276,369]){dot(px,py,2,'#597887');line(px-1,py-1,px+1,py+1,'#172f42',1)}
+    if(!e){
+        for(let k=0;k<3;k++){ring(109+k*71,309,18,metal,1);channelTrace(k,96+k*71,309,26,5,0)}
+        label('点上方项目，将物证放到查验台',180,350,14,dim)
+        return
+    }
+    if(e.kind==='route') {
+        // 已查过的路程留在同一张图上；未查只有题面已有的路名。高亮只跟随玩家所选。
+        // 三条线路等权且不按时间比例排版，封路/时间窗仍由玩家与证词对照。
+        for(let i=0;i<6;i++)line(38+i*54,281,38+i*54,357,'#183443',1)
+        routes.forEach((route,i)=>{
+            const yy=291+i*28,col=route.selected?light:'#aac0c9'
+            c.save();c.strokeStyle=col;c.lineWidth=route.selected?2.5:1.5;c.beginPath()
+            c.moveTo(43,319);c.lineTo(65,319);c.lineTo(92,yy);c.lineTo(269,yy);c.lineTo(295,319);c.lineTo(317,319);c.stroke();c.restore()
+            box(100,yy-10,162,21,'#0a1b2a',2)
+            label(route.label+' · '+(route.minutes==null?'待查':route.minutes+' 分'),181,yy,13,col,'center',158,true)
+        })
+        for(const px of [43,317]){dot(px,319,5,'#112a3a');ring(px,319,5,light,2)}
+        label('出发点',43,365,11,dim);label('水闸',317,365,11,dim)
+        label('示意线路 · 非距离比例',180,365,11,dim)
+    } else if(e.kind==='battery') {
+        box(67,286,15,10,metal,2);box(54,294,42,58,metal,4);box(59,299,32,46,'#234252',2)
+        for(let i=0;i<4;i++)line(63,309+i*9,87,309+i*9,'#8babb5',2)
+        label('＋',75,286,12,light)
+        label('铭牌 · '+e.label,119,292,14,dim,'left',205,true)
+        label(e.charge+' 格电',119,321,24,light,'left',125,true)
+        label(e.kg+' 公斤',262,321,22,light,'center',110,true)
+        line(119,338,314,338,metal,1)
+        label('铭牌额定值 · 电量与重量分开核对',180,361,12,dim)
+    } else if(e.kind==='plate') {
+        box(69,287,222,60,'#897c61',5);box(74,291,212,51,paper,3)
+        for(const px of [82,278]){ring(px,298,2.5,'#615d50',1);line(px-1,297,px+1,299,'#615d50',1)}
+        label(e.code,180,318,32,'#26383a','center',140,true)
+        for(let i=0;i<e.notches;i++)line(154+i*20,342,154+i*20,349,'#26383a',3)
+        label('正面原样 · 按证词指定方向读号',180,365,12,dim)
+    } else if(e.kind==='voyage') {
+        const xs=[66,180,294]
+        line(66,312,294,312,metal,2)
+        for(let i=0;i<2;i++)poly([112+i*114,308,120+i*114,312,112+i*114,316],light)
+        e.stops.forEach((s,i)=>{box(xs[i]-29,286,58,39,'#224352',5);label(String(i+1),xs[i],305,20,light,'center',36,true);label(s,xs[i],343,14,light,'center',94,true)})
+        label('所查航线的靠岸顺序',180,365,12,dim)
+    } else if(e.kind==='send'||e.kind==='depart') {
+        const send=e.kind==='send',items=send?[[e.ready,'天线架好'],[e.start,'开始发送'],[e.end,'发送完成']]:[[e.start,'救援艇离岸'],[e.end,'通过浅滩']]
+        const xs=send?[69,180,291]:[87,273]
+        line(xs[0],319,xs[xs.length-1],319,metal,2)
+        items.forEach(([time,caption],i)=>{line(xs[i],313,xs[i],325,light,2);label('['+time+']',xs[i],298,17,light,'center',96,true);label(caption,xs[i],341,13,dim,'center',104)})
+        label('时刻记录 · 等距排版，不代表间隔',180,365,12,dim)
+    } else label('旧卷物证 · 以上方原文为准',180,322,15,dim)
+}
+
+function showRescueLab(q) {
+    const lab=S.lab,choice=lab.choice,trial=q[9]?.find(t=>t.choice===choice)
+    heading(rescueEvidence()+' · 卷宗 '+(S.i+1),74)
+    label(q[0],180,109,17,ink,'center',318,true)
+    S.order[S.i].forEach((id,pos)=>btn(q[4][id],139,()=>{lab.inspected=evidenceMask()|(1<<id);lab.choice=id;lab.way=0},18+110*pos,104,id===choice))
+    label(evidenceStatus()+' · 对照下方三线证词',180,195,13,accent)
+    // 保留完整原文及同一位置，读屏/小屏/旧测试均可沿文字完成推理。
+    const note=trial?'假设：'+trial.scene:'逐项查阅，再与三条证词核对。'
+    wrap(note,310,14).slice(0,3).forEach((s,i)=>label(s,24,212+i*20,14,ink,'left',310,true))
+    const routes=S.i===0?S.order[S.i].map(id=>({label:q[4][id],selected:id===choice,
+        minutes:evidenceMask()&(1<<id)?rescueExhibit(0,q[4][id],q[9]?.find(t=>t.choice===id)?.scene||'').minutes:null})):[]
+    paintRescueExhibit(trial?rescueExhibit(S.i,q[4][choice],trial.scene):null,routes)
+    q.slice(1,4).forEach((text,i)=>{
+        const y=381+i*53,m=lineMeta[i]
+        box(18,y,324,49,'#1a3146',5);box(18,y+3,3,43,m[2],1)
+        label(m[0],29,y+10,11,m[2],'left',53,true);channelTrace(i,261,y+10,65,3,0)
+        wrap(text,300,14).slice(0,2).forEach((s,j)=>label(s,29,y+25+j*17,14,ink,'left',300))
+    })
+    label('三条证词均可信 · 查验不扣信号',180,547,13,dim)
+    btn('返回作答',562,()=>{lab.open=false},18,324,true)
+}
+
 function showLab(q) {
+    if(S.rescue)return showRescueLab(q)
     const lab = S.lab, choice = lab.choice, selected = choice >= 0
     const possible = q[9] ? q[9].filter(t => t.choice === choice) : []
     const trial = possible[lab.way]
-    heading('推演台 · 卷宗 ' + (S.i+1), 74)
+    heading((S.rescue?rescueEvidence():'推演台') + ' · 卷宗 ' + (S.i+1), 74)
     label(q[0], 180, 109, 17, ink, 'center', 318, true)
     S.order[S.i].forEach((id, pos) => {
-        btn(q[4][id], 139, () => {lab.choice = id; lab.way = 0}, 18+110*pos, 104, id === choice)
+        btn(q[4][id], 139, () => {if(S.rescue)lab.inspected=evidenceMask()|(1<<id);lab.choice = id; lab.way = 0}, 18+110*pos, 104, id === choice)
     })
-    const note = !selected ? '选一个假设，看看三条线怎么说。' :
+    if(S.rescue)label(evidenceStatus()+' · 点上方项目查细节',180,195,13,accent)
+    const note = !selected ? (S.rescue?'逐项查阅，再与三条证词核对。':'选一个假设，看看三条线怎么说。') :
         trial ? '假设：' + trial.scene : S.city ? '假设：' + q[4][choice] :
         '试算：' + checks[S.train ? 1 : 0][S.i](q[4][choice], choice)
     const wide = possible.length < 2, w = wide ? 310 : 200
@@ -655,16 +902,16 @@ function play() {
     if (S.hintLv === undefined) S.hintLv = S.hint ? 2 : 0
     if (S.lab?.open && S.i < 6) return showLab(activeCases()[S.i])
     const badP = vAnim('badfx', 520),
-        shake = badP < 1 ? Math.sin(badP * 46) * (1 - badP) * 5 : 0
+        shake = !vQuiet() && badP < 1 ? Math.sin(badP * 46) * (1 - badP) * 5 : 0
     c.save()
     if (shake) c.translate(shake, Math.sin(badP * 38) * (1 - badP) * 2)
     if (S.i === 6) { // —— 卷末：双结局画面 + 叙事收束（选项坐标不变）——
         illustration();
         endScene()
         if(S.rescue){
-            heading('船离开了黑暗的灯塔')
+            heading('救援艇驶进了夜色')
             const last=S.rescue[5],departure=last[4][last[5]]
-            paragraph(departure+'，最后一人踏上甲板。\n守灯人取出备用电芯：只够留下一件东西。',342)
+            paragraph(departure+'，救援艇载着所有人离岸。\n守灯人取出备用电芯：只够留下一件东西。',342)
             choices([
                 ['点亮航标 · 给后来者引路',()=>endGame('海上的路标','备用电芯留在浮标。下一艘船循着光穿过浅滩，你们留下的求救录音随旧电台沉入水中。\n六份卷宗记住了这条路。')],
                 ['保存录音 · 留下这次救援',()=>endGame('被听见的守灯人','备用电芯接到录音机。守灯人讲述了停电那晚的每一个名字。你们画下航线，让下一队人带着地图回来。')]
@@ -698,18 +945,20 @@ function play() {
     }
     let q = activeCases()[S.i],
         maxHp = S.city||S.train ? 3 : 4,
-        goodP = vAnim('goodfx', 900)
+        goodP = vMotion(vAnim('goodfx', 900))
     receiver(maxHp,goodP)
     dispatch(q)
     board(q)
     label(q[0], 18, 356, 18, ink, 'left', 224, true)
-    btn(S.seen === 7 ? '推演台' : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
+    btn(S.seen === 7 ? (S.rescue?'查'+rescueEvidence():'推演台') : '接下一线', 336, () => openLab(q), 249, 93, S.seen === 7, 40)
     const hintP = vAnim('hintfx', 700)
     // 旧旁路档可能购买了主卷提示。按已获得的等级显示新题提示，不重扣信号或改写记录。
-    const hint = S.hint && !S.city && S.edition === 1 && (S.i === 2 || S.i === 3)
+    const rawHint = S.hint && !S.city && S.edition === 1 && (S.i === 2 || S.i === 3)
         ? (S.hintLv === 1 ? weakHint(q) : '强信号：' + q[6]) : S.hint
-    if (hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (1 - hintP)) + ')', 12)
-    const guide = S.rescue ? (S.seen===7?'三线都可信 · 可到推演台查物证细节':'先接通三线，再决定救援行动') : S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
+    // 冻结题面和旧存档保留原文，只让救援提示指向当前实际入口。
+    const hint = S.rescue && rawHint ? rawHint.replace(/推演台/g,'「查'+rescueEvidence()+'」') : rawHint
+    if (hint && hintP < 1) box(28, 381, 304, 26, 'rgba(128,214,255,' + (.16 * (vQuiet() ? .5 : 1 - hintP)) + ')', 12)
+    const guide = S.rescue ? (S.seen===7?evidenceStatus()+' · 点「查'+rescueEvidence()+'」免费核对':'先接通三线，再决定救援行动') : S.city ? (S.seen===7 ? '仅一句假话 · 选出符合其余两句的答案' : '每轮恰有一句假话 · 先接通三线') :
         q===alternateChapters[2] ? (S.seen===7 ? '点推演台，查三张底片的时间和框色' : '接通三线后，去推演台查底片细节') :
         S.seen===7 ? '可直接作答，也可免费试算' : '切换三线核对证词 · 误判扣 1 格信号'
     label(hint || guide,180,395,13.5,hint?'#ffe9b0':S.hp<=1?'#ffab98':dim)
@@ -735,6 +984,21 @@ function play() {
         578, () => giveHint(q), 18, S.i ? 198 : 324, false, 40)
     if (S.i) btn('已解卷宗', 578, () => { S.dossier = S.i - 1 }, 224, 118, false, 40)
     c.restore()
+}
+
+// 浏览器文字操作只订阅正在绘制的公开文本；不枚举试题或预取物证。
+// 标识仅区分当前层，查阅同层物件时保持焦点；返回时恢复原入口。
+function keyboardScreen() {
+    if(S.branchPick)return 'branches'
+    if(Number.isInteger(S.dossier) && S.i>0)return 'dossier:'+clamp(S.dossier,0,S.i-1)
+    if(S.lab?.open && S.i<6)return 'evidence:'+S.i
+    return S.i===6?'last-choice':'case:'+S.i
+}
+function keyboardHeading() {
+    if(S.branchPick)return '旁路录音'
+    if(Number.isInteger(S.dossier) && S.i>0)return '已解卷宗'
+    if(S.lab?.open && S.i<6)return (S.rescue?rescueEvidence():'推演台')+' · 卷宗 '+(S.i+1)
+    return title
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
@@ -777,6 +1041,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -787,6 +1054,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -828,13 +1109,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -853,26 +1135,30 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -893,6 +1179,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -961,6 +1248,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -995,21 +1284,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1123,7 +1433,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1310,6 +1620,9 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1321,9 +1634,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1337,11 +1653,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1362,8 +1679,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],
@@ -1372,15 +1690,34 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
+            texts:accessibleText, titles:accessibleTitles, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1409,19 +1746,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
@@ -1459,6 +1790,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1470,10 +1802,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()

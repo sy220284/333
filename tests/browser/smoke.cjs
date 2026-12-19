@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright')
+const { widths } = require('./matrix-widths.cjs')
 
 const homeActions = require('../home-actions')
 const titles = ['如果那天', '谁偷了我的时间', '全群只有一个正常人', '我死后成了祖宗', '借我一分钟',
@@ -32,17 +33,18 @@ function observeCanvas() {
 }
 
 async function tap(page, text) {
-    const hit = await page.evaluate(label => {
-        const canvas = document.querySelector('canvas')
-        const box = canvas.getBoundingClientRect()
-        const point = probe.labels.get(label)
-        if (!point) throw Error('找不到按钮：' + label + '；当前：' + [...probe.labels.keys()].join(' / '))
-        const x = box.left + point[0] * box.width / canvas.width
-        const y = box.top + point[1] * box.height / canvas.height
-        if (document.elementFromPoint(x, y) !== canvas) throw Error('按钮出屏或被遮挡：' + label)
-        return { x, y }
-    }, text)
-    await page.touchscreen.tap(hit.x, hit.y)
+    for(let attempt=0;attempt<8;attempt++){
+        const hit = await page.evaluate(label => {
+            const canvas = document.querySelector('canvas'),box=canvas.getBoundingClientRect(),point=probe.labels.get(label)
+            if(!point)throw Error('找不到按钮：'+label+'；当前：'+[...probe.labels.keys()].join(' / '))
+            const x=box.left+point[0]*box.width/canvas.width,y=box.top+point[1]*box.height/canvas.height
+            return {x,y,visible:document.elementFromPoint(x,y)===canvas,landscape:document.body.classList.contains('landscape-play')}
+        },text)
+        if(hit.visible){await page.touchscreen.tap(hit.x,hit.y);return}
+        assert(hit.landscape,'按钮出屏或被遮挡：'+text)
+        await page.locator(hit.y<0?'#view-up':'#view-down').tap()
+    }
+    throw Error('横屏浏览后按钮仍不可达：'+text)
 }
 
 async function saved(page) {
@@ -51,21 +53,31 @@ async function saved(page) {
 
 async function rotate(page, viewport) {
     const origin = await page.evaluate(() => performance.timeOrigin)
-    for (const size of [{ width: 844, height: 390 }, viewport]) {
+    const landscape = { width: viewport.height, height: viewport.width }
+    for (const [size, landscapeMode] of [[landscape, true], [viewport, false]]) {
         await page.setViewportSize(size)
         await page.waitForFunction(({ width, height }) => {
-            const canvas = document.querySelector('canvas')
-            return canvas.width === Math.min(width, 480) * devicePixelRatio &&
-                canvas.height === height * devicePixelRatio && probe.labels.has('继续游戏')
-        }, size)
-        assert.equal(await page.evaluate(() => performance.timeOrigin), origin, '转屏触发重载')
+            const canvas=document.querySelector('canvas'),landscape=width>height&&height<=480&&width>=480
+            const w=landscape?Math.min(480,width-148):Math.min(width,480),h=landscape?Math.ceil(w*640/360)+8:height
+            return canvas.width===w*devicePixelRatio&&canvas.height===h*devicePixelRatio&&probe.labels.has('继续游戏')
+        },size)
+        assert.equal(await page.evaluate(()=>performance.timeOrigin),origin,'转屏触发重载')
+        assert.equal(await page.locator('#landscape-nav').isVisible(),landscapeMode,'横屏才显示独立浏览条')
+        if(landscapeMode){
+            const metrics=await page.evaluate(()=>{const canvas=document.querySelector('canvas'),box=canvas.getBoundingClientRect(),nav=document.querySelector('#landscape-nav').getBoundingClientRect();return{scale:canvas.getContext('2d').getTransform().a*box.width/canvas.width,right:box.right,left:nav.left,scrollWidth:document.documentElement.scrollWidth,width:innerWidth}})
+            assert(metrics.scale>=1,'横屏不再压缩到不可读小画幅')
+            assert(metrics.right<=metrics.left,'浏览条不能覆盖画布命中区')
+            assert.equal(metrics.scrollWidth,metrics.width,'横屏不能产生横向滚动')
+        }
         await tap(page, '继续游戏')
         await tap(page, '菜单')
     }
 }
 
 async function checkReturn(page, filter) {
+    const selected = page.locator('#' + filter + '[aria-pressed="true"]')
     await page.locator('#' + filter).tap()
+    await selected.waitFor()
     const selection = await page.locator('main a:visible').allTextContents()
     const tile = page.locator('main a:visible').last()
     await tile.scrollIntoViewIfNeeded()
@@ -73,7 +85,7 @@ async function checkReturn(page, filter) {
     await tile.tap()
     await page.waitForFunction(() => probe.labels.has(document.title))
     await page.locator('#back').tap()
-    await page.locator('#' + filter).waitFor()
+    await selected.waitFor()
     assert.equal(await page.locator('nav [aria-pressed=true]').getAttribute('id'), filter, '回大厅时筛选被清空')
     assert.deepEqual(await page.locator('main a:visible').allTextContents(), selection)
     await page.waitForFunction(y => Math.abs(scrollY - y) < 2, top)
@@ -85,7 +97,14 @@ async function passPhone(page) {
     await tap(page, '开始五轮博弈')
     assert.equal((await saved(page)).state.scores.length, 8)
     await tap(page, '我是 1 号，查看任务')
-    await page.waitForFunction(() => [...probe.labels.keys()].some(t => t.startsWith('秘密任务 · ') && t.includes('「')))
+    // R15 separates the role, task headline and wrapped explanation into a physical ticket.
+    // Require the real private role and both task texts, not the retired decorative quote marks.
+    await page.waitForFunction(() => {
+        const role = (S.state.role || '').slice(0, 3)
+        const flavor = taskFlavor[role] || ['大桌专属', (S.state.role || '').split(' · ').pop()]
+        const painted = [...probe.labels.keys()].join('')
+        return probe.labels.has('秘密任务 · ' + role) && probe.labels.has(flavor[0]) && painted.includes(flavor[1])
+    })
     const option = (await saved(page)).state.q[1][0]
     await tap(page, option)
     const after = await saved(page)
@@ -210,6 +229,9 @@ async function run(browser, entry, viewport) {
         await page.goto(pathToFileURL(path.resolve(__dirname, '../..', entry)).href)
         const visible = page.locator('main a:visible')
         assert.equal(await visible.count(), 10)
+        await page.setViewportSize({ width: viewport.height, height: viewport.width })
+        assert.equal(await page.locator('#landscape-nav').isVisible(), false, '大厅不应显示游戏画面浏览条')
+        await page.setViewportSize(viewport)
         assert(await page.locator('#playing').isDisabled(), '空档不应打开空列表')
         await page.locator('#daily').tap()
         assert.equal(await visible.count(), 3)
@@ -260,14 +282,17 @@ async function run(browser, entry, viewport) {
 }
 
 async function main() {
-    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
-    try {
-        console.log('Chromium', browser.version())
-        for (const entry of ['index.html', '试玩.html']) {
-            for (const viewport of [small, phone]) await run(browser, entry, viewport)
+    // 离线 file:// 验收按入口与尺寸隔离进程；保存、点击、断言和原超时都不变。
+    for (const entry of ['index.html', '试玩.html']) {
+        for (const viewport of [small, phone].filter(v=>widths().includes(v.width))) {
+            const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+            try {
+                console.log('Chromium', browser.version(), entry, viewport.width + '×' + viewport.height)
+                await run(browser, entry, viewport)
+            } finally {
+                await browser.close()
+            }
         }
-    } finally {
-        await browser.close()
     }
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })

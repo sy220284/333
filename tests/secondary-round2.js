@@ -111,6 +111,7 @@ async function verifyRelayChoices() {
         assert(g.texts.some(s => s.includes('积蓄+4') && s.includes('另赚2')))
         g.tap(425); g.tap(425)
         assert.equal(g.s.state.step,2)
+        g.tap(594)
         assert(g.texts.some(s => s.includes('猜猜下一位')))
         g.tap(596); assert.equal(g.s.state.step,2)
         g.tap(425); g.tap(545)

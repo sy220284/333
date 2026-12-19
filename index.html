@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>十个小世界 · 本地试玩</title>
 <style>
-:root{--safe-bottom:env(safe-area-inset-bottom,0px)}
+:root{--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box}
 body{margin:0;color:#fff9ee;background:#111726;font:16px system-ui}
 a{color:#ffe3a5;text-decoration:none}
@@ -33,10 +33,46 @@ main a span{order:-1;margin:0 0 auto;align-self:flex-start;border-radius:7px;pad
 main a span.resume{background:#a1f1db;color:#122630;text-shadow:none}
 @media(prefers-reduced-motion:no-preference){main a:active{transform:scale(.97)}}
 @media(max-width:350px){main{gap:12px;padding-inline:12px;padding-top:max(16px,env(safe-area-inset-top))}main a{padding:16px;font-size:21px}}
+#game-viewport{position:fixed;inset:0;overflow:hidden}
 canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
 #back{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(4px,env(safe-area-inset-top));z-index:2;font-size:14px;
  min-height:44px;padding:11px 12px}
+#landscape-nav{display:none}
+body.landscape-play:not(.text-play) #game-viewport{right:auto;left:var(--safe-left);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y}
+body.landscape-play:not(.text-play) canvas{position:relative;inset:auto;margin:0;display:block}
+body.landscape-play:not(.text-play) #back{left:auto;right:var(--safe-right);width:140px;padding-inline:10px}
+body.landscape-play:not(.text-play) #landscape-nav{position:fixed;display:flex;flex-direction:column;gap:8px;top:52px;bottom:var(--safe-bottom);right:var(--safe-right);width:140px;padding:4px 8px 8px;background:#111726;touch-action:pan-y}
+body.landscape-play:not(.text-play) #landscape-nav p{font-size:13px;color:#e5ecf7;line-height:1.5}
+#landscape-save{background:#ffe3a5;color:#111726;min-height:44px;font-size:14px}
+body.landscape-play.pending-save #landscape-nav p,body.landscape-play.pending-save #view-scroll-label{display:none}
+#view-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#view-buttons button{background:#293f56;color:#fff9ee;min-height:44px;padding:7px 2px;font-size:14px}
+#view-buttons button:disabled{background:#182638;color:#91a0b2}
+#view-scroll{width:100%;min-height:44px;accent-color:#a1f1db;touch-action:pan-x}
+#view-scroll-label{font-size:13px;color:#e5ecf7}
+body.landscape-play.has-text-view:not(.text-play) #text-toggle{top:50px;right:calc(var(--safe-right) + 8px);width:124px;padding-inline:4px}
+body.landscape-play.has-text-view:not(.text-play) #landscape-nav{top:98px;gap:4px}
+body.landscape-play.has-text-view:not(.text-play) #landscape-nav p{display:none}
 #msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
+#text-toggle{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;background:#203447;color:#fff9ee;padding:8px 14px}
+#game-text{max-width:680px;margin:0 auto 2rem;padding:16px 12px 32px;line-height:1.55}
+#game-text h2{font-size:1.5rem;line-height:1.35;margin:.25rem 0 1rem;overflow-wrap:anywhere}
+#game-text h3{font-size:.875rem;letter-spacing:.04em;color:#b7cbd8;margin:0 0 .75rem;overflow-wrap:anywhere}
+#game-text h4{font-size:1.125rem;line-height:1.45;color:#ffe3a5;margin:1.25rem 0 .5rem;overflow-wrap:anywhere;border-top:1px solid #ffffff24;padding-top:1rem}
+#game-text p{font-size:1rem;color:#e5ecf7;margin:.5rem 0;overflow-wrap:anywhere}
+#game-reading-section{background:#172235;border:1px solid #ffffff18;border-radius:1rem;padding:14px 12px;margin:16px 0 24px}
+#game-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.625rem;margin-top:.75rem}
+#game-actions button{font-size:1rem;line-height:1.5;background:#293f56;color:#fff9ee;padding:.75rem;min-height:48px;text-align:left;overflow-wrap:anywhere;min-width:0}
+#game-actions .long-action{grid-column:1/-1}
+#game-text .reading-jump{font-size:.875rem;line-height:1.5;padding:.5rem .75rem;min-height:44px;text-align:left;background:#203447;color:#c5f2e6;border:1px solid #54766f;overflow-wrap:anywhere;max-width:100%}
+#game-reading-return{margin-top:1rem}
+#game-status{color:#ffe3a5!important;min-height:1.6em}
+#text-toolbar{height:0}
+body.text-play #text-toolbar{height:auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;max-width:680px;margin:auto;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid #ffffff18}
+body.text-play #text-toolbar :is(#back,#text-toggle){position:static;font-size:.875rem;line-height:1.5;padding:.625rem .75rem;min-width:0;max-width:100%;overflow-wrap:anywhere}
+body.text-play #game-viewport{visibility:hidden;pointer-events:none}
+body.text-play #game-text :is(button,h2,h3){scroll-margin:1rem 0 1.5rem}
+
 </style>
 <main>
  <header><h1>十个小世界</h1><p id="wall"></p></header>
@@ -56,7 +92,12 @@ const images=names.map(n=>'./'+n+'/client/scene.jpg')
 const tags=['单人 · 双线叙事','单人 · 经营破案','3 人起 · 同机博弈','单人 · 家族经营','单人 / 同机 · 人生接力','单人 · 观察解谜','单人 · 策略竞价','单人 · 文明演化','单人 · 证词推理','单人 · 手绘竞速']
 const hooks=['做一次选择，看看另一种人生。','生产、办案，把失去的时间找回来。','看秘密任务，预测大家会投给谁。','挑选继承人，让一座旧宅撑过十二代。','轮流做选择，把一个人生接下去。','记住房间，再找出悄悄变化的陈设。','每次举牌都花掉寿命，什么值得换？','点选神迹，照看一河两岸的部族。','听完三条证词，找出矛盾救回未来。','按住画一笔，让它上赛道跑起来。']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
-addEventListener('hashchange',()=>location.reload())
+const loadedURL=location.href
+let canLeave=()=>true,approvedNavigation=false
+addEventListener('hashchange',()=>{
+ if(approvedNavigation||canLeave()) {approvedNavigation=true;location.reload()}
+ else history.replaceState(null,'',loadedURL)
+})
 if(!names[i]){
  const day=new Date().toDateString()
  const seed=[...day].reduce((a,c)=>a+c.charCodeAt(0),0)
@@ -122,13 +163,47 @@ if(!names[i]){
  return
 }
 main.remove();back.hidden=false;document.title=names[i]
-const cv=document.createElement('canvas'),events={}
-let width,height
-function fitCanvas(){
- width=Math.min(innerWidth,480);height=innerHeight
- cv.style.width=width+'px';cv.style.height=height+'px'
+const cv=document.createElement('canvas'),events={},viewport=document.createElement('div')
+viewport.id='game-viewport';viewport.append(cv);document.body.append(viewport)
+const viewNav=document.createElement('aside');viewNav.id='landscape-nav';viewNav.setAttribute('aria-label','横屏画面浏览')
+viewNav.innerHTML='<p>画面已放大。<br>用右侧上下查看，画布保留游戏手势。</p><button id="landscape-save" type="button" hidden>未保存 · 重试</button><div id="view-buttons"><button id="view-top" type="button">顶部</button><button id="view-bottom" type="button">底部</button><button id="view-up" type="button">上移</button><button id="view-down" type="button">下移</button></div><label id="view-scroll-label" for="view-scroll">画面位置</label><input id="view-scroll" type="range" min="0" max="100" value="0" aria-label="上下浏览画面">'
+document.body.append(viewNav)
+const landscapeSave=viewNav.querySelector('#landscape-save')
+landscapeSave.addEventListener('click',()=>retrySave())
+const viewTop=viewNav.querySelector('#view-top'),viewBottom=viewNav.querySelector('#view-bottom'),viewUp=viewNav.querySelector('#view-up'),viewDown=viewNav.querySelector('#view-down'),viewScroll=viewNav.querySelector('#view-scroll')
+let width,height,landscape=false,landscapePosition=0,layoutWidth=0,layoutHeight=0
+function updateViewPosition(){
+ const max=Math.max(0,viewport.scrollHeight-viewport.clientHeight)
+ viewTop.disabled=viewUp.disabled=viewport.scrollTop<=1
+ viewBottom.disabled=viewDown.disabled=viewport.scrollTop>=max-1
+ viewScroll.value=max?Math.round(viewport.scrollTop/max*100):0
+ viewScroll.setAttribute('aria-valuetext',viewScroll.value+'%，顶部到下方操作区')
+ if(landscape&&!document.body.classList.contains('text-play')&&innerWidth===layoutWidth&&innerHeight===layoutHeight)landscapePosition=max?viewport.scrollTop/max:0
 }
-document.body.append(cv);fitCanvas()
+function moveView(amount){viewport.scrollTop=amount;updateViewPosition()}
+viewTop.addEventListener('click',()=>moveView(0));viewBottom.addEventListener('click',()=>moveView(viewport.scrollHeight))
+viewUp.addEventListener('click',()=>moveView(viewport.scrollTop-viewport.clientHeight*.8))
+viewDown.addEventListener('click',()=>moveView(viewport.scrollTop+viewport.clientHeight*.8))
+viewScroll.addEventListener('input',()=>moveView(Number(viewScroll.value)/100*(viewport.scrollHeight-viewport.clientHeight)))
+viewport.addEventListener('scroll',updateViewPosition,{passive:true})
+// Scroll-wheel/touchpad browsing belongs to the viewport; pointer drags remain exclusively game input.
+viewNav.addEventListener('wheel',e=>{if(!landscape||document.body.classList.contains('text-play'))return;e.preventDefault();moveView(viewport.scrollTop+e.deltaY)},{passive:false})
+function fitCanvas(){
+ const next=innerWidth>innerHeight&&innerHeight<=480&&innerWidth>=480
+ landscape=next;document.body.classList.toggle('landscape-play',landscape)
+ const css=getComputedStyle(document.documentElement),inset=k=>parseFloat(css.getPropertyValue(k))||0
+ width=landscape?Math.min(480,innerWidth-148-inset('--safe-left')-inset('--safe-right')):Math.min(innerWidth,480)
+ // A virtual portrait viewport keeps the existing render and hit coordinates identical.
+ // Only landscape scrolls: no CSS stretching, no cloned controls, no game-state projection.
+ height=landscape?Math.ceil(width*640/360)+8+inset('--safe-bottom'):innerHeight
+ viewport.style.width=landscape?width+'px':''
+ cv.style.width=width+'px';cv.style.height=height+'px'
+ viewport.scrollTop=landscape?landscapePosition*Math.max(0,height-viewport.clientHeight):0
+ layoutWidth=innerWidth;layoutHeight=innerHeight
+ if(!landscape&&viewNav.contains(document.activeElement)){back.focus({preventScroll:true})}
+ updateViewPosition()
+}
+fitCanvas()
 addEventListener('resize',()=>{fitCanvas();events.resize?.()},{passive:true})
 for(let t of ['down','move','up','cancel'])cv.addEventListener('pointer'+t,e=>{
 if(!e.isPrimary)return
@@ -136,10 +211,92 @@ if(t==='down')cv.setPointerCapture(e.pointerId)
 let r=cv.getBoundingClientRect()
 events[t]?.({touches:[{clientX:e.clientX-r.left,clientY:e.clientY-r.top}]})
 })
+// 页面内返回/切换先重试保存，失败须由玩家决定；重载使用浏览器原生保护。
+let pendingSave=false,retrySave=()=>true
+function flushSave(){return !pendingSave||retrySave()===true}
+function beforeUnload(e){
+ if(approvedNavigation||flushSave())return
+ e.preventDefault();e.returnValue=''
+}
+canLeave=()=>flushSave()||confirm('本局最新操作尚未保存，离开会丢失这些操作。已保存的旧进度会保留。\n取消可留在本页，释放其他存储空间后点“重试”；请勿清除本站数据。\n仍然离开？')
+back.addEventListener('click',e=>{
+ e.preventDefault()
+ if(canLeave()){approvedNavigation=true;location.hash=''}
+})
+// A separate, opt-in native view. It never overlays invisible hit targets on the touch canvas.
+let accessibleFrame, accessibleScreen='', textOpen=false, toggle, panel, textBody, actionBody, status, heading
+const focusByScreen=new Map(),actionNodes=new Map()
+function setText(el,text){if(el.textContent!==text)el.textContent=text}
+function presentAccessibleFrame(frame){
+ accessibleFrame=frame
+ if(!toggle){
+  document.body.classList.add('has-text-view')
+  toggle=document.createElement('button');toggle.id='text-toggle';toggle.textContent='文字操作';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','game-text')
+  panel=document.createElement('section');panel.id='game-text';panel.hidden=true;panel.setAttribute('aria-label',document.title+'文字操作')
+  heading=document.createElement('h2');heading.tabIndex=-1
+  textBody=document.createElement('div');textBody.id='game-reading'
+  actionBody=document.createElement('div');actionBody.id='game-actions';actionBody.setAttribute('role','group');actionBody.setAttribute('aria-label','当前可用操作')
+  status=document.createElement('p');status.id='game-status';status.setAttribute('role','status')
+  const toolbar=document.createElement('div');toolbar.id='text-toolbar';toolbar.append(back,toggle)
+  const readingSection=document.createElement('section');readingSection.id='game-reading-section';readingSection.setAttribute('aria-labelledby','game-reading-heading')
+  const readingHeading=document.createElement('h3');readingHeading.id='game-reading-heading';readingHeading.textContent='当前画面 · 已公开内容'
+  const actionHeading=document.createElement('h3');actionHeading.id='game-action-heading';actionHeading.textContent='可用操作';actionHeading.tabIndex=-1
+  const jump=document.createElement('button');jump.id='reading-jump';jump.className='reading-jump';jump.textContent='跳到可用操作';jump.addEventListener('click',()=>actionHeading.focus())
+  const backToReading=document.createElement('button');backToReading.id='game-reading-return';backToReading.className='reading-jump';backToReading.textContent='返回阅读';backToReading.addEventListener('click',()=>heading.focus())
+  readingSection.append(readingHeading,textBody)
+  panel.append(heading,jump,readingSection,actionHeading,actionBody,backToReading,status);document.body.append(toolbar,panel)
+  cv.setAttribute('aria-hidden','true')
+  toggle.addEventListener('click',()=>{
+   if(!textOpen)updateViewPosition()
+   textOpen=!textOpen;panel.hidden=!textOpen;document.body.classList.toggle('text-play',textOpen)
+   toggle.textContent=textOpen?'回到画面':'文字操作';toggle.setAttribute('aria-expanded',String(textOpen))
+   if(textOpen){heading.focus();scrollTo(0,0)}else{toggle.focus();scrollTo(0,0);fitCanvas();events.resize?.();if(landscape)viewport.scrollTop=landscapePosition*Math.max(0,height-viewport.clientHeight)}
+   updateViewPosition()
+  })
+  actionBody.addEventListener('focusin',e=>{if(e.target.dataset.action)focusByScreen.set(accessibleScreen,e.target.dataset.action)})
+  actionBody.addEventListener('keydown',e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault()})
+ }
+ const changed=accessibleScreen!==frame.screen,inside=panel.contains(document.activeElement)
+ accessibleScreen=frame.screen
+ setText(heading,frame.heading)
+ // Only painted labels enter this view; no state, deck or answer objects cross the boundary.
+ const texts=frame.texts.filter(t=>t!==frame.heading&&t!==document.title&&!frame.controls.some(b=>b.name===t))
+ texts.forEach((text,i)=>{
+  const tag=frame.titles?.includes(text)?'H4':'P'
+  let p=textBody.children[i]
+  if(!p||p.tagName!==tag){const next=document.createElement(tag);if(p)p.replaceWith(next);else textBody.append(next);p=next}
+  setText(p,text)
+ })
+ while(textBody.children.length>texts.length)textBody.lastElementChild.remove()
+ const desired=new Set(frame.controls.map(a=>a.id))
+ for(const[id,node]of actionNodes)if(!desired.has(id)){node.remove();actionNodes.delete(id)}
+ frame.controls.forEach((action,i)=>{
+  let node=actionNodes.get(action.id)
+  if(!node){node=document.createElement('button');node.dataset.action=action.id;node.addEventListener('click',()=>accessibleFrame.activate(node.dataset.action,node.textContent));actionNodes.set(action.id,node)}
+  setText(node,action.name)
+  const long=Array.from(action.name).length>20
+  if(node.classList.contains("long-action")!==long)node.classList.toggle("long-action",long)
+  if(actionBody.children[i]!==node)actionBody.insertBefore(node,actionBody.children[i]||null)
+ })
+ setText(status,frame.status)
+ if(textOpen&&inside&&(changed||!panel.contains(document.activeElement))){
+  const restore=actionNodes.get(focusByScreen.get(frame.screen));(restore||heading).focus()
+ }
+}
 let timer
 function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);timer=setTimeout(()=>msg.hidden=true,2400)}
-window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio,safeArea:{bottom:height-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0)}}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
+window.wx={presentAccessibleFrame,createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio,safeArea:{bottom:height-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0)}}),getMenuButtonBoundingClientRect:()=>({bottom:landscape?4:Math.max(48,back.getBoundingClientRect().bottom)}),
 getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
+setSaveState:(pending,retry)=>{
+ retrySave=retry
+ if(pending===pendingSave)return
+ pendingSave=pending
+ const retryFocused=document.activeElement===landscapeSave
+ landscapeSave.hidden=!pending;document.body.classList.toggle('pending-save',pending)
+ if(!pending&&retryFocused&&landscape&&!textOpen)viewScroll.focus({preventScroll:true})
+ if(pending)addEventListener('beforeunload',beforeUnload)
+ else removeEventListener('beforeunload',beforeUnload)
+},
 onTouchStart:f=>events.down=f,onTouchMove:f=>events.move=f,onTouchEnd:f=>events.up=f,onTouchCancel:f=>events.cancel=f,
 onShow:f=>events.show=f,onHide:f=>events.hide=f,onWindowResize:f=>events.resize=f,vibrateShort:()=>navigator.vibrate&&navigator.vibrate(18),reportEvent:()=>{},createOffscreenCanvas:()=>document.createElement('canvas'),getLaunchOptionsSync:()=>({query:Object.fromEntries(new URLSearchParams(location.search))}),shareAppMessage:({title,query})=>{const target=new URL(location.href);target.search=query||''
  const online=/^https?:$/.test(target.protocol)

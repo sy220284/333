@@ -128,10 +128,10 @@ function pet(x, y, z, col) {
     let m = S.m,
         p = S.pts;
     let air = S.h > 2, landP = anim('land', 320)
-    let squash = air ? 1 + Math.min(.16, Math.abs(S.vy) / 1600) : 1 - .22 * Math.sin(Math.min(1, landP) * Math.PI)
+    let squash = reducedMotion ? 1 : air ? 1 + Math.min(.16, Math.abs(S.vy) / 1600) : 1 - .22 * Math.sin(Math.min(1, landP) * Math.PI)
     c.save();
     c.translate(x, y);
-    c.rotate(air ? clamp(-S.vy / 1400, -.28, .3) : Math.sin(S.x / 14) * .07);
+    c.rotate(reducedMotion ? 0 : air ? clamp(-S.vy / 1400, -.28, .3) : Math.sin(S.x / 14) * .07);
     c.scale(z / Math.sqrt(squash), z * squash);
     let k = 56 / Math.max(m.w, m.h)
     // 小脚丫：落地交替蹬，空中收起
@@ -272,7 +272,7 @@ function start() {
         retry: false,
         slow: 0,
         windWindow: 0, windDash: 0, windGuard: S.prep === 'guard',
-        passed: 0, stars: 0, double: S.prep === 'guard' ? 1 : 2, glide: 0, dive: 0, rush: 0, collisions: 0, lastRace: null
+        passed: 0, stars: 0, double: S.prep === 'guard' ? 1 : 2, glide: 0, dive: 0, rush: 0, collisions: 0, lastRace: null, raceEvidence: {first: null, blocked: 0}
     })
     setFx('go'); fx.prevH = 0
 }
@@ -339,6 +339,19 @@ function jumpCue() {
     if (height >= Math.min(goal + 4, maxHeight - 1)) return {kind: 'jump'};
     return {kind: duration > apex ? 'wait' : 'late'};
 }
+function raceReceipt(r) {
+    const result = r.won ? '胜出' : '对手先冲线 · 距终点 ' + r.left + ' 米';
+    const head = (variableCourse() ? '变奏 ' + S.courseSeed + ' · ' : '') + lanes[r.stage] + ' · ' + (Number.isFinite(r.time) ? r.time : S.time).toFixed(2) + ' 秒 · ' + result;
+    const evidence = r.evidence;
+    const facts = !evidence ? '撞栏 ' + r.collisions + ' 次 · 本次未记录首撞详情' :
+        !evidence.first ? '撞栏 0 次 · 不需要用盾挡退' :
+        '撞栏 ' + r.collisions + ' 次 · 护盾挡退 ' + evidence.blocked + ' 次'
+        + '\n首撞第 ' + evidence.first.number + ' 栏（' + evidence.first.gate + ' 米） · 高度少 ' + evidence.first.gap
+        + '\n' + (evidence.first.shield ? '首撞消耗护盾，未后退' : '首撞无护盾，后退 34 米');
+    const next = r.collisions ? '同一张画：看起跳提示，空中可再跳。' :
+        '同一张画：跨过顺风栏后，可点借风冲刺。';
+    return [head, facts, next].join('\n');
+}
 function tick(dt) {
     if (!S.race) return;
     if (S.m.ratio == null) S.m = shape() || S.m; // 兼容升级前的竞速存档
@@ -361,8 +374,17 @@ function tick(dt) {
     if (S.x >= gate) {
         const at = clamp((gate - before) / Math.max(.001, S.x - before), 0, 1);
         const clearance = heightBefore + (S.h - heightBefore) * at;
-        if (clearance < fence(S.passed)) {
+        const target = fence(S.passed);
+        if (clearance < target) {
             S.collisions = (S.collisions || 0) + 1;
+            // 只旁记真正触发的碰撞；旧局在赛道中恢复时，不伪造先前的首撞。
+            if (S.raceEvidence) {
+                if (!S.raceEvidence.first) {
+                    const gap = target - clearance;
+                    S.raceEvidence.first = {number:S.passed+1, gate, gap:gap < .05 ? '<0.1' : Math.round(gap*10)/10, shield:!!S.windGuard, target, clearance};
+                }
+                if (S.windGuard) S.raceEvidence.blocked++;
+            }
             fx.blocked = !!S.windGuard
             S.slow = S.windGuard ? .35 : 1.15
             if (!S.windGuard) S.x -= 34
@@ -387,12 +409,16 @@ function tick(dt) {
         S.race = false;
         S.retry = true;
         fx.won = won; setFx('settle')
-        S.lastRace = {won, collisions: S.collisions || 0, left: Math.max(0, Math.ceil(1020 - S.x))};
+        // 只复制可见赛况，画稿与栏位属于这一段；以后重画或换赛道不会改写回执。
+        S.lastRace = {stage:S.stage, won, time:S.time, collisions:S.collisions || 0,
+            left:Math.max(0, Math.ceil(1020 - S.x)), passed:S.passed, evidence:S.raceEvidence,
+            sketch:S.pts.map(p=>p.slice()), gates:Array.from({length:5},(_,i)=>({at:hurdle(i),height:fence(i)}))};
+        delete S.raceEvidence;
         fx.resultText = won ? '解说员：冲线啦！「' + petName(S.m) + '」赢下' + lanes[S.stage] + '！' :
             S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 看起跳提示再试' :
             '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速', '试试多足点', '可用集星冲刺'][S.stage];
         if (won) { burst(180, 210, '#ffd166', 30); burst(110, 250, '#79ccca', 18); burst(250, 250, '#ef8e86', 18); sfx('good') }
-        log((variableCourse()?'变奏 '+S.courseSeed+' · ':'')+lanes[S.stage] + ' · ' + S.time.toFixed(2) + ' 秒 ' + (won ? '胜出——解说员嗓子都喊哑了' : '落后——它回头看了你一眼，有点委屈'));
+        log(raceReceipt(S.lastRace));
         if (won) {
             S.best.push(S.time);S.totalStars=(S.totalStars||0)+(S.stars||0);
             saveBest();
@@ -411,6 +437,8 @@ function tick(dt) {
 // 属性仪表盘：速度 / 跳跃 / 平衡，画线时指针实时摆动
 // 彩铅、撕纸、粉笔画三种道面；颜色与地标绑定，障碍照旧沿同一地形出现。
 function trackPaint(st, cam) {
+    // Distant scenery is decorative; ground, hurdles and competitors keep real race positions.
+    if (reducedMotion) cam = 0
     let bg = c.createLinearGradient(0,104,0,404);
     const cols = [['#a6d4d4','#eaf3d7'],['#efac8c','#fff0cc'],['#22274c','#66678d']][st];
     bg.addColorStop(0,cols[0]);bg.addColorStop(1,cols[1])
@@ -469,31 +497,119 @@ function trackPaint(st, cam) {
         }
     }
 }
+// 回执与封面只读原稿。这里不借用比赛中会摇摆/压缩的 S.m，旧回执也不套用新画。
+function sketchPortrait(points, x, y, size, col='#f0bc58') {
+    if (!Array.isArray(points) || points.length < 6) return false
+    const m=shape(points)
+    if(!m)return false
+    const k=size/Math.max(m.w,m.h)
+    c.save();c.translate(x,y);c.lineJoin='round';c.lineCap='round'
+    line(-size*.2,3,-size*.27,9,'#ab6038',5)
+    line(size*.18,3,size*.25,9,'#ab6038',5)
+    c.beginPath()
+    points.forEach(([a,b],i)=>{const u=(a-m.l-m.w/2)*k,v=(b-m.u-m.h)*k;i?c.lineTo(u,v):c.moveTo(u,v)})
+    c.closePath();c.fillStyle=col;c.fill();c.strokeStyle='#354853';c.lineWidth=3;c.stroke()
+    const ey=-m.h*k*.6
+    dot(6,ey,7,'#fff8dc');dot(8,ey,3,'#273844')
+    c.strokeStyle='#624737';c.lineWidth=2;c.beginPath();c.arc(5,ey+10,5,.15*Math.PI,.85*Math.PI);c.stroke()
+    c.restore();return true
+}
+const coverSketch=[[0,47],[6,19],[20,5],[29,22],[42,0],[55,22],[64,36],[61,64],[41,71],[12,66],[0,47]]
 function paintGameArt(part,{x,y,w,h}) {
-    if (part !== 'home' && part !== 'result') return false;
-    c.save(); c.strokeStyle='rgba(241,222,169,.80)';c.lineWidth=2;
-    c.beginPath(); c.moveTo(x+15,y+40);c.lineTo(x+15,y+17);c.lineTo(x+38,y+17)
-    c.moveTo(x+w-38,y+17);c.lineTo(x+w-15,y+17);c.lineTo(x+w-15,y+40);c.stroke();c.restore();
-    if (part==='home') {
-        box(x+24,y+41,106,24,'#304057',5)
-        label('选手手帐',x+77,y+53,13,'#f9e8be','center',96,true)
-        return true
+    if (part !== 'home' && part !== 'result') return false
+    box(x,y,w,h,'#efe2c1')
+    for(let row=y+17;row<y+h;row+=22)line(x+12,row,x+w-12,row,'rgba(122,102,74,.12)',1)
+    line(x+20,y+9,x+20,y+h-12,'#c9a18d',1)
+    const own=Array.isArray(S.pts)?shape(S.pts):null,result=part==='result'
+    box(x+29,y+14,result?143:132,25,'#304957',5)
+    label(result?'三站跑过，原稿还在':'一笔画 · 跑三站',x+39,y+27,13,'#fff0ce','left',133,true)
+    c.save();c.translate(x+103,y+154);c.rotate(-.07)
+    box(-59,-103,118,114,'#d6c7a7',3)
+    box(-62,-106,118,114,'#fff5dc',3)
+    sketchPortrait(own?S.pts:coverSketch,-3,-9,82,'#f1c965')
+    label(own?'你的原稿':'等你画一个',-3,-91,11,'#65736c','center',101)
+    c.restore()
+    if(result){
+        for(let i=0;i<3;i++){
+            const ty=y+63+i*34
+            dot(x+186,ty,4,['#6e9274','#c58a65','#6d7296'][i])
+            label(lanes[i],x+197,ty-4,11.5,'#5b655d','left',129)
+            label(S.best?.[i]?S.best[i].toFixed(2)+' 秒':'尚未跑完',x+197,ty+11,15,'#2f454e','left',129,true)
+        }
+    }else{
+        const notes=[['01','画出选手','宽窄、高矮都算数'],['02','带它过栏','轻点跳跃，空中再跳'],['03','看懂这一跑','留下原稿与碰撞回执']]
+        notes.forEach(([n,name,desc],i)=>{
+            const ty=y+58+i*37
+            dot(x+187,ty,11,'#304957');label(n,x+187,ty,10,'#f8e8ba','center',20,true)
+            if(i<2)line(x+187,ty+13,x+187,ty+23,'#b1a888',1.5)
+            label(name,x+205,ty-4,14,'#304957','left',139,true)
+            label(desc,x+205,ty+12,12,'#65736c','left',139)
+        })
     }
-    if (!S.best?.length) return true
-    const y0 = y+h-59, w0=96
-    for(let i=0;i<3;i++){
-        const x0=x+20+i*110
-        box(x0+2,y0+3,w0,51,'#211f31',6)
-        box(x0,y0,w0,51,['#e8e9b9','#f6ceb2','#d8dcf1'][i],6)
-        dot(x0+11,y0+12,3,'#354156')
-        label(lanes[i],x0+51,y0+13,12,'#3a3540','center',71,true)
-        label(S.best[i] ? S.best[i].toFixed(2)+' 秒' : '—',x0+48,y0+34,18,'#282d46','center',89,true)
-    }
-    if(S.m?.w && S.pts.length) {
-        box(x+22,y+17,72,67,'#e8dab7',8);
-        pet(x+56,y+76,.84,'#f2c970')
-    }
+    label(own?petName(own):'不挑画功，只认你的这一笔',x+180,y+h-12,11.5,'#65736c','center',315)
     return true
+}
+
+// 比赛结束后可直接打开的一张事实卡，不替玩家推断“画错了”或“跳早了”。
+function raceReviewPage() {
+    const r=S.lastRace
+    if(!r){delete fx.raceReview;return play()}
+    const first=r.evidence?.first, measured=first&&Number.isFinite(first.target)&&Number.isFinite(first.clearance)
+    box(13,55,334,578,'#f3e8ce',10)
+    label('本局记录',29,78,22,'#304957','left',196,true)
+    label((lanes[r.stage]||'赛段')+' · 赛道回执',29,102,13,'#6a7161','left',290)
+    box(26,119,308,125,'#fff7e3',8)
+    if(!sketchPortrait(r.sketch,95,216,72)){
+        line(58,162,130,162,'#bbab8b',2);line(58,179,116,179,'#bbab8b',2)
+        label('旧回执未记录画稿',95,205,11,'#776c58','center',124)
+    }else label('这一段的原稿',95,232,11,'#776c58','center',124)
+    label(r.won?'越过终点':'对手先冲线',176,145,22,'#304957','left',149,true)
+    label(Number.isFinite(r.time)?r.time.toFixed(2)+' 秒':'旧回执未记录用时',176,178,18,'#77552c','left',145,true)
+    label('撞栏 '+r.collisions+' 次'+(r.won?'':' · 差 '+r.left+' 米'),176,211,12.5,'#5b655d','left',145,true)
+    label('这一段的五道栏',29,266,12,'#65736c','left',194,true)
+    line(40,310,319,310,'#b9b7a0',3)
+    const gates=Array.isArray(r.gates)?r.gates:null
+    for(let i=0;i<5;i++){
+        const pos=gates?.[i]?.at,px=Number.isFinite(pos)?40+pos/1020*279:70+i*49
+        const active=first?.number===i+1,col=active?'#b55336':'#7c8d80'
+        line(px,310,px,292,col,3);line(px-7,292,px+7,292,col,3)
+        label(String(i+1),px,284,11,col,'center',20,active)
+        if(active){dot(px,310,5,col);label(first.gate+' 米',px,328,11,col,'center',65,true)}
+    }
+    if(!gates)label('旧回执 · 栏位为示意',326,266,10.5,'#776c58','right',139)
+    box(26,349,308,165,'#e3dcc3',8)
+    if(!r.evidence){
+        label('本次未记录首撞详情',42,378,17,'#304957','left',275,true)
+        label('原有赛况与文字记录仍然保留。',42,414,13,'#5b655d','left',275)
+        label('下一段起跑会留下新的可视回执。',42,442,13,'#5b655d','left',275)
+    }else if(!first){
+        label('这一段，没有撞栏',42,378,19,'#304957','left',275,true)
+        line(44,420,304,420,'#6b8c77',3)
+        for(let i=0;i<5;i++){dot(58+i*56,420,7,'#6b8c77');label(i<(r.passed||0)?'✓':'·',58+i*56,420,11,'#fff7e3','center',15,true)}
+        label('不需要用盾挡退',42,456,14,'#5b655d','left',275)
+        label('过顺风栏后，借风可以抢下一段距离。',42,482,12,'#5b655d','left',275)
+    }else{
+        label('首撞第 '+first.number+' 栏 · '+first.gate+' 米',42,373,17,'#304957','left',275,true)
+        if(measured){
+            const groundY=469,k=1.65,gy=groundY-first.target*k,py=groundY-first.clearance*k
+            line(43,groundY,150,groundY,'#a19d81',2)
+            line(128,groundY,128,gy,'#b55336',5);line(117,gy,140,gy,'#b55336',5)
+            // 点标的是轮廓底部的实际高度，不是凭截图估算的起跳位置。
+            dot(74,py,5,'#304957');line(74,py,116,py,'#304957',1.5)
+            label('脚底',73,py+13,10.5,'#304957','center',31)
+            label('栏高',127,gy-12,10.5,'#a14d36','center',31)
+            c.setLineDash?.([3,3]);line(43,gy,115,gy,'#b55336',1);c.setLineDash?.([])
+            label('碰撞瞬间',94,493,11,'#6a7161','center',103)
+        }else label('旧版首撞记录',96,438,12,'#6a7161','center',111)
+        label('高度少 '+first.gap,165,411,20,'#ab4b31','left',152,true)
+        label(first.shield?'护盾挡退':'没有护盾',165,445,15,'#304957','left',152,true)
+        label(first.shield?'本次没有后退':'本次后退 34 米',165,472,13,'#5b655d','left',152)
+    }
+    label(first?'下一次：留意起跳提示，空中还可再跳。':'保持这张画，再试一段新的节奏。',180,536,12,'#5b655d','center',300)
+    box(26,550,308,31,'#ddd4b9',5)
+    label('查看文字流水 ›',180,565,13,'#304957','center',270,true)
+    hit(26,548,308,35,()=>openPage('本局记录'))
+    btn('回到画板',588,()=>{delete fx.raceReview},26,308,true,41)
 }
 
 function gauge(x, y, frac, name, col) {
@@ -632,6 +748,7 @@ function prepPage() {
 }
 
 function play() {
+    if(fx.raceReview && !S.race) return raceReviewPage()
     if(S.prepOpen && !S.race) return prepPage()
     if(S.practiceOpen) return practicePage()
     const colour = ['#e8e9b9','#f6ceb2','#d8dcf1'][S.stage];
@@ -700,7 +817,7 @@ function play() {
         if (m) {
             // 它活了：眼睛眨、足点发光、名字牌
             let cx = m.l + m.w / 2, ey = m.u + m.h * .3
-            let aw = anim('awake', 900), pop = aw < 1 ? 1 + .7 * Math.sin(aw * Math.PI) : 1 // 睁眼瞬间放大回落
+            let aw = motionProgress(anim('awake', 900)), pop = aw < 1 ? 1 + .7 * Math.sin(aw * Math.PI) : 1 // 睁眼瞬间放大回落
             if (Math.sin(T * 2.6) > .96) line(cx - 7 * pop, ey, cx + 7 * pop, ey, dark, 3)
             else { dot(cx, ey, 8 * pop, ink); dot(cx + 2.6 * pop, ey, 3.8 * pop, dark) }
             c.globalAlpha = .55; dot(cx - m.w * .28, ey + 13, 5, '#ff9d9d'); dot(cx + m.w * .28, ey + 13, 5, '#ff9d9d'); c.globalAlpha = 1
@@ -722,7 +839,7 @@ function play() {
         // 胜负结算横幅（赛后回到画布时播放）
         let sp = anim('settle', 2300)
         if (sp < 1 && fx.resultText && !drag) {
-            c.save(); c.translate(180, 196); let sc = easeBack(Math.min(1, sp * 2.6)); c.scale(sc, sc); c.globalAlpha = sp > .8 ? 1 - (sp - .8) / .2 : 1
+            c.save(); c.translate(180, 196); let sc = easeBack(motionProgress(Math.min(1, sp * 2.6))); c.scale(sc, sc); c.globalAlpha = reducedMotion ? 1 : sp > .8 ? 1 - (sp - .8) / .2 : 1
             box(-118, -30, 236, 60, fx.won ? '#ffd166' : shade, 16)
             label(fx.won ? '🏆 胜 出 ！' : '就差一点…', 0, -8, 24, fx.won ? dark : ink, 'center', 220, true)
             label(fx.won ? lanes[Math.max(0, S.stage - 1)] + '拿下！' : '幽灵选手先冲线了', 0, 16, 13, fx.won ? '#5d3820' : dim, 'center', 220, true)
@@ -731,7 +848,7 @@ function play() {
         // 三仪表盘实时读数
         fx.gauge = fx.gauge || [0, 0, 0]
         let target = m ? [racePace(m, S.stage) / 100, (m.leap - 180) / 130, m.balance] : [0, 0, 0]
-        target.forEach((v, i) => fx.gauge[i] += (v - fx.gauge[i]) * .22)
+        target.forEach((v, i) => fx.gauge[i] += (v - fx.gauge[i]) * (reducedMotion ? 1 : .22))
         gauge(72, 462, fx.gauge[0], '本段配速' + (m ? ' ' + Math.round(racePace(m, S.stage)) : ''), '#ef8e86')
         gauge(180, 462, fx.gauge[1], '跳跃' + (m ? ' ' + Math.round(m.leap) : ''), accent)
         gauge(288, 462, fx.gauge[2], '平衡' + (m ? ' ' + Math.round(m.balance * 100) + '%' : ''), '#79ccca')
@@ -743,7 +860,14 @@ function play() {
             : '';
         const trick = m && (m.tail === 'dive' ? '下压收笔 · 过栏后俯冲提速' : '平收或上挑 · 滑翔抬高接星')
         const drawing = !m && points.length ? sketchHint(points) : ''
-        label(drawing || raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
+        if (Number.isInteger(S.lastRace?.stage) && !drawing) {
+            const r = S.lastRace;
+            box(18,550,324,30,'#263147',8)
+            const result = r.won ? '胜出' : '差 ' + r.left + ' 米';
+            label(lanes[r.stage]+' · '+result+' · 撞栏 '+r.collisions+' 次',29,565,13,ink,'left',185,true)
+            label('查看上段回执 ›',330,565,13,accent,'right',116,true)
+            hit(18,548,324,35,()=>{fx.raceReview=true;bursts=[];floats=[]})
+        } else label(drawing || raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('试跑对照',596,practiceOpen,18,146,false,43);
         btn('分享怪兽挑战好友',596,sharePet,178,164,false,43);
@@ -759,9 +883,9 @@ function play() {
     // 观众席小人欢呼
     let ghost = S.time * rivalSpeed(), ahead = S.x >= ghost, nearEnd = 1020 - S.x < 150
     box(0,302,360,29,st===2?'#545674':st===1?'#756c68':'#698978')
-    c.globalAlpha=.72;
-    for (let i = 0; i < 17; i++) {
-        let hx = 13 + i * 22, bob = Math.sin(T * (ahead || nearEnd ? 9 : 4) + i * 1.4) * (ahead || nearEnd ? 3.4 : 1.4)
+    c.globalAlpha=.43;
+    for (let i = 0; i < 12; i++) {
+        let hx = 13 + i * 31, bob = Math.sin(T * (ahead || nearEnd ? 9 : 4) + i * 1.4) * (ahead || nearEnd ? 3.4 : 1.4)
         dot(hx, 306 + bob, 5.4, ['#f6cfa5', '#e8b48c', '#c98a5e', '#f9dcbc'][i % 4])
         box(hx - 5, 311 + bob, 10, 12, ['#ef8e86', '#79ccca', '#f9d262', '#a8b8ff'][i % 4], 4)
         if (nearEnd || (ahead && i%4===0)) { line(hx - 5, 313 + bob, hx - 10, 300 + bob, ink, 2.4); line(hx + 5, 313 + bob, hx + 10, 300 + bob, ink, 2.4) }
@@ -860,12 +984,12 @@ function play() {
     }
     if (S.windDash) for (let i = 0; i < 5; i++)
         line(2, py - 10 * i, 50 - (T * 210 + i * 13) % 22, py - 10 * i, '#68ecde', 3)
-    pet(82, py + (S.h ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
+    pet(82, py + (S.h || reducedMotion ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
     if (py > 182 && hurdle(S.passed) - S.x > 65) {
         box(30, py - 75, 104, 18, 'rgba(0,0,0,.62)', 9)
         label('「' + petName(S.m) + '」', 82, py - 66, 11.5, ink, 'center', 100, true)
     }
-    if (anim('go', 900) < 1) label('跑！', 180, 190, 40 + easeBack(anim('go', 900)) * 14, accent, 'center', 200, true)
+    if (anim('go', 900) < 1) label('跑！', 180, 190, 40 + easeBack(motionProgress(anim('go', 900))) * 14, accent, 'center', 200, true)
     if (anim('bonk', 700) < 1) {
         box(26, py - 110, 112, 27, dark, 13)
         label(fx.blocked ? '护盾挡下后退' : '撞栏减速', 82, py - 97, 14, fx.blocked ? '#86fff2' : '#ff9989', 'center', 110, true)
@@ -972,6 +1096,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -982,6 +1109,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -1023,13 +1164,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -1048,26 +1190,30 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -1088,6 +1234,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -1156,6 +1303,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1190,21 +1339,42 @@ function log(s) {
     S.history.length = Math.min(S.history.length, RECORD_LIMIT)
 }
 
+// 失败只留在内存中；不删旧档、不改存档结构，也不以临时 toast 代替状态。
+let savePending = false
+let pendingCollection = []
 function save() {
+    const wasPending = savePending
     try {
         wx.setStorageSync(title + '@1', JSON.stringify(S))
+        if (pendingCollection.length) {
+            // 每次重试重新读收藏，只合并本页已产生的结局，不用旧快照覆盖其他条目。
+            const col = JSON.parse(wx.getStorageSync('collection@1') || '{}')
+            if (!col || typeof col !== 'object' || Array.isArray(col)) throw Error('Invalid collection')
+            if (col[title] != null && !Array.isArray(col[title])) throw Error('Invalid collection entries')
+            col[title] = [...new Set([...(col[title] || []), ...pendingCollection.map(item => item.ending)])]
+            const today = new Date(Date.now()).toDateString()
+            if (pendingCollection.some(item => item.day === today)) {
+                if (col.__day !== today) col.__today = []
+                col.__day = today
+                col.__today = [...new Set([...(Array.isArray(col.__today) ? col.__today : []), title])]
+            }
+            wx.setStorageSync('collection@1', JSON.stringify(col))
+            pendingCollection = []
+        }
+        savePending = false
     } catch (e) {
-        toast('存档失败，请检查本机空间')
+        savePending = true
     }
+    // 网页适配层提供离开保护；微信继续使用原同步存档与生命周期回调。
+    wx.setSaveState?.(savePending, save)
+    if (wasPending && !savePending) toast('进度已保存')
+    return !savePending
 }
 
 function finish(s, desc) {
     S.end = [s, desc];
     sfx('win'); buzz(); track('finish', {end: s});
-    try{let col=JSON.parse(wx.getStorageSync('collection@1')||'{}');col[title]=[...new Set([...(col[title]||[]),s])];const day=new Date(Date.now()).toDateString()
- if(col.__day!==day)col.__today=[]
- col.__day=day;col.__today=[...new Set([...(col.__today||[]),title])]
- wx.setStorageSync('collection@1',JSON.stringify(col))}catch(e){}
+    pendingCollection.push({ending: s, day: new Date(Date.now()).toDateString()})
     log(s);
     S.clears++
     S.album = [s, ...(S.album || []).filter(k => k !== s)].slice(0, 18)
@@ -1318,7 +1488,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1505,6 +1675,9 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
+    // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
+    const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
     if(S.active) label(title, 18, 27, 19, ink, 'left', 226, true)
     if (S.active&&!S.pendingPet) {
@@ -1516,9 +1689,12 @@ function render() {
         illustration(57,190,'result');
         paintArtSlot('resultBody',14,254,332,210);
         heading(S.end[0], 273);
-        const lines=wrap(S.end[1],302,15)
-        const longEnding = lines.length > 7
-        lines.slice(0,7).forEach((l,i)=>label(l,180,303+i*(longEnding ? 19 : 21),15))
+        const size = endLayout?.size ?? 15
+        const maxLines = endLayout?.maxLines ?? 7
+        const lines = wrap(S.end[1], 302, size)
+        const longEnding = lines.length > maxLines
+        const lineHeight = endLayout?.lineHeight ?? (longEnding ? 19 : 21)
+        lines.slice(0, maxLines).forEach((l,i)=>label(l,180,303+i*lineHeight,size))
         if(longEnding)btn('展开完整结局',430,()=>openPage('完整结局'),88,184,false,34)
         btn('查看本局记录', 468, () => openPage('本局记录'), 18, 324, true)
         row([
@@ -1532,11 +1708,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1557,8 +1734,9 @@ function render() {
                 ['确定重开', reset]
             ], 345)
         } else {
-            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, 16)
-            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, 16, ink, 'left', 310))
+            const size = popup === '完整结局' ? (endLayout?.size ?? 16) : 16
+            let lines = wrap(popup==='完整结局'?S.end[1]:popup === '玩法说明' ? help : popup === '结局收藏' ? shelf() : S.history.join('\n') || '这一局还没有记录', 305, size)
+            lines.slice(page * 16, page * 16 + 16).forEach((s, i) => label(s, 26, 102 + i * 25, size, ink, 'left', 310))
             row([
                 ['上一页', () => page = Math.max(0, page - 1)],
                 ['返回', () => popup = ''],
@@ -1567,15 +1745,34 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
-    if (Date.now() < until) {
+    if (savePending) {
+        // 独立于教程/奖励 toast，持续到真正写入成功；按钮位于最上层。
+        box(14, 5, 251, 44, '#ffe1ba', 11)
+        label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
+        label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
+    } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
         box(20, 14, 3, 26, accent, 1.5)
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
+            texts:accessibleText, titles:accessibleTitles, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1604,19 +1801,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })
@@ -1654,6 +1845,7 @@ wx.onShow(o => {
     paused = false;
     last = frameTime();
     if (typeof invite === 'function') invite(o?.query?.room,o?.query)
+    if (savePending) save()
 })
 wx.showShareMenu?.({
     withShareTicket: false
@@ -1665,10 +1857,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()
