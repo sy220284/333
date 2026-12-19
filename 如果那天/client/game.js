@@ -367,6 +367,7 @@ function diaryFinale(side) {
 }
 // 照片/剪报是所选事件的插画，不当作背包库存；只有旧物标签声称当前所有权。
 function diaryObject(motif,x,y,s=1,variant=0,stage='') {
+    const capture=accessibleCapture;accessibleCapture=false
     c.save();c.translate(x,y);c.scale(s,s)
     const black='#34434b',blue='#60828d',red='#a1503e',paper='#f6eddb',gold='#b69157'
     const stroke=(pts,col=black,w=1.2)=>{c.beginPath();pts.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.stroke()}
@@ -424,7 +425,7 @@ function diaryObject(motif,x,y,s=1,variant=0,stage='') {
     } else {
         sheet(-37,-35,74,76);textLines(-27,-11,53,6);line(27,-18,40,33,blue,3);label('未落笔',0,-22,10,'#aa9b84','center',61)
     }
-    c.restore()
+    c.restore();accessibleCapture=capture
 }
 function diaryWrap(text,x,y,w,size=13,color='#57483d',lines=2,leading=17) {
     wrap(text,w,size).slice(0,lines).forEach((s,i)=>label(s,x,y+i*leading,size,color,'left',w))
@@ -444,11 +445,12 @@ function drawDiaryBook(y,h,mode='play') {
         if(home){diaryObject('blank',x+73,y+82,.72,side);label('一行选择，写进两页',x+73,y+h-35,11.5,col,'center',148)}
         else {
             diaryObject(ending?finale.motif:picked?.motif||'blank',x+72,y+78,.78,ending?0:picked?.variant||0,finale?.joined?'joined':'')
-            label(ending?'卷末':picked?picked.age+'岁':'尚未落笔',x,y+117,11,col,'left',facts.item?40:145,true)
+            label(ending?'卷末':picked?picked.age+'岁':'尚未落笔',x,y+117,11,col,'left',facts.item?40:145,true,
+                diarySide(side)+' · '+(ending?'卷末插画：':picked?picked.age+'岁 · 插画：':'尚未落笔 · ')+diaryImageName(ending?finale.motif:picked?.motif||'blank'))
             diaryWrap(ending?finale.name:picked?.action||'你会先写下哪一行？',x,y+133,144,12,'#4f463c',2,16)
             if(facts.item){
                 const status={waiting:'修复后保留',shared:'共用中',sold:'已转让'}[facts.item.stage]||'旧约'
-                label(facts.item.name+' · '+status,x+145,y+117,10,col,'right',100,true)
+                label(facts.item.name+' · '+status,x+145,y+117,10,col,'right',100,true,diarySide(side)+' · '+facts.item.name+' · '+status)
             }
         }
     }
@@ -470,12 +472,13 @@ function drawDiaryAlbum() {
     for(const side of [0,1]){
         const x=25+side*169,e=all[side].entries.find(e=>e.i===i),col=side?'#506d7e':'#9b5845'
         box(x,134,141,160,side?'#d6deda':'#e5cbb0',5)
-        label(side?'另一页人生':'这条人生',x+70,151,12,col,'center',130,true)
+        label(side?'另一页人生':'这条人生',x+70,151,12,col,'center',130,true,
+            (side?'另一页人生':'这条人生')+' · 插画：'+diaryImageName(e?.motif||'blank'))
         diaryObject(e?.motif||'blank',x+70,214,.9,e?.variant||0)
         label(e?e.age+'岁 · 落笔':'旧档未留此页',x+70,278,12,col,'center',132,true)
         diaryWrap(e?.action||'原始选择缺失，保留空页。',x,316,142,14,'#473c33',3,19)
         diaryWrap(e?.receipt||'没有补写一段没经历过的事。',x,384,142,13,'#665441',5,18)
-        if(e?.from!=null)btn('回看第'+(e.from+1)+'站的选择 ›',484,()=>{albumRead.i=e.from},x,141,false,38)
+        if(e?.from!=null)btn('回看第'+(e.from+1)+'站的选择 ›',484,()=>{albumRead.i=e.from},x,141,false,38,diarySide(side)+' · 回看第'+(e.from+1)+'站的选择')
         if(e?.oldItemUse)label('旧物真实用途 · 亲密+1',x,544,11.5,col,'left',146,true)
     }
     // 选择时间，只翻已写页；不会触发分支、奖励或改写。
@@ -501,6 +504,7 @@ function dom(a) {
     return a.indexOf(Math.max(...a))
 }
 function statIcon(x, y, s, j) { // 钱币 / 心 / 飞鸟
+    const capture=accessibleCapture;accessibleCapture=false
     if (j === 0) {
         dot(x, y, s, '#e8b64c');
         dot(x, y, s * .68, '#f6d488');
@@ -520,6 +524,7 @@ function statIcon(x, y, s, j) { // 钱币 / 心 / 飞鸟
         c.arc(x + s * .55, y + s * .2, s * .55, Math.PI * 1.05, Math.PI * 1.95);
         c.stroke()
     }
+    accessibleCapture=capture
 }
 function paintGameArt(part, r) {
     if(part==='resultBody') {
@@ -534,7 +539,7 @@ function paintGameArt(part, r) {
 function drawScene(q) {
     drawDiaryBook(57,190)
     // 保留边注的直接入口，逐站图册是同一本日记的另一种读法。
-    for(let side=0;side<2;side++)hit(17+side*171,58,155,156,()=>{marginRead={run:S,side}})
+    for(let side=0;side<2;side++)hit(17+side*171,58,155,156,()=>{marginRead={run:S,side}},'阅读'+diarySide(side)+'的因果边注')
     label(q[0]+' 岁',24,227,11.5,'#6b4636','left',49,true)
     const note=q.sender!=null?'拆封 · '+gift(S.letter)[0]:S.post&&envelope()?'待寄 · '+gift(envelope())[0]:S.swap===S.i&&S.i>0?'交换日记 · 两页易手':q.memory?'回响 · 旧事重现':'两个人，各写一页'
     label(note,74,227,11.5,'#7b5341','left',168,true)
@@ -555,14 +560,17 @@ function drawBars() {
         [S.a, prevA, 14, '你', '#ffe9b8'],
         [S.b, prevB, 188, '另一个你', '#cfd8ec']
     ].forEach(([a, prev, x, who, col]) => {
-        label(who, x + 79, 255, 11.5, col, 'center', 150, true);
+        const resourceLine=a.map((v,i)=>statNames[i]+' '+v+(v!==prev[i]&&anim('stats',1500)<1?'（'+(v>prev[i]?'+':'')+(v-prev[i])+'）':'')).join('、')
+        label(who, x + 79, 255, 11.5, col, 'center', 150, true,(x===14?'这页人生':'另一页人生')+' · '+resourceLine);
+        // The named line mirrors these visible bars. Avoid splitting icons and numbers into paragraphs.
+        const capture=accessibleCapture;accessibleCapture=false
         a.forEach((v, i) => {
             let y = 263 + i * 12,
                 shown = prev[i] + (v - prev[i]) * p;
             statIcon(x + 8, y + 4, 6, i);
             label(statNames[i], x + 34, y + 4, 11, col, 'center', 26)
             bar(x + 52, y, 72, 8, clamp(shown / 20, 0, 1), statCol[i]);
-            label(v, x + 140, y + 5, 11.5, col, 'center', 34, true);
+            label(v, x + 140, y + 5, 11.5, col, 'center', 34, true, (x===14?'这页人生':'另一页人生')+' · '+statNames[i]+' '+v);
             let d = v - prev[i];
             if (d && anim('stats', 1500) < 1) {
                 c.globalAlpha = 1 - anim('stats', 1500);
@@ -571,6 +579,7 @@ function drawBars() {
                 c.globalAlpha = 1
             }
         })
+        accessibleCapture=capture
     })
 }
 // 每个回响保留来路和本次决定，续读、交换与改写都按当前页的路径取文案。
@@ -814,13 +823,13 @@ function drawMargins() {
     box(177,70,4,490,'rgba(129,97,80,.16)',2)
     label('两页的因果边注',28,86,18,'#52392e','left',200,true)
     label('逐站图册 ›',328,86,12,'#80533f','right',100,true)
-    hit(237,65,100,36,()=>{albumRead={run:S,i:Math.max(0,S.i-1)};marginRead=null})
+    hit(237,65,100,36,()=>{albumRead={run:S,i:Math.max(0,S.i-1)};marginRead=null},'逐站图册 ›')
     const choose = i => {marginRead.side=i}
     ;['这条人生','另一页人生'].forEach((name,i)=>{
         const x=28+164*i
         box(x,103,140,40,side===i?'#6c453a':'#d8c1a5',8)
-        label(name,x+70,123,14,side===i?'#fff2d7':'#584238','center',134,true)
-        hit(x,103,140,40,()=>choose(i))
+        label(name,x+70,123,14,side===i?'#fff2d7':'#584238','center',134,true,name+(side===i?' · 已选':''))
+        hit(x,103,140,40,()=>choose(i),'切换到'+name)
     })
     const gate = [5,9].includes(S.i) && S.swap!==S.i
     label(gate?'交换前先看：换人也会换掉这页的旧选择':'旧选择留痕，未写的后果仍然封着',180,158,12.5,'#70493b','center',306,true)
@@ -861,15 +870,26 @@ function play() {
     ;[0, 1].forEach(k => {
         const y = 390 + k * 55, result = pathsFor(k,q,other)
         const gain = q[k + 4].indexOf(Math.max(...q[k + 4]))
-        btn('', y, () => go(k), 18, 324, false);
+        btn('', y, () => go(k), 18, 324, false,46,diaryChoiceName(k,q,other,result));
+        // The native button already contains both actions and their public net changes.
+        const capture=accessibleCapture;accessibleCapture=false
         line(218,y+6,218,y+39,'rgba(225,190,178,.33)',1)
-        if (result.useA || result.useB) label('旧约',40,y+23,12,accent,'center',36,true)
+        if (result.useA || result.useB) {
+            accessibleCapture=capture
+            label('旧约',40,y+23,12,accent,'center',36,true,q[k+2]+' · 旧约')
+            accessibleCapture=false
+        }
         else if (q.sender == null) statIcon(40,y+23,11,gain)
-        else label(q.sender === (k===0) ? '赴约' : '告别',40,y+23,13,accent,'center',36,true)
+        else {
+            accessibleCapture=capture
+            label(q.sender === (k===0) ? '赴约' : '告别',40,y+23,13,accent,'center',36,true,q[k+2]+' · '+(q.sender===(k===0)?'赴约':'告别'))
+            accessibleCapture=false
+        }
         label(q[k+2], 61, y+14, 15, ink, 'left', 159, true)
         label('另一页·'+other[3-k], 61, y+33, 12.5, dim, 'left', 159)
         label('我：'+pageDelta(S.a,result.a), 333, y+14, 12.5, accent, 'right', 110, true)
         label('另：'+pageDelta(S.b,result.b), 333, y+33, 12.5, '#bedcf9', 'right', 110)
+        accessibleCapture=capture
     });
     if ([5, 9].includes(S.i) && S.swap !== S.i) {
         // 交换按钮坐标不变：y505
@@ -889,7 +909,7 @@ function play() {
             setFx('stats');
             toast(swapLines[S.i % 3]);
             log(q[0] + '岁 · ' + swapLines[S.i % 3] + '两条人生交换了。')
-        }, 18, 324, false);
+        }, 18, 324, false,46,'交换人生');
         // 双箭头图标 + 文案（脉冲提醒可交换）
         let pu = .6 + .4 * Math.sin(T * 4);
         c.globalAlpha = pu;
@@ -938,6 +958,31 @@ function play() {
 }
 
 
+// Browser text pilot: navigation is transient; no new save fields or alternative rule path.
+function diarySide(side) { return side?'另一页人生':'这页人生' }
+function diaryImageName(motif) {
+    return {news:'校报剪页',photo:'合影照片',book:'书册',recipe:'菜谱',plan:'计划清单',map:'海图',
+        letter:'信封与信纸',home:'屋檐',roof:'老宅屋顶',school:'夜校黑板',key:'钥匙',case:'行李箱',
+        work:'工作桌',painting:'画稿',table:'家宴',lamp:'灯塔',whale:'鲸群',stars:'星图',radio:'电台',
+        box:'木盒',tree:'树下长椅',boat:'小船',camera:'相机',blank:'空白日记'}[motif]||'日记插画'
+}
+function diaryChoiceName(k,q,other,result) {
+    const delta=(before,after)=>after.map((v,i)=>{const d=v-before[i];return d?statNames[i]+(d>0?'+':'')+d:''}).filter(Boolean).join('、')||'不变'
+    return '选择：'+q[k+2]+'；另一页：'+other[3-k]+'；这页'+delta(S.a,result.a)+'；另一页'+delta(S.b,result.b)
+}
+function keyboardScreen() {
+    if(albumRead?.run===S)return 'album:'+clamp(albumRead.i,0,Math.max(0,Math.min(11,(S.i||1)-1)))
+    if(promiseRead?.run===S)return 'old-item'
+    if(marginRead?.run===S)return 'margins'
+    return 'diary:'+S.i
+}
+function keyboardHeading() {
+    if(albumRead?.run===S)return '逐站图册'
+    if(promiseRead?.run===S)return '旧物来信 · '+promiseObject()
+    if(marginRead?.run===S)return '两页的因果边注'
+    return (S.island?'守塔人的日记':title)+' · 第'+(S.i+1)+'站'
+}
+
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
     c = cv.getContext('2d')
@@ -979,7 +1024,7 @@ const ink = '#fff9ec',
     dark = themes[title][0],
     shade = themes[title][1]
 // Opt-in browser pilot: only text actually painted in the current visible layer is exported.
-let accessibleText = [], accessibleCapture = false
+let accessibleText = [], accessibleTitles = [], accessibleCapture = false
 const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
@@ -1072,7 +1117,10 @@ function wrap(str, max = 300, size = 15) {
 }
 
 function paragraph(str, y, max = 300, size = 15) {
+    const start = accessibleText.length
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
+    // All lines above are painted. Reflow only this full paragraph, never paged/sliced labels.
+    if (accessibleCapture) accessibleText.splice(start, accessibleText.length-start, ...String(str).split("\n").filter(s=>s.trim()))
 }
 
 function hit(x, y, w, h, f, name = '') {
@@ -1113,6 +1161,7 @@ function stats(a, y = 270) {
 
 function heading(str, y = 308) {
     label(str, 180, y, 21, ink, 'center', 322, true)
+    if (accessibleCapture) accessibleTitles.push(String(str))
 }
 
 function sky(col = '#293654', start = 60, h = 186) {
@@ -1553,7 +1602,7 @@ function shareText() {
 
 function render() {
     buttons = [];
-    accessibleText = []; accessibleCapture = accessiblePilot;
+    accessibleText = []; accessibleTitles = []; accessibleCapture = accessiblePilot;
     // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
     const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
@@ -1591,7 +1640,7 @@ function render() {
     } else play()
     if (popup) {
         buttons = [];
-        accessibleText = []; // Covered gameplay/evidence is not part of the active modal.
+        accessibleText = []; accessibleTitles = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1644,7 +1693,7 @@ function render() {
         const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
         wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
             heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
-            texts:accessibleText, controls,
+            texts:accessibleText, titles:accessibleTitles, controls,
             status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
             activate:(id,name)=>{
                 if(paused)return

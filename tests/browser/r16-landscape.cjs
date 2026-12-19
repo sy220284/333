@@ -49,7 +49,8 @@ async function deep(browser,base,entry,results){
  // Strategy + native reading mode + true browser quota failure.
  await open(p,base,entry,7);await tap(p,homes['万物有价']);await tap(p,'放弃这件');await scrollRoundTrip(p)
  await p.locator('#text-toggle').tap();assert.equal(await p.locator('#landscape-nav').isVisible(),false);assert.equal(await p.locator('canvas').evaluate(e=>getComputedStyle(e).visibility),'hidden')
- const header=await p.locator('body').evaluate(e=>{const c=getComputedStyle(e,'::before');return{content:c.content,position:c.position,height:c.height,background:c.backgroundColor}});assert.deepEqual(header,{content:'""',position:'fixed',height:'60px',background:'rgb(17, 23, 38)'},'text-mode header stays opaque while reading scrolls')
+ // R17 replaces the fixed 60px mask with a wrapping in-flow text toolbar.
+ const header=await p.evaluate(()=>{const t=document.querySelector('#text-toolbar'),r=t.getBoundingClientRect(),h=document.querySelector('#game-text h2').getBoundingClientRect();return{position:getComputedStyle(t).position,height:r.height,bottom:r.bottom,headingTop:h.top,children:[...t.children].map(n=>getComputedStyle(n).position)}});assert.equal(header.position,'static');assert(header.height>=44);assert(header.headingTop>=header.bottom,'toolbar must not cover the current reading heading');assert(header.children.every(p=>p==='static'),'large text toolbar controls must wrap in normal flow')
  await p.getByRole('button',{name:'放弃这件',exact:true}).tap();assert.equal(await p.evaluate(()=>S.i),2)
  await resize(p,{width:480,height:900});assert(await p.locator('body').evaluate(e=>e.classList.contains('text-play')))
  await resize(p,{width:568,height:320});await p.locator('#text-toggle').tap();assert.equal(await p.locator('#landscape-nav').isVisible(),true)

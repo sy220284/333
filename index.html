@@ -55,15 +55,24 @@ body.landscape-play.has-text-view:not(.text-play) #landscape-nav{top:98px;gap:4p
 body.landscape-play.has-text-view:not(.text-play) #landscape-nav p{display:none}
 #msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
 #text-toggle{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;background:#203447;color:#fff9ee;padding:8px 14px}
-#game-text{max-width:680px;margin:64px auto 32px;padding:12px 20px 32px;line-height:1.6}
-#game-text h2{font-size:24px;margin:8px 0 16px}
-#game-text p{font-size:16px;color:#e5ecf7;margin:8px 0;overflow-wrap:anywhere}
-#game-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:24px}
-#game-actions button{background:#293f56;color:#fff9ee;padding:12px;min-height:48px;text-align:left}
+#game-text{max-width:680px;margin:0 auto 2rem;padding:16px 12px 32px;line-height:1.55}
+#game-text h2{font-size:1.5rem;line-height:1.35;margin:.25rem 0 1rem;overflow-wrap:anywhere}
+#game-text h3{font-size:.875rem;letter-spacing:.04em;color:#b7cbd8;margin:0 0 .75rem;overflow-wrap:anywhere}
+#game-text h4{font-size:1.125rem;line-height:1.45;color:#ffe3a5;margin:1.25rem 0 .5rem;overflow-wrap:anywhere;border-top:1px solid #ffffff24;padding-top:1rem}
+#game-text p{font-size:1rem;color:#e5ecf7;margin:.5rem 0;overflow-wrap:anywhere}
+#game-reading-section{background:#172235;border:1px solid #ffffff18;border-radius:1rem;padding:14px 12px;margin:16px 0 24px}
+#game-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.625rem;margin-top:.75rem}
+#game-actions button{font-size:1rem;line-height:1.5;background:#293f56;color:#fff9ee;padding:.75rem;min-height:48px;text-align:left;overflow-wrap:anywhere;min-width:0}
+#game-actions .long-action{grid-column:1/-1}
+#game-text .reading-jump{font-size:.875rem;line-height:1.5;padding:.5rem .75rem;min-height:44px;text-align:left;background:#203447;color:#c5f2e6;border:1px solid #54766f;overflow-wrap:anywhere;max-width:100%}
+#game-reading-return{margin-top:1rem}
 #game-status{color:#ffe3a5!important;min-height:1.6em}
+#text-toolbar{height:0}
+body.text-play #text-toolbar{height:auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;max-width:680px;margin:auto;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid #ffffff18}
+body.text-play #text-toolbar :is(#back,#text-toggle){position:static;font-size:.875rem;line-height:1.5;padding:.625rem .75rem;min-width:0;max-width:100%;overflow-wrap:anywhere}
 body.text-play #game-viewport{visibility:hidden;pointer-events:none}
-body.text-play::before{content:'';position:fixed;inset:0 0 auto;height:60px;background:#111726;border-bottom:1px solid #ffffff18;z-index:1}
-body.text-play #game-text :is(button,h2){scroll-margin:72px 0 24px}
+body.text-play #game-text :is(button,h2,h3){scroll-margin:1rem 0 1.5rem}
+
 </style>
 <main>
  <header><h1>十个小世界</h1><p id="wall"></p></header>
@@ -228,13 +237,20 @@ function presentAccessibleFrame(frame){
   textBody=document.createElement('div');textBody.id='game-reading'
   actionBody=document.createElement('div');actionBody.id='game-actions';actionBody.setAttribute('role','group');actionBody.setAttribute('aria-label','当前可用操作')
   status=document.createElement('p');status.id='game-status';status.setAttribute('role','status')
-  panel.append(heading,textBody,actionBody,status);document.body.append(toggle,panel)
+  const toolbar=document.createElement('div');toolbar.id='text-toolbar';toolbar.append(back,toggle)
+  const readingSection=document.createElement('section');readingSection.id='game-reading-section';readingSection.setAttribute('aria-labelledby','game-reading-heading')
+  const readingHeading=document.createElement('h3');readingHeading.id='game-reading-heading';readingHeading.textContent='当前画面 · 已公开内容'
+  const actionHeading=document.createElement('h3');actionHeading.id='game-action-heading';actionHeading.textContent='可用操作';actionHeading.tabIndex=-1
+  const jump=document.createElement('button');jump.id='reading-jump';jump.className='reading-jump';jump.textContent='跳到可用操作';jump.addEventListener('click',()=>actionHeading.focus())
+  const backToReading=document.createElement('button');backToReading.id='game-reading-return';backToReading.className='reading-jump';backToReading.textContent='返回阅读';backToReading.addEventListener('click',()=>heading.focus())
+  readingSection.append(readingHeading,textBody)
+  panel.append(heading,jump,readingSection,actionHeading,actionBody,backToReading,status);document.body.append(toolbar,panel)
   cv.setAttribute('aria-hidden','true')
   toggle.addEventListener('click',()=>{
    if(!textOpen)updateViewPosition()
    textOpen=!textOpen;panel.hidden=!textOpen;document.body.classList.toggle('text-play',textOpen)
    toggle.textContent=textOpen?'回到画面':'文字操作';toggle.setAttribute('aria-expanded',String(textOpen))
-   if(textOpen){heading.focus();scrollTo(0,0)}else{toggle.focus();scrollTo(0,0);if(landscape)viewport.scrollTop=landscapePosition*Math.max(0,height-viewport.clientHeight)}
+   if(textOpen){heading.focus();scrollTo(0,0)}else{toggle.focus();scrollTo(0,0);fitCanvas();events.resize?.();if(landscape)viewport.scrollTop=landscapePosition*Math.max(0,height-viewport.clientHeight)}
    updateViewPosition()
   })
   actionBody.addEventListener('focusin',e=>{if(e.target.dataset.action)focusByScreen.set(accessibleScreen,e.target.dataset.action)})
@@ -244,8 +260,13 @@ function presentAccessibleFrame(frame){
  accessibleScreen=frame.screen
  setText(heading,frame.heading)
  // Only painted labels enter this view; no state, deck or answer objects cross the boundary.
- const texts=frame.texts.filter(t=>!frame.controls.some(b=>b.name===t))
- texts.forEach((text,i)=>{let p=textBody.children[i];if(!p){p=document.createElement('p');textBody.append(p)}setText(p,text)})
+ const texts=frame.texts.filter(t=>t!==frame.heading&&t!==document.title&&!frame.controls.some(b=>b.name===t))
+ texts.forEach((text,i)=>{
+  const tag=frame.titles?.includes(text)?'H4':'P'
+  let p=textBody.children[i]
+  if(!p||p.tagName!==tag){const next=document.createElement(tag);if(p)p.replaceWith(next);else textBody.append(next);p=next}
+  setText(p,text)
+ })
  while(textBody.children.length>texts.length)textBody.lastElementChild.remove()
  const desired=new Set(frame.controls.map(a=>a.id))
  for(const[id,node]of actionNodes)if(!desired.has(id)){node.remove();actionNodes.delete(id)}
@@ -253,6 +274,8 @@ function presentAccessibleFrame(frame){
   let node=actionNodes.get(action.id)
   if(!node){node=document.createElement('button');node.dataset.action=action.id;node.addEventListener('click',()=>accessibleFrame.activate(node.dataset.action,node.textContent));actionNodes.set(action.id,node)}
   setText(node,action.name)
+  const long=Array.from(action.name).length>20
+  if(node.classList.contains("long-action")!==long)node.classList.toggle("long-action",long)
   if(actionBody.children[i]!==node)actionBody.insertBefore(node,actionBody.children[i]||null)
  })
  setText(status,frame.status)
