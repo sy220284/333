@@ -231,7 +231,10 @@ function godMap(r,mode='play') {
             if(G.run===S&&G.before&&gProg(G.t,2200)<1){
                 const old=G.before[side],delta=shore.forest-old[1],people=shore.population-old[0]
                 const signed=n=>(n>0?'+':'')+n
+                // 这行是定时淡出的装饰回执；持续阅读使用下方完整结算，避免倒计时抢读。
+                const capture=accessibleCapture; accessibleCapture=false
                 label('林 '+signed(delta)+' · 人 '+signed(people),x,82,12,'#284b48','center',122,true)
+                accessibleCapture=capture
             }
             const queue=prayer(),done=S.promised||0
             queue.forEach(([k,j],order)=>{if(k!==side)return
@@ -239,7 +242,10 @@ function godMap(r,mode='play') {
                 box(gx-15,39,30,29,completed?'#55785d':next?'#fff2cb':'#d2c9a9',8)
                 godSpellGlyph(gx,53,j,.8)
                 dot(gx+12,40,7,completed?'#466a4d':'#3c5c5c')
+                // 徽记的顺序/完成状态已由下方祈愿整句说明，不逐个朗读装饰数字。
+                const capture=accessibleCapture; accessibleCapture=false
                 label(completed?'✓':String(order+1),gx+12,40,10,'#fff5cf','center',13,true)
+                accessibleCapture=capture
             })
         }
     })
@@ -317,7 +323,8 @@ function council(){
  if (stage === 2) {
     projects[stage].forEach((s,k)=>{
         const y=440+k*55, book=CHARTERS[4+k], base=['白鸭照常加知','粮仓照常保底'][k]
-        btn('',y,()=>build(k,s))
+        btn('',y,()=>build(k,s),18,324,false,46,
+            s+'；备选盟约 '+book.name+'：'+(k?'甘霖':'白鸭')+'联祷，两岸各 '+book.effects+'；每局一次')
         label(s.split(' · ')[0]+' · '+book.name,34,y+14,15,ink,'left',169,true)
         label(base,325,y+14,12,dim,'right',120)
         label((k?'甘霖':'白鸭')+'联祷 · 两岸各 '+book.effects,34,y+33,13,accent,'left',291)
@@ -604,8 +611,10 @@ function miracleRow(j,y) {
         label('点另一岸再'+name,180,y+23,14,dim)
         return
     }
-    btn('',y,()=>age(j))
     const [a,b] = plan.state.tribes
+    const prediction='西'+a[0]+'人 林'+a[1]+'；东'+b[0]+'人 林'+b[1]+'；知识'+(a[2]+b[2])+' 信仰'+(a[3]+b[3])
+    btn('',y,()=>age(j),18,324,false,46,'施法'+'西东'[S.k]+'岸 · '+name+' · '+effect+
+        (S.pledge?'；用1盟印':'')+'；施法后预计结算：'+prediction+(plan.status?'；'+plan.status:''))
     label(action,74,y+13,15,ink,'left',92,true)
     label(effect,172,y+13,12.5,S.pledge?accent:dim,'left',92)
     const col = plan.danger || plan.status.endsWith('失约') ? '#ffb39a' : accent
@@ -647,8 +656,9 @@ function play() {
     art();
     S.tribes.forEach((t, i) => {
         const select = () => { S.k = i; G.sel = Date.now() }
+        // 沙盘和数值卡是同一切岸操作；文字桥只列下方命名卡片一次。
         hit(18 + i * 162, 64, 162, 198, select)
-        hit(18 + i * 168, 266, 156, 50, select)
+        hit(18 + i * 168, 266, 156, 50, select, '切换到'+'西东'[i]+'岸 · '+TRIBES[i].short)
         const px = 18 + i * 168, tr = TRIBES[i], sel = S.k === i
         box(px, 266, 156, 50, sel ? shade : 'rgba(0,0,0,.28)', 8)
         if(sel)line(px+2,273,px+2,309,accent,3)
@@ -688,6 +698,19 @@ function play() {
     btn(S.voyage?'海路 · 待接应':'海路 · 互通',218,()=>{voyageRead={run:S}},128,104,false,36)
     if (both) prayerBar()
     else btn('为遗迹合上神话',598,()=>finishMyth(...S.tribes),74,212,false,40)
+}
+
+
+// 只映射当前公开层。切岸留在同层以保留焦点；世纪推进、议会和海路各有独立位置。
+// 不枚举未来祈愿/灾害，不把动画时间、粒子或完整存档传给原生文字桥。
+function keyboardScreen() {
+    return 'god:'+S.i+':'+(voyageRead?.run===S?'voyage':S.council?'council':'shores')
+}
+function keyboardHeading() {
+    const side='西东'[S.k]+'岸'
+    if(voyageRead?.run===S)return '两岸海路 · '+side+'装船'
+    if(S.council)return '两岸议会 · 长老们的梦'
+    return S.pledge?side+'联祷 · 选神迹用 1 印':'第 '+(S.i+1)+' / 20 世纪 · 施法'+side
 }
 
 

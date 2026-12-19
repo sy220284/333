@@ -741,8 +741,9 @@ function windClock(){
     line(180,238,180+96*Math.cos(angle),238+96*Math.sin(angle),gap<=width?'#8df6bb':ink,5)
     dot(180,238,8,accent)
     label('拨针 '+S.pins+'/3   ·   连中 '+S.hits+'/3',180,383,17,accent)
-    label('指针进入金色区就点，三连准加 2 齿轮',180,414,14)
-    hit(60,120,240,236,()=>strikeDial(gap))
+    label(gap<=width?'指针在金色区 · 可锁定':'指针在金色区外 · 等待进入',180,414,14)
+    label('每20秒自动恢复1枚拨针 · 三连准加2齿轮',180,601,13,dim)
+    hit(60,120,240,236,()=>strikeDial(gap)) // same action also has the named 锁定指针 button
     btn('锁定指针',445,()=>strikeDial(gap),18,324,true,56)
     btn('带着已拿到的拨针回镇',518,returnToTown(()=>{S.winding=false}))
 }
@@ -825,7 +826,8 @@ function ledger() {
         const action=S.pins?'点钟推进':'点钟上发条'
         const pin=S.pins===3?'满针':pinWait()+' 秒补针'
         const left=clamp(Math.ceil((S.time+60000-Date.now())/1000),0,60)
-        label(action+' · '+S.pins+'/3 针 · '+pin+' · 自动 '+left+' 秒',180,336,14,dim,'center',320)
+        label(action+' · '+S.pins+'/3 针 · '+pin+' · 自动 '+left+' 秒',180,336,14,dim,'center',320,false,
+            action+' · 拨针 '+S.pins+'/3 · 每20秒补1针，每60秒自动结算一季')
     }
     const info=S.relayResult?'支钟供给 · '+(S.relayResult==='food'?'每季另 +2 粮':'每季另 +1 齿轮'):
         relayAvailable()?'左上可调查支钟 · 自选，不占季数':
@@ -857,7 +859,7 @@ function suspectBoard() {
     } else {
         vFace(51,615,11,S.culprit??2,1)
         label('已结案 · '+SUSPECTS[S.culprit??2].name+'归还 6 粮'+(relayAvailable()?' · 查旧案 ›':' · 期末留 8 人'),194,614,14,paperInk,'center',265,true)
-        if(relayAvailable())hit(15,590,330,44,()=>S.caseBook=true)
+        if(relayAvailable())hit(15,590,330,44,()=>S.caseBook=true,'查阅已结案件的线索簿')
     }
 }
 
@@ -884,9 +886,9 @@ function play() {
         S.time = Date.now();
         fxSfx('click')
         season()
-    });
+    }, S.market?'':S.pins?'钟面 · 推进一季，消耗1枚拨针':'钟面 · 上发条补拨针');
     if(V.placeRun!==S)V.place=null
-    if(!S.market)townPlaces.forEach((p,i)=>hit(p.x-35,p.y-22,70,44,()=>inspectTown(i)))
+    if(!S.market)townPlaces.forEach((p,i)=>hit(p.x-35,p.y-22,70,44,()=>inspectTown(i),'查看'+p.name))
     if (!S.market) ledger()
     btn('集市',100,()=>{S.market=true;fxSfx('click')},249,80,false,42)
     if (!S.market) {
@@ -921,7 +923,7 @@ function play() {
         label(['每季 +2 粮','每季 +1 齿轮','双数季余粮 ≥3 时 +1 人'][i],71,cy+11,12,dim,'left',146)
         box(219,cy-16,114,32,S.g>=price?'#315855':'#152f37',6)
         label('扩建 '+price+' 齿轮',276,cy,14,S.g>=price?gilt:dim,'center',108,true)
-        hit(18,cy-23,324,46,()=>buildTown(i))
+        hit(18,cy-23,324,46,()=>buildTown(i),'扩建'+n+' · '+price+' 齿轮')
     })
     // 建筑按钮图标（只画不改点击区）
     ;[392, 447, 502].forEach((cy, i) => {
@@ -951,6 +953,25 @@ function play() {
     }
 }
 
+
+// 只接入本帧已绘制内容和同一触控处理器，不序列化案件答案或未来回执。
+// 经营主屏的秒数使用不随秒跳动的等义说明；图形端仍保留实时倒计时。
+function keyboardScreen() {
+    const layer=S.caseReceipt?'receipt':S.supplyOpenedAt&&supplyAvailable()?'supply':
+        S.caseOpen?'trial':S.relayOpenedAt&&relayAvailable()?'relay':S.caseBook?'casebook':
+        S.winding&&S.pins<3?'winding':S.market?'market':
+        V.placeRun===S&&V.place!=null?'place'+V.place:'town'
+    // 季数是会自行变化的数据，不是导航；自动结算不重置当前按钮焦点。
+    return 'town:'+layer
+}
+function keyboardHeading() {
+    const layer=keyboardScreen().split(':').pop()
+    return layer==='receipt'?'钟楼听证 · 结案回执':layer==='supply'?'钟楼卷三 · 冬粮复核':
+        layer==='trial'?(S.caseOpen==='early'?'提前听证':'钟楼听证会'):
+        layer==='relay'?'钟楼卷二 · 支钟停摆':layer==='casebook'?'钟楼线索簿':
+        layer==='winding'?'为钟楼上发条':layer==='market'?'钟楼下的集市':
+        layer.startsWith('place')?townPlaces[V.place].name+' · 地标详情':'第'+S.q+'季 · 钟楼小镇'
+}
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
