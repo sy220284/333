@@ -42,12 +42,12 @@ const qPolish = {
     '在博物馆过夜，选哪个展厅？': '博物馆过夜，你睡哪个展厅'
 }
 const taskFlavor = {
-    '孤胆派': ['全场就你一个显眼包', '选一个没人跟你撞的答案，孤独但得分'],
-    '随大流': ['混在人群里最安全', '选中唯一最高票，并列第一不得分'],
-    '默契派': ['跟下家心有灵犀', '和下一席选得一模一样，默契拉满'],
-    '双生派': ['找个搭子一起显眼', '恰好两个人选这一项，多一个都不行'],
-    '逆流派': ['偏不跟大部队走', '选票数低于最高票的那项，低调得分'],
-    '镜像派': ['跟上家划清界限', '和上一席选得不一样，拒绝复制粘贴']
+    '孤胆派': ['不跟任何人撞票', '只有自己选这一项才得分'],
+    '随大流': ['猜中全桌的选择', '选唯一最高票；并列不得分'],
+    '默契派': ['和下一席站在一起', '与下一席同选才得分'],
+    '双生派': ['刚好两人，才算同伴', '恰好两人同选才得分'],
+    '逆流派': ['不站在最多人的一边', '票数低于最高票才得分'],
+    '镜像派': ['和上一席各走一边', '与上一席不同才得分']
 }
 const seatCols = ['#f1c36e', '#9dd5a8', '#f29073', '#f1e1b7', '#9fc3bd', '#e2aa8f']
 const felt='#203935', wool='#182c2b', brass='#c99652', cream='#f6e5bd', varnish='#432d25'
@@ -85,16 +85,64 @@ function cardStock(x,y,w,h,bg,edge,rad=6) {
     line(x+7,y+.5,x+w-7,y+.5,edge,1.25)
     line(x+8,y+h-3,x+w-8,y+h-3,'rgba(95,58,32,.23)',1)
 }
+// One cut-paper family across the cover, seats and ballot cards. Shape depends on seat,
+// never on hidden role, so an unopened face cannot become a task hint.
 function maskStamp(x,y,r,col,shape) {
     if(r<=0)return
-    const kinds=[.23,.43,.71]
+    const k=((shape||0)%6+6)%6
+    const crest=[[-.84,-.86,.84,-.86],[-.7,-1,.7,-1],[-.9,-.48,.9,-.48],[-.55,-.96,.55,-.96],[-.9,-.75,.9,-.75],[-.8,-.42,.8,-.42]][k]
     c.save();c.translate(x,y)
-    poly([-r,-r*.15,-r*.84,-r*.86,-r*.25,-r*.55,r*.25,-r*.55,r*.84,-r*.86,r,-r*.15,
-        r*.82,r*.5,0,r*.83,-r*.82,r*.5],col)
-    ell(-r*.39,r*.07,r*.2,r*kinds[shape%3]/2,wool)
-    ell(r*.39,r*.07,r*.2,r*kinds[shape%3]/2,wool)
-    poly([-r*.15,r*.25,r*.15,r*.25,0,r*.48],wool)
+    poly([-r,-r*.08,crest[0]*r,crest[1]*r,-r*.22,-r*.5,r*.22,-r*.5,crest[2]*r,crest[3]*r,r,-r*.08,r*.72,r*.53,0,r*.87,-r*.72,r*.53],col)
+    const eye=k%3===0?.14:k%3===1?.23:.09
+    ell(-r*.37,r*.04,r*.23,r*eye,wool);ell(r*.37,r*.04,r*.23,r*eye,wool)
+    line(0,-r*.36,0,r*.3,'rgba(255,246,208,.6)',Math.max(1,r*.045))
+    poly([-r*.13,r*.3,r*.13,r*.3,0,r*.48],wool)
+    line(-r*.62,r*.4,-r*.3,r*.55,'rgba(55,44,24,.28)',Math.max(1,r*.04))
+    line(r*.62,r*.4,r*.3,r*.55,'rgba(55,44,24,.28)',Math.max(1,r*.04))
     c.restore()
+}
+function theatre(y,h,closed=false) {
+    const g=c.createLinearGradient(0,y,0,y+h)
+    g.addColorStop(0,'#122925');g.addColorStop(.6,'#203932');g.addColorStop(1,'#101e1d')
+    box(10,y,340,h,g,17)
+    const edge=closed?68:24
+    for(const side of [0,1]) {
+        const x=side?350-edge:10
+        box(x,y,edge,h,'#402b2a',side?0:12)
+        for(let k=5;k<edge;k+=7)line(x+k,y+3,x+k+(side?2:-2),y+h-4,k%2?'#513530':'#332525',3)
+        line(side?x:x+edge,y+3,side?x:x+edge,y+h-3,brass,1)
+    }
+    line(34,y+3,326,y+3,'#ab8656',1)
+    ell(180,y+h-8,121,9,'rgba(182,154,96,.08)')
+}
+function publicBallots(r,counts) {
+    // Only called after reveal. Counts and options come from the public recap,
+    // not the private role, pending vote or full local-room object.
+    ell(180,194,157,32,'#142c27');ell(180,194,154,29,'#6b523a');ell(180,192,151,28,'#203d33')
+    counts.forEach((n,i)=>{
+        const x=19+i*111,w=100,y=146,col=votePaper[i]
+        for(let j=Math.min(3,n);j>0;j--)cardStock(x+j*2,y+j*2,w-8,65,'#aa9876','#d2ba89',4)
+        cardStock(x,y,w-8,65,col,'#fff2d8',4)
+        label('ABC'[i]+' · '+n+' 票',x+(w-8)/2,y+14,15,'#332d23','center',w-14,true)
+        for(let j=0;j<r.scores.length;j++) {
+            const dx=x+12+(j%10)*7.5,dy=y+30+Math.floor(j/10)*9
+            box(dx,dy,4.5,6,n>j?'#43584a':'rgba(73,70,46,.18)',1)
+        }
+        label(r.q[1][i],x+(w-8)/2,y+55,13,'#403526','center',w-16,true)
+    })
+}
+function sealedVote(r) {
+    const left=remaining()
+    theatre(54,475)
+    topBar(r)
+    cardBack(180,194,132,141)
+    label('选票已经封好',180,295,23,cream,'center',304,true)
+    label('任务与选票已收起',180,328,15,dim)
+    label('已投 '+r.total+'/'+r.scores.length,180,366,18,accent,'center',300,true)
+    bar(62,389,236,10,r.total/r.scores.length,'#9bb89b')
+    label('还差 '+(r.scores.length-r.total)+' 票揭晓',180,423,15,cream)
+    if(!left)partyButton('结算本轮',457,()=>send('timeout'),18,324,true)
+    else label('全桌剩 '+left+' 秒 · 揭晓后按席公开',180,470,14,dim)
 }
 function cardBack(x,y,w,h,angle=0) {
     c.save();c.translate(x,y);c.rotate(angle)
@@ -117,26 +165,28 @@ function paintGameArt(part,{y,h}) {
         return true
     }
     if(part==='home'||part==='scene'||part==='result'){
-        const yy=y+h*.47
-        ell(180,yy+60,126,22,'rgba(7,19,14,.52)')
+        box(0,y,360,h,'#172824')
+        theatre(y,h)
+        const yy=y+h*.53
         if(part==='result') {
-            cardBack(180,yy+3,143,122,0)
-            dot(180,yy,37,'#432d25');fullRing(180,yy,34,accent,2)
-            glyph('crown',180,yy,21,accent)
-            const scores=S.state?.scores
-            const high=scores?.length?Math.max(...scores):null
-            label(high==null?'本桌认证':'本桌认证 · '+high+' 分',180,yy+57,14,cream,'center',152,true)
+            const scores=S.state?.scores,high=scores?.length?Math.max(...scores):null
+            cardBack(180,yy,125,108)
+            label(high==null?'本桌记录':'最高任务分 · '+high,180,yy+43,14,cream,'center',150,true)
         } else {
-            cardBack(116,yy+10,85,104,-.28)
-            cardBack(242,yy+13,85,104,.24)
-            cardBack(180,yy,109,130)
-            label('暗投圆桌',180,yy+43,16,cream,'center',99,true)
+            ell(180,yy+26,124,32,'#70523b');ell(180,yy+22,119,29,'#2a4539')
+            for(let i=0;i<5;i++) {
+                const [x,dy]=seatXY(i,5,180,yy+17,118,42)
+                dot(x,dy,23,'#192c27');maskStamp(x,dy,19,seatCols[i],i)
+                dot(x+15,dy+15,8,'#28382d');label(i+1,x+15,dy+15,10,cream,'center',14,true)
+            }
+            cardBack(180,yy+19,58,66)
+            label('看任务 · 暗投票 · 一起揭晓',180,y+h-12,13,cream,'center',300,true)
         }
         return true
     }
     return false
 }
-const optCols = ['#ff8fab', '#ffd166', '#8ecae6']
+const optCols = ['#e6aa84', '#d7c071', '#8fbdb3']
 
 function ell(x, y, rx, ry, color) {
     c.save(); c.translate(x, y); c.scale(rx, ry); c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.restore()
@@ -214,7 +264,7 @@ function tableScene(r, cy, active, votedFn, emptyFrom) {
             x=180+((upper?i:n-i-1)-(count-1)/2)*gap
             y=cy+(upper?-29:29)
         }
-        let bob = Math.sin(T * 2.4 + i * 1.6) * 2
+        let bob = 0
         if (emptyFrom && i >= r.scores.length) {
             c.save(); c.setLineDash && c.setLineDash([4, 4]); fullRing(x, y, rad, dim, 2); c.restore()
             label('空席', x, y, 10, dim); continue
@@ -299,7 +349,6 @@ function finishParty(r) {
     const summary = winners.length === 1 ? winners[0] + ' · 全群认证正常人' : winners.length + ' 人并列 · 全群认证正常人'
     S.history = r.history.slice()
     floats.length=0
-    burst(180, 150, accent, 26)
     finish(summary, (r.scene?r.scene.title+' · '+r.scene.ending+'\n'+r.scene.axes.map((k,i)=>k+' '+r.scene.a[i]).join(' · ')+'\n':'')+'主持人宣布：' + winners.join('、') + ' 以 ' + best + ' 分封神。\n各席得分 ' + r.scores.join(' · ') + '。\n打开本局记录，复盘每一轮的任务与选择。')
 }
 
@@ -560,16 +609,10 @@ function panel(r) {
         label(qPolish[r.q[0]] || r.q[0],180,103,17,ink,'center',310,true)
         const summary=headline(r,counts)
         label(summary.participation,180,129,14,cream,'center',320,true)
-        let rp = anim(key, 1900)
-        r.q[1].forEach((o, i) => {
-            let y = 146 + i * 27, p = easeOut(clamp(rp * 1.7 - i * .14, 0, 1))
-            dot(34, y + 9, 11, optCols[i]); glyph(optIcon(o, i), 34, y + 9, 7, dark)
-            label(o, 52, y + 9, 13, ink, 'left', 96, true)
-            bar(152, y + 2, 138, 14, n ? counts[i] / n * p : 0, optCols[i])
-            label(counts[i]+' 票',312,y+9,14,optCols[i],'center',52,true)
-        })
+        const rp = anim(key, 1900)
+        publicBallots(r,counts)
         box(18,226,324,35,'rgba(255,209,102,.13)',7)
-        label(summary.popular,29,235,13,cream,'left',305,true)
+        label(counts.every(n=>!n)?'无人投票 · 没有热门':counts.filter(n=>n===Math.max(...counts)).length>1?'本轮平票 · 并列热门':summary.popular,29,235,13,cream,'left',305,true)
         label(summary.leader,29,252,13,accent,'left',305,true)
 
         // 3～20 席每页 4 人，保留完整任务、选择及累计分，不挤成缩略网格。
@@ -595,7 +638,7 @@ function panel(r) {
             label('席位 ' + (start + 1) + '–' + Math.min(n, start + seatsPerPage) + ' / ' + n, 180, 402, 13, dim)
             if (fx.revealPage < pages - 1) partyButton('下一组', 379, () => fx.revealPage++, 252, 90)
         } else label(r.scene?.teamLocked?r.scene.ending:r.scene?r.scene.previous:'参加但没达成为 0 分 · 缺席记「—」',180,402,13,dim,'center',320)
-        if (rp > .82 && !fx[key + 'burst']) { setFx(key + 'burst'); burst(180, 242, '#ffd166', 22); sfx('good') }
+        label('每张票都已公开',180,416,11,dim,'center',174)
         if (finalRound) partyButton('查看最终结果', 431, () => finishParty(r), 18, 324, true)
         else if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) partyButton('下一轮', 431, () => send('next'), 18, 324, true)
         else {
@@ -613,22 +656,26 @@ function panel(r) {
         if (finalRound && S.local) partyButton('保存战绩 · 同桌再战',548,()=>rematch(r))
         return
     }
-    // 投票阶段：圆桌 + 秘密任务翻牌 + 三张选项大卡
-    tabletop(54,282)
+    // Private task gets the spotlight; handoff and submitted views never paint this face.
+    if(r.voted)return sealedVote(r)
+    theatre(54,282)
     topBar(r)
-    let votedFn = i => S.local ? i < r.total : (i === r.i && r.voted)
-    tableScene(r, 140, r.i, votedFn, 0)
-    let tkey = 'task' + (r.deadline || 0) + '-' + r.i + '-' + r.role
-    if (!fx[tkey]) setFx(tkey)
-    let tp = easeOut(anim(tkey, 680))
-    let roleName = (r.role || '').slice(0, 3), flavor = taskFlavor[roleName] || ['大桌专属', (r.role || '').split(' · ').pop()]
-    cardStock(18,198,324,48,tp>.5?'#f5e7c5':'#244639',brass,8)
-    if (tp<=.5) label('秘密任务 · 封印解除中',180,222,15,cream,'center',306,true)
+    const tkey='task'+(r.deadline||0)+'-'+r.i+'-'+r.role
+    if(!fx[tkey])setFx(tkey)
+    const tp=easeOut(anim(tkey,680))
+    const roleName=(r.role||'').slice(0,3),flavor=taskFlavor[roleName]||['大桌专属',(r.role||'').split(' · ').pop()]
+    dot(57,163,37,'#132b25');fullRing(57,163,36,brass,1)
+    maskStamp(57,162,28,seatCols[r.i%6],r.i)
+    label((r.i+1)+'号',57,215,19,accent,'center',68,true)
+    cardStock(104,112,238,114,tp>.5?'#f5e7c5':'#244639',brass,7)
+    if(tp<=.5)label('秘密任务 · 封印解除中',223,167,15,cream,'center',218,true)
     else {
-        dot(45,222,17,'#25443a');maskStamp(45,222,12,accent,0)
-        label('秘密任务 · '+roleName+'「'+flavor[0]+'」',72,214,15,'#382b1b','left',258,true)
-        label(flavor[1],72,233,13,'#4f3a2f','left',258)
+        label('秘密任务 · '+roleName,119,131,17,'#382b1b','left',210,true)
+        dashed(119,146,208,'#a9956b')
+        label(flavor[0],119,163,14,'#4f3a2f','left',208,true)
+        wrap(flavor[1],205,14).slice(0,2).forEach((line,i)=>label(line,119,187+i*19,14,'#4f3a2f','left',208))
     }
+    label('这一票，只给你看',180,243,13,accent,'center',316,true)
     heading(qPolish[r.q[0]] || r.q[0], 268)
     let n = r.scores.length, left = remaining()
     label('已投 ' + r.total + '/' + n, 18, 300, 13, dim, 'left', 80, true)
@@ -643,23 +690,13 @@ function panel(r) {
         label('时间到，没投票的自动缺席', 180, 360, 13, '#ff5a76')
         partyButton('结算本轮', 380, () => send('timeout'), 18, 324, true)
         glyph('clock', 52, 403, 13, dark)
-    } else if (r.voted) {
-        let key = 'stamp' + (r.deadline || 0) + '-' + r.i
-        if (!fx[key]) { setFx(key); floatText('票已进箱！', '#57d977') }
-        let sp = easeBack(anim(key, 520))
-        let drop = clamp(anim(key, 900), 0, 1)
-        box(126, 452, 108, 44, '#3c2a4d', 9); box(158, 444, 44, 10, accent, 4)
-        box(150, 356 + easeOut(drop) * 82, 60, 38, ink, 5); poly([150, 356 + easeOut(drop) * 82, 210, 356 + easeOut(drop) * 82, 180, 380 + easeOut(drop) * 82], dim)
-        c.save(); c.translate(258, 402); c.rotate(-.22); c.globalAlpha = clamp(sp, 0, 1)
-        box(-52 * sp, -20 * sp, 104 * sp, 40 * sp, 'rgba(87,217,119,.16)', 8); fullRing(0, 0, 1, 'rgba(0,0,0,0)', 0)
-        label('已锁定', 0, 0, 19 * sp, '#57d977', 'center', 100, true); c.restore(); c.globalAlpha = 1
-        paragraph('票已进箱，想反悔？门都没有。\n等其他人投完，马上翻牌揭晓。', 516)
     } else {
         if(r.scene){
             const axes = r.scene.axes.map((a,i)=>a+' '+r.scene.a[i]).join(' · ')
             label(extra?r.scene.ending:axes+('teamLocked' in r.scene?' · 目标各3':''),180,581,13,accent)
         }
-        if(r.redraw)partyButton('换一次秘密任务 · 整场仅一次',515,()=>send('redraw'))
+        label('点一张票，随后交给下一席',180,509,13,cream)
+        if(r.redraw)partyButton('换一次秘密任务 · 整场仅一次',530,()=>send('redraw'),18,324,false,40)
         r.q[1].forEach((s, i) => bigCard(s, tips.options[i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
     }
 }
@@ -861,15 +898,12 @@ function switchUser(i) {
 
 function curtain() {
     const p=easeOut(anim(fx.curtainKey||'cur',620))
-    tabletop(48,544)
-    for(const side of [-1,1]) {
-        const x=side<0?0:314
-        box(x,47,46,542,'#3e2424')
-        for(let k=1;k<6;k++)line(x+k*7,49,x+k*7+side*3,589,k%2?'#58312b':'#2d211e',3)
-        line(side<0?43:317,48,side<0?43:317,589,brass,1)
-    }
-    ell(180,222,66,10,'rgba(0,0,0,.36)')
+    theatre(48,544,true)
+    ell(180,219,68,11,'rgba(0,0,0,.36)')
     cardBack(180,163-8*(1-p),114,114,(1-p)*.13)
+    // The number belongs to the public turn, not the private task or vote.
+    dot(180,163,31,'#263d31');fullRing(180,163,29,brass,1)
+    label(String(S.user+1),180,163,42,cream,'center',58,true)
     label('背面朝上 · 仅本人翻牌',180,237,14,cream,'center',246,true)
     const left=remaining(), r=S.state
     heading(left?'请交给 '+(S.user+1)+' 号玩家':'本轮投票已截止',261)
@@ -879,7 +913,14 @@ function curtain() {
         S.cover=false
     },72,216,true,48)
     label('已投 '+r.total+'/'+r.scores.length+' · 全桌剩 '+left+' 秒',180,356,15,left<=30?'#ffb09d':'#ffd166')
-    label(left?'投完自动遮屏 · 揭晓按席公开':'未投票的席位本轮缺席',180,391,13,ink,'center',192)
+    label(left?'投完自动遮屏 · 揭晓按席公开':'未投票的席位本轮缺席',180,391,13,ink,'center',244)
+    label('把屏幕转向自己，再翻牌',180,423,13,dim,'center',240)
+    ;['接手机','独看任务','投完即遮'].forEach((s,i)=>{
+        const x=110+i*70
+        dot(x,473,10,'#3b5040');label(i+1,x,473,12,cream,'center',18,true)
+        label(s,x,498,12,dim,'center',66)
+        if(i<2)line(x+16,473,x+54,473,'#657159',1)
+    })
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
