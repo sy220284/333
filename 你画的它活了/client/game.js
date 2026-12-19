@@ -128,10 +128,10 @@ function pet(x, y, z, col) {
     let m = S.m,
         p = S.pts;
     let air = S.h > 2, landP = anim('land', 320)
-    let squash = air ? 1 + Math.min(.16, Math.abs(S.vy) / 1600) : 1 - .22 * Math.sin(Math.min(1, landP) * Math.PI)
+    let squash = reducedMotion ? 1 : air ? 1 + Math.min(.16, Math.abs(S.vy) / 1600) : 1 - .22 * Math.sin(Math.min(1, landP) * Math.PI)
     c.save();
     c.translate(x, y);
-    c.rotate(air ? clamp(-S.vy / 1400, -.28, .3) : Math.sin(S.x / 14) * .07);
+    c.rotate(reducedMotion ? 0 : air ? clamp(-S.vy / 1400, -.28, .3) : Math.sin(S.x / 14) * .07);
     c.scale(z / Math.sqrt(squash), z * squash);
     let k = 56 / Math.max(m.w, m.h)
     // 小脚丫：落地交替蹬，空中收起
@@ -437,6 +437,8 @@ function tick(dt) {
 // 属性仪表盘：速度 / 跳跃 / 平衡，画线时指针实时摆动
 // 彩铅、撕纸、粉笔画三种道面；颜色与地标绑定，障碍照旧沿同一地形出现。
 function trackPaint(st, cam) {
+    // Distant scenery is decorative; ground, hurdles and competitors keep real race positions.
+    if (reducedMotion) cam = 0
     let bg = c.createLinearGradient(0,104,0,404);
     const cols = [['#a6d4d4','#eaf3d7'],['#efac8c','#fff0cc'],['#22274c','#66678d']][st];
     bg.addColorStop(0,cols[0]);bg.addColorStop(1,cols[1])
@@ -815,7 +817,7 @@ function play() {
         if (m) {
             // 它活了：眼睛眨、足点发光、名字牌
             let cx = m.l + m.w / 2, ey = m.u + m.h * .3
-            let aw = anim('awake', 900), pop = aw < 1 ? 1 + .7 * Math.sin(aw * Math.PI) : 1 // 睁眼瞬间放大回落
+            let aw = motionProgress(anim('awake', 900)), pop = aw < 1 ? 1 + .7 * Math.sin(aw * Math.PI) : 1 // 睁眼瞬间放大回落
             if (Math.sin(T * 2.6) > .96) line(cx - 7 * pop, ey, cx + 7 * pop, ey, dark, 3)
             else { dot(cx, ey, 8 * pop, ink); dot(cx + 2.6 * pop, ey, 3.8 * pop, dark) }
             c.globalAlpha = .55; dot(cx - m.w * .28, ey + 13, 5, '#ff9d9d'); dot(cx + m.w * .28, ey + 13, 5, '#ff9d9d'); c.globalAlpha = 1
@@ -837,7 +839,7 @@ function play() {
         // 胜负结算横幅（赛后回到画布时播放）
         let sp = anim('settle', 2300)
         if (sp < 1 && fx.resultText && !drag) {
-            c.save(); c.translate(180, 196); let sc = easeBack(Math.min(1, sp * 2.6)); c.scale(sc, sc); c.globalAlpha = sp > .8 ? 1 - (sp - .8) / .2 : 1
+            c.save(); c.translate(180, 196); let sc = easeBack(motionProgress(Math.min(1, sp * 2.6))); c.scale(sc, sc); c.globalAlpha = reducedMotion ? 1 : sp > .8 ? 1 - (sp - .8) / .2 : 1
             box(-118, -30, 236, 60, fx.won ? '#ffd166' : shade, 16)
             label(fx.won ? '🏆 胜 出 ！' : '就差一点…', 0, -8, 24, fx.won ? dark : ink, 'center', 220, true)
             label(fx.won ? lanes[Math.max(0, S.stage - 1)] + '拿下！' : '幽灵选手先冲线了', 0, 16, 13, fx.won ? '#5d3820' : dim, 'center', 220, true)
@@ -846,7 +848,7 @@ function play() {
         // 三仪表盘实时读数
         fx.gauge = fx.gauge || [0, 0, 0]
         let target = m ? [racePace(m, S.stage) / 100, (m.leap - 180) / 130, m.balance] : [0, 0, 0]
-        target.forEach((v, i) => fx.gauge[i] += (v - fx.gauge[i]) * .22)
+        target.forEach((v, i) => fx.gauge[i] += (v - fx.gauge[i]) * (reducedMotion ? 1 : .22))
         gauge(72, 462, fx.gauge[0], '本段配速' + (m ? ' ' + Math.round(racePace(m, S.stage)) : ''), '#ef8e86')
         gauge(180, 462, fx.gauge[1], '跳跃' + (m ? ' ' + Math.round(m.leap) : ''), accent)
         gauge(288, 462, fx.gauge[2], '平衡' + (m ? ' ' + Math.round(m.balance * 100) + '%' : ''), '#79ccca')
@@ -982,12 +984,12 @@ function play() {
     }
     if (S.windDash) for (let i = 0; i < 5; i++)
         line(2, py - 10 * i, 50 - (T * 210 + i * 13) % 22, py - 10 * i, '#68ecde', 3)
-    pet(82, py + (S.h ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
+    pet(82, py + (S.h || reducedMotion ? 0 : Math.abs(Math.sin(S.x / 6)) * -3), 1, S.slow ? '#ff7463' : accent)
     if (py > 182 && hurdle(S.passed) - S.x > 65) {
         box(30, py - 75, 104, 18, 'rgba(0,0,0,.62)', 9)
         label('「' + petName(S.m) + '」', 82, py - 66, 11.5, ink, 'center', 100, true)
     }
-    if (anim('go', 900) < 1) label('跑！', 180, 190, 40 + easeBack(anim('go', 900)) * 14, accent, 'center', 200, true)
+    if (anim('go', 900) < 1) label('跑！', 180, 190, 40 + easeBack(motionProgress(anim('go', 900))) * 14, accent, 'center', 200, true)
     if (anim('bonk', 700) < 1) {
         box(26, py - 110, 112, 27, dark, 13)
         label(fx.blocked ? '护盾挡下后退' : '撞栏减速', 82, py - 97, 14, fx.blocked ? '#86fff2' : '#ff9989', 'center', 110, true)
@@ -1107,6 +1109,20 @@ let buttons = [],
     drag = null,
     last = Date.now(),
     clock = 0
+// T is decoration only. Rules use tick(dt), their own clocks and anim() lifetimes.
+// Keep the media query on the browser side; independent wx packages have no window.
+let motionQuery = null, reducedMotion = false
+try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+} catch (_) {}
+function syncMotionPreference() {
+    try { reducedMotion = motionQuery?.matches === true } catch (_) { reducedMotion = false }
+    if (reducedMotion) T = 0
+}
+syncMotionPreference()
+// Only opt visual interpolation into this helper. Never use it for expiry/visibility or rule gates.
+const motionProgress = p => reducedMotion ? 1 : p
 const pick = a => a[Math.floor(Math.random() * a.length)],
     clamp = (x, l = 0, h = 100) => Math.min(h, Math.max(l, x)),
     rnd = n => Math.floor(Math.random() * n)
@@ -1194,7 +1210,7 @@ function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
     hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
-        c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
+        c.globalAlpha = reducedMotion ? .16 : .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
         c.globalAlpha = 1
     }
@@ -1283,6 +1299,8 @@ function burst(x, y, color, n = 16) {
 }
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
+    // Generation still consumes the same RNG; hiding decoration must not reroll the game.
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1466,7 +1484,7 @@ function sfx(name){
 function buzz(){try{wx.vibrateShort&&wx.vibrateShort({type:'light'})}catch(e){}}
 let floats=[]
 function floatText(text,color){floats.push({text:String(text),color:color||accent,t:Date.now()});floats=floats.slice(-4)}
-function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
+function drawFloats(){floats=floats.filter(f=>Date.now()-f.t<1400);floats.forEach((f,i)=>{const a=reducedMotion?1:1-(Date.now()-f.t)/1400;c.globalAlpha=a;label(f.text,180,120+i*26-(1-a)*24,17,f.color,'center',320,true);c.globalAlpha=1})}
 function track(event,params){try{wx.reportEvent&&wx.reportEvent(event,Object.assign({game:title},params||{}))}catch(e){}}
 function ad(slot,callback){track('ad_request',{slot:slot});try{
  if(wx.createRewardedVideoAd&&wx.adUnitId){const a=wx.createRewardedVideoAd({adUnitId:wx.adUnitId});a.onClose(r=>callback&&callback(!!(r&&r.isEnded)));a.show().catch(()=>callback&&callback(false));return}
@@ -1743,7 +1761,7 @@ function render() {
     if (accessiblePilot) {
         const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
         wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
-            heading:popup || (!S.active ? title : S.end ? S.end[0] : '拍卖操作'),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : typeof keyboardHeading === 'function' ? keyboardHeading() : title === '万物有价' ? '拍卖操作' : title),
             texts:accessibleText, controls,
             status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
             activate:(id,name)=>{
@@ -1835,10 +1853,12 @@ wx.onShareAppMessage?.(() => ({
 if (typeof invite === 'function') invite(wx.getLaunchOptionsSync?.().query?.room,wx.getLaunchOptionsSync?.().query)
 
 function frame() {
+    // Reading matches also follows live system changes without accumulating listeners on navigation.
+    syncMotionPreference()
     const now = frameTime()
     if (!paused && now - last >= (drag || S.race ? 16 : popup ? 100 : 42)) {
         let dt = Math.min(.08, (now - last) / 1000);
-        T += dt;
+        if (!reducedMotion) T += dt;
         last = now
         if (S.active && !S.pendingPet && !S.end && !popup && typeof tick === 'function') tick(dt)
         render()

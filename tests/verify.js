@@ -63,6 +63,8 @@ try{
  for(const lane of ['auction','floor','draw'])run('tests/r12-'+lane+'.js')
  for(const lane of ['family','god','future'])run('tests/r13-'+lane+'.js')
  for(const lane of ['diary','town'])run('tests/r14-'+lane+'.js')
+ for(const lane of ['party','relay'])run('tests/r15-'+lane+'.js')
+ for(const lane of ['motion','evidence','future-motion'])run('tests/r16-'+lane+'.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})
