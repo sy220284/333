@@ -1,7 +1,7 @@
 // Actual touch journeys. RNG is fixed for paired screenshots; no game callbacks invoked.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright')
-const TITLE='我死后成了祖宗',ROOT=path.resolve(__dirname,'../..'),OUT=process.env.R13_FAMILY_EVIDENCE||'/tmp/r13-family-browser'
+const TITLE='我死后成了祖宗',ROOT=path.resolve(__dirname,'../..'),OUT=process.env.R13_FAMILY_EVIDENCE
 function observe(){
  window.fp={labels:new Map()};const proto=CanvasRenderingContext2D.prototype,fill=proto.fillText
  proto.fillText=function(t,x,y,...rest){fill.call(this,t,x,y,...rest);if(!this.canvas.isConnected)return;if(t===document.title)fp.labels.clear();const p=this.getTransform().transformPoint({x,y});fp.labels.set(String(t),[p.x,p.y])}
@@ -10,8 +10,8 @@ function observe(){
 const state=p=>p.evaluate(()=>JSON.parse(localStorage.getItem(document.title+'@1')))
 async function matching(p,part){await p.waitForFunction(part=>[...fp.labels.keys()].some(t=>t.includes(part)),part);return p.evaluate(part=>[...fp.labels.keys()].find(t=>t.includes(part)),part)}
 async function tap(p,part){const t=await matching(p,part),pt=await p.evaluate(t=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect(),q=fp.labels.get(t);return{x:r.x+q[0]*r.width/c.width,y:r.y+q[1]*r.height/c.height}},t);await p.touchscreen.tap(pt.x,pt.y);await p.waitForTimeout(110)}
-async function shot(p,tag){await p.waitForTimeout(900);await p.screenshot({path:path.join(OUT,tag+'.png')})}
-async function open(browser,entry,width,tag){const context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,deviceScaleFactor:2,offline:true});const p=await context.newPage();p.setDefaultTimeout(10000);p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));await p.addInitScript(observe);await p.goto(pathToFileURL(path.join(ROOT,entry)).href+'#4');await matching(p,'挑选第一代继承人');await shot(p,tag+'-home');await tap(p,'挑选第一代继承人');return{p,context}}
+async function shot(p,tag){if(!OUT)return;await p.waitForTimeout(900);await p.screenshot({path:path.join(OUT,tag+'.png')})}
+async function open(browser,entry,width,tag){const context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,deviceScaleFactor:2,offline:true});const p=await context.newPage();p.setDefaultTimeout(10000);p.setDefaultNavigationTimeout(45000);p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));await p.addInitScript(observe);await p.goto(pathToFileURL(path.join(ROOT,entry)).href+'#4');await matching(p,'挑选第一代继承人');await shot(p,tag+'-home');await tap(p,'挑选第一代继承人');return{p,context}}
 async function nextHeir(p,prefer){
  const s=await state(p),list=[]
  for(const k of s.kids){await tap(p,k.name);const t=await matching(p,'顺志后 产'),m=t.match(/产(-?\d+) 丁(-?\d+)/);list.push({name:k.name,t:k.t,g:+m[1],p:+m[2],safe:!t.includes('失宅')&&+m[1]>0&&+m[2]>0});await tap(p,'重选继承人')}
@@ -21,7 +21,7 @@ async function nextHeir(p,prefer){
 async function full(browser,entry,width){
  const tag=entry.replace('.html','')+'-'+width,{p,context}=await open(browser,entry,width,tag)
  try{
-  await shot(p,tag+'-gen1');await tap(p,'翻开家传');await matching(p,'这一代尚未结算');await tap(p,'返回家议')
+  await shot(p,tag+'-gen1');await tap(p,'翻开家传');await matching(p,'这一代尚未结算');await shot(p,tag+'-prospects');const first=(await state(p)).kids[0];await tap(p,'接棒 · '+first.name);assert.equal((await state(p)).sel,0);await tap(p,'重选继承人')
   for(let n=0;n<12;n++){
    let s=await state(p);if(s.end)break
    if(s.offer){
@@ -37,7 +37,7 @@ async function full(browser,entry,width){
    }
   }
   const end=await state(p);assert(end.end);await shot(p,tag+'-ending');await p.reload();await matching(p,'查看本局记录');assert.deepEqual((await state(p)).lineage,end.lineage)
-  fs.writeFileSync(path.join(OUT,tag+'-save.json'),JSON.stringify(end,null,2));assert.deepEqual(p.errors,[])
+  if(OUT)fs.writeFileSync(path.join(OUT,tag+'-save.json'),JSON.stringify(end,null,2));assert.deepEqual(p.errors,[])
   console.log(tag,'touch completed',end.i,end.end[0],end.projects)
  }finally{await context.close()}
 }
@@ -54,4 +54,4 @@ async function response(browser,width,accepted){
   assert.deepEqual(p.errors,[]);console.log(tag,'passed',s.end?.[0]||'living')
  }finally{await context.close()}
 }
-;(async()=>{fs.mkdirSync(OUT,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/tmp/chromium',headless:true,args:['--no-sandbox']});try{console.log('Chromium',browser.version());for(const width of [320,390]){for(const entry of ['index.html','试玩.html'])await full(browser,entry,width);for(const accepted of [true,false])await response(browser,width,accepted)}}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
+;(async()=>{if(OUT)fs.mkdirSync(OUT,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});try{console.log('Chromium',browser.version());for(const width of [320,390].filter(w=>!process.env.R13_WIDTH||w===+process.env.R13_WIDTH)){for(const entry of ['index.html','试玩.html'].filter(e=>!process.env.R13_ENTRY||e===process.env.R13_ENTRY))await full(browser,entry,width);if(!process.env.R13_ENTRY||process.env.R13_ENTRY==='index.html')for(const accepted of [true,false])await response(browser,width,accepted)}}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})

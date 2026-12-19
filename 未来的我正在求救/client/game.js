@@ -732,7 +732,7 @@ function rescueExhibit(stage,name,scene) {
     return base
 }
 
-function paintRescueExhibit(e) {
+function paintRescueExhibit(e, routes=[]) {
     // 同种物证用相同镜头、尺寸、色彩；仅玩家选择与公开数据能改变画面。
     const x=18,y=270,w=324,h=105,metal='#819fa9',paper='#d7d7bf',light='#d7eef0'
     box(x,y,w,h,'#0a1b2a',6)
@@ -743,14 +743,19 @@ function paintRescueExhibit(e) {
         return
     }
     if(e.kind==='route') {
-        // 时间不映射成画面长短。地图仅说明起终点，条件仍由玩家比对证词。
-        for(let i=0;i<6;i++)line(38+i*54,281,38+i*54,356,'#183443',1)
-        for(let i=0;i<4;i++)line(33,284+i*22,327,284+i*22,'#183443',1)
-        c.save();c.strokeStyle=light;c.lineWidth=3;c.beginPath();c.moveTo(58,321);c.lineTo(115,321);c.lineTo(139,300);c.lineTo(216,300);c.lineTo(241,321);c.lineTo(300,321);c.stroke();c.restore()
-        for(const px of [58,300]){dot(px,321,6,'#112a3a');ring(px,321,6,light,2)}
-        box(140,286,78,27,'#0a1b2a',3);label(e.minutes+' 分钟',179,300,17,light,'center',75,true)
-        label('出发点',58,345,12,dim);label('水闸',300,345,12,dim)
-        label(e.label+' · 路线示意，非距离比例',180,363,12,dim)
+        // 已查过的路程留在同一张图上；未查只有题面已有的路名。高亮只跟随玩家所选。
+        // 三条线路等权且不按时间比例排版，封路/时间窗仍由玩家与证词对照。
+        for(let i=0;i<6;i++)line(38+i*54,281,38+i*54,357,'#183443',1)
+        routes.forEach((route,i)=>{
+            const yy=291+i*28,col=route.selected?light:'#aac0c9'
+            c.save();c.strokeStyle=col;c.lineWidth=route.selected?2.5:1.5;c.beginPath()
+            c.moveTo(43,319);c.lineTo(65,319);c.lineTo(92,yy);c.lineTo(269,yy);c.lineTo(295,319);c.lineTo(317,319);c.stroke();c.restore()
+            box(100,yy-10,162,21,'#0a1b2a',2)
+            label(route.label+' · '+(route.minutes==null?'待查':route.minutes+' 分'),181,yy,13,col,'center',158,true)
+        })
+        for(const px of [43,317]){dot(px,319,5,'#112a3a');ring(px,319,5,light,2)}
+        label('出发点',43,365,11,dim);label('水闸',317,365,11,dim)
+        label('示意线路 · 非距离比例',180,365,11,dim)
     } else if(e.kind==='battery') {
         box(67,286,15,10,metal,2);box(54,294,42,58,metal,4);box(59,299,32,46,'#234252',2)
         for(let i=0;i<4;i++)line(63,309+i*9,87,309+i*9,'#8babb5',2)
@@ -759,13 +764,13 @@ function paintRescueExhibit(e) {
         label(e.charge+' 格电',119,321,24,light,'left',125,true)
         label(e.kg+' 公斤',262,321,22,light,'center',110,true)
         line(119,338,314,338,metal,1)
-        label('铭牌额定值 · 不按外壳大小猜容量',180,361,12,dim)
+        label('铭牌额定值 · 电量与重量分开核对',180,361,12,dim)
     } else if(e.kind==='plate') {
         box(69,287,222,60,'#897c61',5);box(74,291,212,51,paper,3)
         for(const px of [82,278]){ring(px,298,2.5,'#615d50',1);line(px-1,297,px+1,299,'#615d50',1)}
         label(e.code,180,318,32,'#26383a','center',140,true)
         for(let i=0;i<e.notches;i++)line(154+i*20,342,154+i*20,349,'#26383a',3)
-        label('正面原样 · 不替你改变读数方向',180,365,12,dim)
+        label('正面原样 · 按证词指定方向读号',180,365,12,dim)
     } else if(e.kind==='voyage') {
         const xs=[66,180,294]
         line(66,312,294,312,metal,2)
@@ -786,11 +791,13 @@ function showRescueLab(q) {
     heading(rescueEvidence()+' · 卷宗 '+(S.i+1),74)
     label(q[0],180,109,17,ink,'center',318,true)
     S.order[S.i].forEach((id,pos)=>btn(q[4][id],139,()=>{lab.inspected=evidenceMask()|(1<<id);lab.choice=id;lab.way=0},18+110*pos,104,id===choice))
-    label(evidenceStatus()+' · 查验只读，不替你判定',180,195,13,accent)
+    label(evidenceStatus()+' · 对照下方三线证词',180,195,13,accent)
     // 保留完整原文及同一位置，读屏/小屏/旧测试均可沿文字完成推理。
     const note=trial?'假设：'+trial.scene:'逐项查阅，再与三条证词核对。'
     wrap(note,310,14).slice(0,3).forEach((s,i)=>label(s,24,212+i*20,14,ink,'left',310,true))
-    paintRescueExhibit(trial?rescueExhibit(S.i,q[4][choice],trial.scene):null)
+    const routes=S.i===0?S.order[S.i].map(id=>({label:q[4][id],selected:id===choice,
+        minutes:evidenceMask()&(1<<id)?rescueExhibit(0,q[4][id],q[9]?.find(t=>t.choice===id)?.scene||'').minutes:null})):[]
+    paintRescueExhibit(trial?rescueExhibit(S.i,q[4][choice],trial.scene):null,routes)
     q.slice(1,4).forEach((text,i)=>{
         const y=381+i*53,m=lineMeta[i]
         box(18,y,324,49,'#1a3146',5);box(18,y+3,3,43,m[2],1)

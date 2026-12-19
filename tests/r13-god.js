@@ -29,4 +29,39 @@ for(const part of ['home','result']){
  g.read(`paintGameArt('${part}',{x:0,y:57,w:360,h:190})`)
  assert.deepEqual(copy(g.s),before)
 }
+const fx=launch(name);fx.press('照看两岸部族');fx.press('降下甘霖')
+assert.equal(fx.read('G.run===S'),true)
+assert.deepEqual(copy(fx.read('G.before')),[[12,7,1,0],[12,7,1,0]])
+assert(!('before' in fx.s)&&!('run' in fx.s))
+fx.read('reset()');assert.equal(fx.read('G.run===S'),false,'new games must not show another run’s spell receipt')
 console.log('R13 god: zero forests, extinct shores, actual monuments and pure shared-world projection passed')
+
+// Compare all gameplay state against the R12 implementation if a frozen source is supplied.
+// Action decisions use real available options; only a seed/date is held fixed, no invented outcomes.
+if(process.env.R13_GOD_BASELINE){
+ const source=fs.readFileSync(process.env.R13_GOD_BASELINE,'utf8')
+ let turns=0,endings=new Set(),frozen=0
+ for(const width of [320,390])for(let seed=1;seed<=32;seed++){
+  const old=launch(name,{source,width,seed}),now=launch(name,{width,seed})
+  old.press('照看两岸部族');now.press('照看两岸部族')
+  old.s.seed=now.s.seed=20800+seed
+  // Both versions intentionally use a corrected place name in only the initial instruction.
+  old.s.event=now.s.event
+  for(let i=0;i<20&&!old.s.end;i++){
+   if(old.s.council){
+    const project=(old.s.i===5?['梯田','渡口']:old.s.i===10?['灯塔','星图']:['神庙','粮仓'])[(seed+i)%2]
+    old.press(project);now.press(project)
+   }
+   const next=seed%2?old.read('prayer()[S.promised||0]'):null
+   const shore=next?next[0]:(seed+i)%2
+   old.tap(50+shore*168,280);now.tap(50+shore*168,280)
+   const spell=next?next[1]:(seed*3+i*7)%3
+   for(const x of [old,now])x.press(['降下甘霖','赐予火种','放飞白鸭'][spell])
+   turns++
+   assert.deepEqual(copy(now.s),copy(old.s),'rule / RNG / settlement changed at '+seed+'/'+i)
+   if(i%4===1){const save=copy(old.storage);const restored=launch(name,{width,storage:copy(save),seed:444});restored.tick();assert.deepEqual(copy(restored.s),copy(old.s),'R12 save changed on R13 boot');frozen++}
+  }
+  if(old.s.end)endings.add(old.s.end[0])
+ }
+ console.log('R13 god: R12-equivalent '+turns+' actual simulated-touch turns; '+frozen+' cold restores; endings '+[...endings])
+}

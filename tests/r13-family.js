@@ -56,6 +56,14 @@ function estate(){
  Object.assign(g.s,{halls:{1:'沈长川'},books:[2],commission:{name:'尚未完工',left:1,seen:[],jobs:[0,1]},projects:[{name:'旧完工',completed:true,generation:2},{name:'退款项目',completed:false,generation:4}]})
  assert.deepEqual(copy(g.read('estateFacts()')),{halls:[1],books:[2],projects:[{name:'旧完工',completed:true,generation:2}]})
 }
-const tests={receipts,projects,oldSaves,estate}
+function prospects(){
+ const g=launch(title);g.tap(180,439);const before=copy(g.s),k=g.s.kids[1]
+ g.press('翻开家传');assert(g.has('接棒 · '+k.name),'current chronicle page must let players compare and select actual heirs')
+ g.press('接棒 · '+k.name);assert.equal(g.s.sel,1);assert.deepEqual(resources(g.s),resources(before));assert.equal(g.s.i,0)
+ assert(g.has('顺其自然 ·'))
+ g.press('重选继承人');g.s.offer=true;g.s.i=2;g.s.trade=0;g.tick();g.press('翻开家传');g.press('下一代')
+ assert(g.has('先完成本次家议'));assert(!g.has('接棒 ·'))
+}
+const tests={receipts,projects,oldSaves,estate,prospects}
 if(require.main===module)for(const name of process.argv.slice(2).length?process.argv.slice(2):Object.keys(tests)){tests[name]();console.log('R13 family: '+name+' passed')}
 module.exports={step,resources}

@@ -91,6 +91,7 @@ const groveSites = [[36,115],[50,103],[64,116],[78,101],[93,109],[111,112],[127,
     [26,136],[44,132],[61,137],[81,128],[99,137],[117,143],[33,154],[55,151]]
 function godTree(x,y,side,living,progress=1) {
     c.save();c.translate(x,y)
+    c.fillStyle=living?'rgba(48,72,52,.17)':'rgba(82,70,45,.12)';c.beginPath();c.ellipse(3,2,living?7:3,2,-.2,0,7);c.fill()
     // 始终保留相同的树桩位置；失林留下切面，而不是整座岸屿换颜色。
     line(0,1,0,living?-12:-4,'#805c40',living?2.7:4)
     if(!living){c.fillStyle='#dac199';c.beginPath();c.ellipse(0,-4,2.5,1,0,0,7);c.fill();line(4,2,8,3,'#ac8d64',1);c.restore();return}
@@ -106,6 +107,7 @@ function godTree(x,y,side,living,progress=1) {
 }
 function godHouse(x,y,side,knowledge,ruin=false) {
     const roof=side?'#a45c45':'#4e7769'
+    poly([x-6,y,x+13,y-4,x+20,y+2,x+2,y+6],'rgba(61,73,52,.17)')
     // 有居民才亮灯；消亡后留下倒塌墙基，不再让住户在遗迹间行走。
     if(ruin){
         poly([x-8,y,x-8,y-8,x-3,y-10,x-3,y-4,x+4,y-7,x+8,y-3,x+8,y], '#a29b7b')
@@ -202,7 +204,7 @@ function godMap(r,mode='play') {
         c.restore()
         const sx=x=>side?360-x:x
         // 林木按固定格生长。施法增林由小苗长大，砍伐保留截桩；只播实际净变化。
-        const before=G.before?.[side], growing=live&&gProg(G.t,1100)<1, p=gEase(gProg(G.t,1100))
+        const before=G.run===S&&G.before?.[side], growing=live&&gProg(G.t,1100)<1, p=gEase(gProg(G.t,1100))
         groveSites.forEach(([x,y],j)=>{
             const living=j<shore.trees, newly=growing&&before&&j>=before[1]&&living
             godTree(sx(x),y,side,living,newly?.18+.82*p:1)
@@ -225,7 +227,7 @@ function godMap(r,mode='play') {
         if(end) {
             label('西东'[side]+'岸林 '+shore.forest+' · '+(shore.ruined?'无人':shore.population+'人'),x,202,13,'#f3e6c5','center',164,true)
         } else if(live){
-            if(G.before&&gProg(G.t,2200)<1){
+            if(G.run===S&&G.before&&gProg(G.t,2200)<1){
                 const old=G.before[side],delta=shore.forest-old[1],people=shore.population-old[0]
                 const signed=n=>(n>0?'+':'')+n
                 label('林 '+signed(delta)+' · 人 '+signed(people),x,82,12,'#284b48','center',122,true)
@@ -242,13 +244,13 @@ function godMap(r,mode='play') {
     })
     const sites=[[22,164],[170,177],[26,98],[316,115],[284,145],[269,177]]
     world.monuments.forEach(id=>drawMonument(...sites[id],id))
-    if(world.monuments.length)label(monuments[world.monuments.at(-1)]+'落成',180,47,11,'#294b4b','center',73,true)
+    if(world.monuments.length)label(monuments[world.monuments[world.monuments.length-1]]+'落成',180,47,11,'#294b4b','center',73,true)
     if(world.voyage){const v=world.voyage;godBoat(180,155,v.target?1:-1,v.kind,.95)}
-    if(live&&gProg(G.mig,2400)<1){
+    if(live&&G.run===S&&gProg(G.mig,2400)<1){
         const p=gEase(gProg(G.mig,2400)), x=G.migFrom?267-174*p:93+174*p
         godBoat(x,179,-(G.migFrom*2-1),1,.7)
     }
-    if(live&&G.type>=0&&gProg(G.t,1600)<1){
+    if(live&&G.run===S&&G.type>=0&&gProg(G.t,1600)<1){
         const x=G.tribe?270:90,p=gProg(G.t,1600)
         if(G.type===0){
             c.globalAlpha=1-p;for(let j=0;j<17;j++){
@@ -554,6 +556,7 @@ function century(j) {
 function age(j) {
     const plan = century(j)
     if (!plan) return toast('此地只剩遗迹，请选择另一族')
+    G.run = S
     G.before = S.tribes.map(t=>t.slice())
     Object.assign(S,plan.state)
     const [a,b] = S.tribes

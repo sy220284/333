@@ -47,7 +47,6 @@ const allyRows = [
 ]
 // 动画用 fx + 本地临时量（不改规则状态结构）
 let resFrom = null,
-    lastDream = null,
     booted = false
 
 const crafts=[
@@ -179,20 +178,7 @@ function fresh() {
     }
 }
 
-function art() {
-    dot(258, 104, 31, accent);
-    for (let j = 0; j < 3; j++) {
-        poly([14, 217, 90 + j * 86, 98 + j * 18, 342, 220], ['#434859', '#354459', '#26364c'][j])
-    }
-    for (let i = 0; i < Math.min(S.p, 9); i++) tree(33 + i * 36, 218, 18 + i % 3 * 5, i % 2 ? '#c17753' : '#77895f')
-    for (let i = 0; i < 3; i++) {
-        let y = 226 - i * 31,
-            z = 48 - i * 8;
-        box(180 - z, y - 29, z * 2, 30, '#a95343');
-        for (let j = -1; j <= 1; j++) box(175 + j * z * .62, y - 22, 10, 22, accent);
-        poly([175 - z * 1.4, y - 26, 180, y - 53, 185 + z * 1.4, y - 26], dark)
-    }
-}
+function art() { drawCourtyard({x:0,y:57,w:360,h:190}) }
 
 // —— 程序化绘制小工具 ——
 function ell(x, y, rx, ry, col) {
@@ -204,15 +190,6 @@ function ell(x, y, rx, ry, col) {
     c.fillStyle = col;
     c.fill();
     c.restore()
-}
-function clipPanel(x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r);
-    c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r);
-    c.arcTo(x, y, x + w, y, r);
-    c.clip()
 }
 function jobIcon(x, y, s, j) { // 算盘 / 书卷 / 锄头
     if (j === 0) {
@@ -251,16 +228,7 @@ function incense(x, y, n) { // 香炉 + 上升香火粒子
     }
     c.globalAlpha = 1
 }
-function bubble(x, y, w, text, tailDown) {
-    box(x - w / 2, y - 14, w, 28, 'rgba(255,249,236,.95)', 12);
-    if (tailDown) poly([x - 6, y + 13, x + 8, y + 13, x, y + 24], 'rgba(255,249,236,.95)');
-    label(text, x, y + 1, 12.5, '#4a3626', 'center', w - 12, true)
-}
-function heirSeed(k, i) {
-    return (k.name.charCodeAt(1) + k.name.charCodeAt(2) + i * 7) % 24
-}
-
-// —— 场景：家族树（左）+ 年景（右），画在 illustration 区 y57-247 ——
+// —— 纸本家传：院落中的事实、前后交接、逐代可翻阅 ——
 
 // 家传以实际结算为依据；旧档只读已有日志，不推演出缺失的经历。
 let familyRead = null
@@ -366,7 +334,8 @@ function drawCourtyard(r,mode='scene') {
     if(facts.projects.length){box(232,top+70,11,24,'#977b51',1);box(225,top+66,25,11,'#b49360',1);label('约',237,top+72,9,familyPaper,'center',20)}
     label(mode==='home'?'沈氏 · 一宅十二代':lost?'旧宅封门 · 本局曾立家业':weather[S.w]+' · 第'+Math.min(12,S.i+1)+'代',22,top+17,12,familyInk,'left',278,true)
     const built=facts.halls.map(j=>halls[j]).join('、')
-    const summary=mode==='home'?'长辈的选择，留给后人怎样的家？':built||'祖田一块 · 尚未圆愿立业'
+    const achievements=[built,facts.books.length?'家书 '+facts.books.length+' 卷':'',facts.projects.length?'乡约 '+facts.projects.length+' 项':''].filter(Boolean)
+    const summary=mode==='home'?'长辈的选择，留给后人怎样的家？':achievements.join(' · ')||'祖田一块 · 尚未圆愿立业'
     label(summary,180,top+h-18,13,familyInk,'center',324,true)
 }
 function paintGameArt(part,r) {
@@ -420,9 +389,22 @@ function drawFamilyBook() {
             if(pages>1){label('更多记事 '+(notePage+1)+'/'+pages+' ›',180,540,13,familyRed,'center',300,true);hit(25,520,310,35,()=>familyRead.notePage=(notePage+1)%pages)}
         }
     }else{
-        label(pos<S.i?'这一代的记录未保留':'这一代尚未结算',180,310,21,familyInk,'center',300,true)
-        label(pos<S.i?'后续新记录会逐代收入家传':'选定继承人后，托梦或让他顺志',180,345,14,familyInk,'center',302)
-        label('翻阅不会消耗香火，也不会推进年景',180,378,13,familyInk,'center',300)
+        label(pos<S.i?'这一代的记录未保留':'这一代尚未结算',180,222,21,familyInk,'center',300,true)
+        if(pos===S.i && !S.offer && !S.decree && !S.betrothal){
+            label('接谁的心愿，续谁的家书？点人选看利害',180,254,13,familyInk,'center',302)
+            S.kids.forEach((k,i)=>{
+                const y=282+i*81,wish=promiseFor(k.t),match=S.mentor&&k.skill===(S.mentor.skill^1)
+                box(24,y,312,71,'#d5c4a1',5);kinPortrait(52,y+44,k,k.t,.62)
+                label('接棒 · '+k.name+' · 愿'+jobs[k.t],80,y+18,16,familyInk,'left',246,true)
+                const clue=wish?'顺志可替'+wish.name+'立'+halls[k.t]:match?(S.books||[]).includes(Math.floor(k.skill/2))?'可与'+S.mentor.name+'重印家书':'可与'+S.mentor.name+'合著新卷':k.skill==null?traits[k.t]:crafts[k.skill][0]+' · '+crafts[k.skill][1]
+                label(clue,80,y+43,13,familyInk,'left',246)
+                hit(24,y,312,71,()=>{S.sel=i;familyRead=null;setFx('sel')})
+            })
+            label('选人不花香火；下一页再决定托梦或顺志',180,548,12.5,familyInk,'center',304)
+        }else{
+            label(pos===S.i?'先完成本次家议':pos<S.i?'后续新记录会逐代收入家传':'后面的年景与子孙还未出现',180,332,16,familyInk,'center',302,true)
+            label('翻阅不会消耗香火，也不会推进年景',180,373,13,familyInk,'center',300)
+        }
     }
     btn('上一代',570,()=>{familyRead.generation=Math.max(1,familyRead.generation-1);familyRead.notePage=0},20,92,false,44)
     btn('返回家议',570,()=>familyRead=null,118,124,true,44)
@@ -712,12 +694,6 @@ function dream(j) {
     plan.notes.forEach(log)
     if (S.chain === 3) burst(254,153,'rgba(248,206,120,.48)',26)
     let line = cost ? (obeyed ? obeyLines[S.i % 3] : disobeyLines[(S.i + S.sel) % 4]) : '没等到托梦，他自己拿了主意。';
-    lastDream = {
-        kid: k,
-        obeyed,
-        line
-    };
-    setFx('dreamFx');
     setFx('res');
     setFx('grow');
     setFx('weather');
