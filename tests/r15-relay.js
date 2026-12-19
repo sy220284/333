@@ -71,3 +71,4 @@ console.log('R15 relay: 128 real complete histories, private isolation, empty le
 const draft=bootRelay();draft.tap(437);draft.tap(455);for(let i=0;i<4;i++)draft.tap(425)
 assert(draft.s.letter)
 assert.equal(draft.read('bursts.length'),0,'handoff stationery must not be obscured by previous choice particles')
+assert.equal(g.read("iconFor('六岁 · 车站捡到一把旧钥匙')"),'key','station keepsake must show its actual key, not generic decoration')

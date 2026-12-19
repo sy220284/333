@@ -138,7 +138,7 @@ function partyTouch() {
 }
 function selectSeats(g,n) {
     const label='同机人数   '+n+' 人'
-    for(let i=0;i<5&&!g.has(label);i++)g.tap(329,312)
+    for(let i=0;i<5&&!g.has(label);i++)g.tap(329,(g.s.tableSize||3)<n?312:42)
     assert(g.has(label))
 }
 function relayLobby(n, station=false) {
@@ -165,10 +165,13 @@ function relaySeats(){
     const lobby=boot(relay);lobby.tap(437)
     selectSeats(lobby,5)
     assert(lobby.has('15 站') && lobby.has('5 棒'))
-    lobby.tap(329,312)
-    assert(lobby.has('同机人数   2 人'),'新桌不能选无人可轮到的第六席')
+    lobby.tap(329,312);lobby.step(100)
+    assert(lobby.has('同机人数   5 人'),'新桌上限五席，不回绕也不选第六席')
     lobby.tap(329,42)
-    assert(lobby.has('同机人数   5 人'))
+    assert(lobby.has('同机人数   4 人'))
+    for(let i=0;i<3;i++)lobby.tap(329,42)
+    lobby.step(100)
+    assert(lobby.has('同机人数   2 人'),'下限两席，继续减少应停住')
     for(let n=2;n<=5;n++){
         const g=relayLobby(n,n%2===0)
         driveRelay(g)

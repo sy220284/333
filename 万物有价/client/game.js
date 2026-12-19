@@ -69,6 +69,8 @@ function memorySpec(name) {
   accent:['#b86550','#6b9b94','#caab68','#8c8eaf'][Math.max(0,n)%4]}
 }
 function drawMemory(name,x,y,w,h) {
+ const capture=accessibleCapture;accessibleCapture=false
+ try {
  const m=memorySpec(name),p=m.prop,col=m.accent
  c.save();c.translate(x+w/2,y+h/2);c.scale(w/140,h/100)
  const ivory='#f3e2bc',shadow='#243638',red='#b96752',blue='#74999b',gold='#c7a361'
@@ -171,6 +173,7 @@ function drawMemory(name,x,y,w,h) {
   dot(0,0,27,col);poly([-26,-9,-26,-39,-5,-23],col);poly([26,-9,26,-39,5,-23],col);stroke(-13,-4,-8,-4,shadow,3);stroke(8,-4,13,-4,shadow,3);poly([-4,5,4,5,0,10],shadow);for(let j=-1;j<=1;j++){stroke(-20,10+j*5,-47,7+j*7,ivory);stroke(20,10+j*5,47,7+j*7,ivory)}break
  }
  c.restore()
+ } finally {accessibleCapture=capture}
 }
 function collectedMemories() {
  const source=S.night?midnight:pool, ledger=Array.isArray(S.ledger)?S.ledger:[]
@@ -561,7 +564,7 @@ function exchangePage() {
         label(S.exchangeUsed?'已结束':ready?(S.exchangeAttr===k?'✓ 已选':'选择 ›'):'不足 4 点',325,y+25,14,ready?accent:dim,'right',87,true)
         label(S.exchangeUsed?(S.exchangeFrom===k?'本局从此项换过一次探价':'当前值保留'):
             ready?'换后 '+left+' / 12 · '+(left<12?'离圆满差 '+(12-left):'仍达到圆满目标'):'需要再获得 '+(4-S.a[k])+' 点才能交换',37,y+57,14,ready&&left<12?'#ffb6a6':ink,'left',289)
-        if(ready) hit(18,y,324,78,()=>{S.exchangeAttr=k})
+        if(ready) hit(18,y,324,78,()=>{S.exchangeAttr=k},'选择'+a.n+'交换')
     })
     const k=S.exchangeAttr, ready=!S.exchangeUsed && Number.isInteger(k) && k>=0 && k<3 && S.a[k]>=4
     label(ready?'放下 '+attrs[k].n+' 4 点，换看清一次底价':'选择后再确认；不交换也能继续拍卖',180,463,14,ink,'center',324)
@@ -581,7 +584,7 @@ function lotCatalog() {
     heading('待拍册   ' + (page + 1) + ' / ' + pages, 91)
     label('点拍品看回响约',25,124,13,ink,'left',163)
     label(S.exchangeUsed?'已换过探价 ›':'人生换探价 ›',327,124,14,accent,'right',135,true)
-    hit(198,108,137,32,openExchange)
+    hit(198,108,137,32,openExchange,'人生换探价')
     deck().slice(offset, offset + 5).forEach((id, i) => {
         const n = offset + i, y = 147 + i * 58
         const [name, ...v] = lotAt(n)
@@ -590,10 +593,10 @@ function lotCatalog() {
         const tag = missed ? '前件失约' : S.wins.includes(n - 3) ? '回响预备' : pledged ? '已签约' : marks[id % 4]
         ticket(23,y,314,52,n === S.i ? '#5a4039' : '#2d242a')
         label((n + 1) + '   ' + name, 37, y + 16, 14, n === S.i ? accent : ink, 'left', 194, true)
-        label(v.join('    /    '), 37, y + 37, 13, dim, 'left', 125)
+        label(v.join('    /    '), 37, y + 37, 13, dim, 'left', 125, false, v.map((amount,k)=>attrs[k].n+'增加 '+amount).join('，'))
         label(tag, 312, y + 26, 13, missed ? '#ff9989' : pledged || S.wins.includes(n - 3) ? '#8fdbcd' : accent, 'right', 78, true)
         label('›', 324, y + 25, 20, dim)
-        hit(23, y, 314, 52, () => S.lotFocus = n)
+        hit(23, y, 314, 52, () => S.lotFocus = n,'查看第 '+(n+1)+' 件：'+name)
     })
     const status = S.pledge == null ? '隔三号双收，全项 +2 · 签约另返 ' + contractYears + ' 年'
         : '已签第 ' + (S.pledge + 1) + ' 和第 ' + (S.pledge + 4) + ' 件 · ' + contractStatus()
@@ -601,7 +604,7 @@ function lotCatalog() {
     if (pages > 1) {
         box(25, 483, 310, 52, dark, 12)
         label(page ? '‹  查看前五件' : '查看后 ' + (deck().length - S.i - 5) + ' 件  ›', 180, 509, 16, ink, 'center', 300, true)
-        hit(25, 483, 310, 52, () => S.lotPage = 1 - page)
+        hit(25, 483, 310, 52, () => S.lotPage = 1 - page,page?'查看前五件':'查看后续拍品')
     }
     btn('回到当前拍品', 570, closeCatalog, 18, 324, true, 52)
 }
@@ -672,7 +675,7 @@ function play() {
     S.a.forEach((v, i) => fx.aShown[i] += (v - fx.aShown[i]) * .14)
     stage(q)
     label('珍藏 '+collectedMemories().length+' ›',180,78,13.5,hallPaper,'center',110,true)
-    hit(116,50,128,50,openCollection)
+    hit(116,50,128,50,openCollection,'打开珍藏')
     const peeks = peeksLeft()
     const plan = purchase(q, S.bid)
     if (S.price != null) {
@@ -680,7 +683,7 @@ function play() {
         box(222, 184, 112, 54, shade, 12)
         label('本件底价 ' + floor + ' 年', 278, 199, 13, accent, 'center', 104, true)
         label(!afford ? '余寿不足' : S.bid === floor ? '已填底价' : '点此填入', 278, 221, 13, afford ? ink : '#ff9989')
-        if (afford) hit(222, 184, 112, 54, () => { S.bid = floor; setFx('bidChg') })
+        if (afford) hit(222, 184, 112, 54, () => { S.bid = floor; setFx('bidChg') },'填入已探底价 '+floor+' 年')
     } else if (peeks) {
         btn('探价 × ' + peeks, 184, () => {
             S.price = priceFor(q);
@@ -691,7 +694,7 @@ function play() {
     } else {
         box(222, 184, 112, 42, shade, 12)
         label(S.exchangeUsed?'探价用完 · 明镜可补':'人生换探价 ›', 278, 205, 12, ink, 'center', 108)
-        if(!S.exchangeUsed) hit(222,184,112,42,openExchange)
+        if(!S.exchangeUsed) hit(222,184,112,42,openExchange,'人生换探价')
     }
     // 三属性进度条 + 目标刻度（12）
     attrs.forEach((at, i) => {
@@ -708,7 +711,7 @@ function play() {
         c.globalAlpha = v ? 1 : .42
         box(x, 326, 86, 25, shade, 12)
         attrIcon(i, x + 17, 338, 9)
-        label('+' + v, x + 52, 339, 15, attrs[i].c, 'center', 50, true)
+        label('+' + v, x + 52, 339, 15, attrs[i].c, 'center', 50, true, attrs[i].n+'增加 '+v)
         c.globalAlpha = 1
     })
     label(lore[q[0]] || '', 180, 361, 13, ink, 'center', 330);
@@ -749,11 +752,11 @@ function play() {
         const miss = S.bid >= floor ? '若未中' : tied ? '同价落败' : '拍不到'
         const bidNote = S.bid > rivalMax ? '稳拿 · ' + left(plan.life) : miss + ' · ' + left(S.life-1)
         const passNote = (bonus ? '扣 1 返 '+bonus : '扣 1') + ' · ' + left(S.life-1+bonus)
-        btn('', 495, () => bid(S.bid), 18, 164, true, 54)
+        btn('', 495, () => bid(S.bid), 18, 164, true, 54, '落槌！')
         label('落槌！',100,511,16,dark,'center',106,true)
         drawHammer(52,512+Math.sin(T*3)*1.5,-.7,.6)
         label(bidNote,100,534,13,dark,'center',152,true)
-        btn('', 495, () => bid(0), 190, 152, false, 54)
+        btn('', 495, () => bid(0), 190, 152, false, 54, '放弃这件')
         label('放弃这件',266,511,16,ink,'center',140,true)
         label(passNote,266,534,13,bonus?'#9ddad1':ink,'center',140,true)
     }
@@ -765,7 +768,7 @@ function play() {
         line(31,559,31+166*easeOut(inkDry),559,fx.result==='win'?'#f1c17e':'#bf9699',2.4);
         c.globalAlpha=1;
     }
-    hit(18,556,192,72,openLedger)
+    hit(18,556,192,72,openLedger,'打开上一槌账单')
     const note = S.receipt || ['槌爷 · 今晚只收寿命', '同价对手得手', '']
     label(S.receipt ? '上一槌 ›  '+note[0] : note[0]+'  ›', 29, 570, 13, ink, 'left', 170, true)
     label(note[1], 29, 592, 13, accent, 'left', 170, true)
@@ -774,9 +777,15 @@ function play() {
     frameBrass(217,556,125,72)
     label('待拍册  ›', 279, 578, 16, ink, 'center', 118, true)
     label(contractStatus() || (S.i < 7 ? '查看回响约' : '余 ' + (deck().length - S.i) + ' 件'), 279, 605, 13, accent, 'center', 115, true)
-    hit(217, 556, 125, 72, () => { S.catalog = true })
+    hit(217, 556, 125, 72, () => { S.catalog = true },'打开待拍册')
 }
 
+
+// Browser pilot screen identifiers contain navigation only, never secret prices or future outcomes.
+function keyboardScreen() {
+ return S.collectionOpen?'collection':S.exchangeOpen?'exchange':S.ledgerOpen?'ledger':
+  S.catalog?(S.lotFocus!=null?'lot:'+S.lotFocus:'catalog'):'auction:'+S.i
+}
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640
 const cv = wx.createCanvas(),
@@ -818,6 +827,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -869,13 +881,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -897,21 +910,22 @@ function paragraph(str, y, max = 300, size = 15) {
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
         c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
@@ -1372,6 +1386,7 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleCapture = accessiblePilot;
     // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
     const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
@@ -1404,11 +1419,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1440,6 +1456,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
     if (savePending) {
@@ -1447,7 +1464,7 @@ function render() {
         box(14, 5, 251, 44, '#ffe1ba', 11)
         label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
         label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
-        hit(14, 5, 251, 44, save)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
     } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
@@ -1455,6 +1472,18 @@ function render() {
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : '拍卖操作'),
+            texts:accessibleText, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1483,19 +1512,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })

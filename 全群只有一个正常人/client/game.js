@@ -685,7 +685,8 @@ function panel(r) {
     label(String(left), 306, 300, 13, left <= 30 ? '#ff5a76' : ink, 'center', 28, true)
     const extra = r.round>=5 && r.scene?.teamLocked
     const tips = r.scene&&!extra?{tip:r.scene.previous,options:r.scene.effects}:voteTips(r)
-    label(r.voted ? '还差 ' + (n-r.total) + ' 票揭晓' : extra?'加赛只计个人分 · 不改变共同结局':tips.tip, 180, 324, 12, dim)
+    label(extra?'加赛只计个人分 · 不改变共同结局':tips.tip,180,315,12,dim)
+    if(left)label(S.local?'点一张票，随后交给下一席':'点一张票，封好后等待揭晓',180,332,12,cream)
     if (!left) {
         label('时间到，没投票的自动缺席', 180, 360, 13, '#ff5a76')
         partyButton('结算本轮', 380, () => send('timeout'), 18, 324, true)
@@ -695,8 +696,7 @@ function panel(r) {
             const axes = r.scene.axes.map((a,i)=>a+' '+r.scene.a[i]).join(' · ')
             label(extra?r.scene.ending:axes+('teamLocked' in r.scene?' · 目标各3':''),180,581,13,accent)
         }
-        label('点一张票，随后交给下一席',180,509,13,cream)
-        if(r.redraw)partyButton('换一次秘密任务 · 整场仅一次',530,()=>send('redraw'),18,324,false,40)
+        if(r.redraw)partyButton('换一次秘密任务 · 整场仅一次',515,()=>send('redraw'))
         r.q[1].forEach((s, i) => bigCard(s, tips.options[i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
     }
 }
@@ -963,6 +963,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -1014,13 +1017,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -1042,21 +1046,22 @@ function paragraph(str, y, max = 300, size = 15) {
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
         c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
@@ -1517,6 +1522,7 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleCapture = accessiblePilot;
     // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
     const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
@@ -1549,11 +1555,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1585,6 +1592,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
     if (savePending) {
@@ -1592,7 +1600,7 @@ function render() {
         box(14, 5, 251, 44, '#ffe1ba', 11)
         label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
         label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
-        hit(14, 5, 251, 44, save)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
     } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
@@ -1600,6 +1608,18 @@ function render() {
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : '拍卖操作'),
+            texts:accessibleText, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1628,19 +1648,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })

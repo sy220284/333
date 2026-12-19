@@ -48,10 +48,17 @@ function waitSealed(){
  assert(g.has('选票已经封好'));assert(!g.has('秘密任务 · '),'submitted voter sees sealed page, not private face')
  assert(!g.has(rules.view(r,0).role.slice(0,3)))
 }
+function remoteGuidance(){
+ const r=room(8),g=boot({active:true,state:rules.view(r,0),room:'a'.repeat(32),history:[]})
+ assert(g.has('点一张票，封好后等待揭晓'),'remote voter must not be told to pass the phone')
+ const buttons=copy(g.read('buttons.map(({x,y,w,h})=>({x,y,w,h}))'))
+ const redraw=buttons.find(b=>b.w===324&&b.y>500&&b.y<563);assert(redraw)
+ assert(redraw.y+redraw.h<=563,'redraw must end before online toolbar begins')
+}
 function highSeats(){
  const r=room(20,null);for(let i=0;i<20;i++)rules.act(r,i,{op:'vote',round:0,v:i%3},now)
  const g=boot({...saved(r),cover:false});for(let i=0;i<4;i++)g.press('下一组');assert(g.has('20号'));assert(g.has('席位 17–20 / 20'))
  g.press('积分走势');for(let i=0;i<3;i++)g.press('下一组');assert(g.has('16–20 / 20'))
 }
-if(require.main===module){for(const [name,test] of Object.entries({paintPrivacy,publicReceipt,waitSealed,highSeats})){test();console.log('PASS R15 party '+name)}}
+if(require.main===module){for(const [name,test] of Object.entries({paintPrivacy,publicReceipt,waitSealed,remoteGuidance,highSeats})){test();console.log('PASS R15 party '+name)}}
 module.exports={boot,room,saved,copy}
