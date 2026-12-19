@@ -1300,7 +1300,7 @@ function burst(x, y, color, n = 16) {
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
     // Generation still consumes the same RNG; hiding decoration must not reroll the game.
-    if (reducedMotion) return
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9

@@ -501,7 +501,7 @@ function vBurst(x, y, col, n = 16) {
 }
 function vDrawParts() {
     V.parts = V.parts.filter(b => Date.now() - b.t < 900)
-    if (reducedMotion) return
+    if (reducedMotion) { c.globalAlpha = 1; return }
     V.parts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9
@@ -1196,7 +1196,7 @@ function burst(x, y, color, n = 16) {
 function drawBursts() {
     bursts = bursts.filter(b => Date.now() - b.t < 900)
     // Generation still consumes the same RNG; hiding decoration must not reroll the game.
-    if (reducedMotion) return
+    if (reducedMotion) { c.globalAlpha = 1; return }
     bursts.forEach(b => {
         const s = (Date.now() - b.t) / 1000
         c.globalAlpha = 1 - s / .9

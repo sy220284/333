@@ -45,4 +45,67 @@ async function rescue(browser,base,entry,width){const traces=[];for(const mode o
  }catch(e){await shot(p,'FAIL-'+entry+'-'+width+'-'+mode);throw e}finally{await ctx.close()}}
  assert.deepEqual(traces[1],traces[0],'touch and keys complete saved S must match');return{entry,width,route:'rescue',checkpoints:traces[0].length}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/tmp/chromium'}),base='http://127.0.0.1:'+server.address().port;try{if(process.env.R16_RED){const a=await create(browser,base,'index.html',320,'keys');await a.ctx.close();return}for(const entry of ['index.html','试玩.html'])for(const width of [320,390])console.log(JSON.stringify(await rescue(browser,base,entry,width)))}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1})
+// Each non-rescue book is entered normally. City deductions use only the visible
+// trial's 符合/冲突 lines, never q[5] or hidden matches; fixed books use public clues.
+async function books(browser,base,entry,width){
+ const specs=[
+  {name:'photo',open:['接通第一条求救'],answers:['拾光','15:30','西门','四号','灰线','15:35'],end:'留下 · 记住消失的人'},
+  {name:'train',open:['第二卷 · 末班车'],answers:['白桥','454','第四站','蓝箱454','00:07','蓝线'],end:'按下停止键'},
+  {name:'city',open:['随机案 · 午夜失城'],end:'让过去的我登船'},
+  {name:'side-photo',open:['旁路录音 · 三卷新案','相片卷 · 底片与交接'],answers:['拾光','15:30','乙 · 17','封号 71 · 完整','灰线','15:35'],end:'留下 · 记住消失的人'},
+  {name:'side-train',open:['旁路录音 · 三卷新案','末班车 · 换乘与接线'],answers:['白桥','454','东线 00:18','闩→地→电','00:07','蓝线'],end:'按下停止键'},
+  {name:'side-city',open:['旁路录音 · 三卷新案','失城 · 通行牌与银柜'],end:'让过去的我登船'}
+ ]
+ const results=[]
+ for(const spec of specs){const traces=[];for(const mode of ['touch','keys']){
+  const {ctx,p,errors}=await create(browser,base,entry,width,mode),trace=[]
+  try{
+   const act=async n=>{if(mode==='keys')await key(p,n,trace.length%2?'Space':'Enter');else await touch(p,n);trace.push({action:n,state:await live(p)})}
+   for(const n of spec.open)await act(n)
+   for(let i=0;i<6;i++){
+    // Reading the frozen question here supports leakage assertions only; no truth fields.
+    const q=await p.evaluate(()=>activeCases()[S.i].slice(0,5))
+    if(mode==='keys')await hidden(p,q.slice(2,4))
+    await act('切换到白线');await act('切换到灰线');await act('推演台')
+    let answer=spec.answers?.[i]
+    for(const opt of q[4]){
+     await act(opt)
+     const ways=await p.evaluate(()=>buttons.map(b=>b.name).find(n=>/^换排法 /.test(n)))
+     for(let w=0;w<(ways?2:1);w++){
+      const current=await p.evaluate(()=>[...paint.labels.keys()])
+      if(!spec.answers&&current.filter(t=>/^(蓝|白|灰)线 · 符合$/.test(t)).length===2)answer=opt
+      if(ways){const name=await p.evaluate(()=>buttons.map(b=>b.name).find(n=>/^换排法 /.test(n)));await act(name)}
+     }
+    }
+    assert(answer,'public trial must identify one city candidate')
+    if(i===2)await shot(p,`${entry==='index.html'?'index':'single'}-${width}-${mode}-${spec.name}-lab`)
+    await act('返回作答');if(mode==='keys')assert.equal(await p.evaluate(()=>document.activeElement.textContent),'推演台','lab return restores originating control')
+    await act(answer);assert.equal((await live(p)).i,i+1,spec.name+' public solve '+i)
+   }
+   await act(spec.end);assert((await live(p)).end);assert.deepEqual(errors,[]);traces.push(trace)
+  }finally{await ctx.close()}
+ }
+ assert.deepEqual(traces[1],traces[0],spec.name+' full keyboard/touch state parity')
+ const result={entry,width,route:spec.name,checkpoints:traces[0].length};results.push(result);console.log(JSON.stringify(result))
+ }
+ return results
+}
+async function legacy(browser,base,entry,width){
+ const{ctx,p,errors}=await create(browser,base,entry,width,'keys')
+ try{
+  await key(p,'灯塔救援');await key(p,'切换到白线');await key(p,'切换到灰线');await key(p,'查路线图')
+  const q=await p.evaluate(()=>activeCases()[0].slice(0,5)),opt=q[4][0];await key(p,opt)
+  // Exact supported historical shape: choice existed before inspected mask was introduced.
+  const old=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem(document.title+'@1'));delete s.lab.inspected;return s})
+  await p.addInitScript(s=>localStorage.setItem('未来的我正在求救@1',JSON.stringify(s)),old)
+  await p.reload();await p.waitForFunction(()=>typeof S!=='undefined'&&S.lab?.open);await frame(p);assert.deepEqual(await live(p),old)
+  await key(p,'文字操作');assert((await read(p)).includes('已查 1/3'))
+  const all=await p.evaluate(()=>activeCases()[0][9].map(t=>({choice:t.choice,scene:t.scene})))
+  await hidden(p,all.filter(t=>t.choice!==0).map(t=>t.scene));assert(compact(await read(p)).includes(compact(all.find(t=>t.choice===0).scene)))
+  const snapshot=await live(p);await key(p,'回到画面');assert.equal(await p.locator('#game-text').isVisible(),false);await key(p,'文字操作');assert.deepEqual(await live(p),snapshot)
+  await p.waitForTimeout(2400);await p.evaluate(()=>{window.changes=0;window.restNode=document.querySelector('#game-actions button');new MutationObserver(ms=>changes+=ms.length).observe(document.querySelector('#game-text'),{subtree:true,childList:true,characterData:true,attributes:true})});await p.waitForTimeout(500);assert.equal(await p.evaluate(()=>changes),0);assert(await p.evaluate(()=>restNode===document.querySelector('#game-actions button')))
+  await key(p,'返回作答');await key(p,'查路线图');await key(p,'返回作答');assert.equal(await p.evaluate(()=>document.activeElement.textContent),'查路线图')
+  assert.deepEqual(errors,[]);return{entry,width,route:'legacy',oldChoice:true,unreadHidden:true,idleDOMStable:true,focusRestored:true}
+ }finally{await ctx.close()}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH}),base='http://127.0.0.1:'+server.address().port;try{if(process.env.R16_RED){const a=await create(browser,base,'index.html',320,'keys');await a.ctx.close();return}const cases=(process.env.R16_CASES||'rescue,books,legacy').split(',');for(const entry of (process.env.R16_ENTRIES||'index.html,试玩.html').split(','))for(const width of (process.env.R16_WIDTHS||'320,390').split(',').map(Number))for(const name of cases){const f={rescue,books,legacy}[name];assert(f,'unknown test '+name);const result=await f(browser,base,entry,width);if(name!=='books')console.log(JSON.stringify(result))}}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1})

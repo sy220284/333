@@ -7,9 +7,18 @@ function verifyBrowser(entry, read, assert) {
         let reloads=0, context, frame, now=Date.now()
         function element(tag) {
             const listeners={}
+            const classes=new Set()
             const el={tag, style:{},children:[],hidden:false,dataset:{},
+                classList:{add:v=>classes.add(v),contains:v=>classes.has(v),toggle(v,on){if(on===undefined)on=!classes.has(v);if(on)classes.add(v);else classes.delete(v)}},
+                focus(){context.document.activeElement=this},
+                querySelector(selector){return this.children.find(n=>'#'+n.id===selector)||this.children.map(n=>n.querySelector(selector)).find(Boolean)},
+                set innerHTML(value){for(const m of value.matchAll(/<(button|input)[^>]*id="([^"]+)"[^>]*>/g)){const n=element(m[1]);n.id=m[2];this.appendChild(n)}},
+                get clientHeight(){return context.innerHeight},
+                get scrollHeight(){return this.children.reduce((h,n)=>Math.max(h,parseFloat(n.style.height)||0),this.clientHeight)},
+                get scrollTop(){return this._scrollTop||0},
+                set scrollTop(v){this._scrollTop=Math.max(0,Math.min(Number(v)||0,this.scrollHeight-this.clientHeight))},
                 append(...items){for(const node of items)this.appendChild(node)},
-                appendChild(node){node.remove();this.children.push(node);node.parentNode=this},
+                appendChild(node){node.remove();this.children.push(node);node.parentNode=this;if(node.tag==='canvas')nodes.canvas=node},
                 insertBefore(node,before){node.remove();const i=this.children.indexOf(before);this.children.splice(i<0?this.children.length:i,0,node);node.parentNode=this},
                 remove(){if(this.parentNode){const a=this.parentNode.children;a.splice(a.indexOf(this),1);this.parentNode=null}this.removed=true},
                 contains(node){return this===node||this.children.some(n=>n.contains(node))},
@@ -20,6 +29,7 @@ function verifyBrowser(entry, read, assert) {
                 setPointerCapture(){},
                 getBoundingClientRect(){
                     if(tag==='back')return {bottom:36}
+                    if(tag==='canvas'&&context.document.body.classList.contains('landscape-play'))return {left:0,top:-(this.parentNode?.scrollTop||0)}
                     return {left:(context.innerWidth-parseFloat(this.style.width))/2,top:(context.innerHeight-parseFloat(this.style.height))/2}
                 }
             }
@@ -43,15 +53,15 @@ function verifyBrowser(entry, read, assert) {
         }
         for(const key of ['main','#back','#all','#playing','#daily','#wall','#msg'])nodes[key]=element(key==='#back'?'back':key)
         nodes['#back'].href=read(entry).match(/id="back"\s+href="([^"]+)"/)[1]
-        const body={append(e){
+        const body=element('body');body.append=function(e){
             if(e.tag==='canvas')nodes.canvas=e
             if(e.tag==='script') {context.eval(e.textContent||read(decodeURIComponent(e.src.slice(2))));e.onload?.()}
-        }}
+        }
         const location={hash,search:'',reload(){reloads++}}
         context={location,innerWidth:w,innerHeight:h,devicePixelRatio:1,URLSearchParams,requestAnimationFrame:f=>{frame=f},
             Date:class extends Date {static now(){return now}},
             Image:class{}, navigator:{}, setTimeout(fn){fn()}, clearTimeout(){},
-            getComputedStyle:()=>({getPropertyValue:()=>safeBottom+'px'}),
+            getComputedStyle:()=>({getPropertyValue:k=>(k==='--safe-bottom'?safeBottom:0)+'px'}),
             localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>{store.set(k,v)}},
             addEventListener:(k,cb)=>{events[k]=cb},
             document:{querySelector:k=>nodes[k],createElement:element,documentElement:{},body,addEventListener:(k,cb)=>{events[k]=cb}}
@@ -135,8 +145,8 @@ function verifyBrowser(entry, read, assert) {
     game.tap('菜单')
     assert(game.shown('继续游戏'),'打开的暂停菜单应可见')
     game.resize(568,320)
-    assert.strictEqual(game.canvas.style.width,'480px','改宽后也应重新测量画布')
-    assert.strictEqual(game.canvas.style.height,'320px','横屏画布不能越界')
+    assert.strictEqual(game.canvas.style.width,'420px','横屏应为独立浏览条保留148px，不能缩小整个640逻辑画面')
+    assert.strictEqual(game.canvas.style.height,'755px','可读横屏画布在专用容器内纵向滚动，不压缩到320px')
     assert(game.shown('继续游戏'),'重排后菜单必须保留')
     game.fire('orientationchange')
     assert.strictEqual(game.reloads(),0,'横竖屏转动不应重新加载游戏')
