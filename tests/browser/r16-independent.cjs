@@ -1,3 +1,4 @@
+const {widths}=require('./matrix-widths.cjs');
 // Independent integration gate. Public controls only; no game state writes or callbacks.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os');
 const {chromium}=require('playwright');
@@ -26,4 +27,4 @@ await p.reload();await p.waitForFunction(()=>typeof S!=='undefined');assert.deep
 }
 }catch(e){await p.screenshot({path:out+'/FAIL-'+entry+'-'+width+'-'+mode+'.png',fullPage:true}).catch(()=>{});throw e}finally{await ctx.close()}}
 assert.deepEqual(traces[0],traces[1],'Same public inputs, all gameplay save fields must match');return{entry,width,pairwiseCheckpoints:traces[0].length,quotaRecovered:true,unreadDomAx:true,modalSealed:true,idleMutation:0}}
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH}),rows=[];try{for(const entry of['index.html','试玩.html'])for(const width of[320,390]){rows.push(await boundary(b,'http://127.0.0.1:'+server.address().port,entry,width));console.log(JSON.stringify(rows.at(-1)))}}finally{await b.close();server.close();fs.writeFileSync(out+'/results.json',JSON.stringify(rows,null,2))}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH}),rows=[];try{for(const entry of['index.html','试玩.html'])for(const width of widths()){rows.push(await boundary(b,'http://127.0.0.1:'+server.address().port,entry,width));console.log(JSON.stringify(rows.at(-1)))}}finally{await b.close();server.close();fs.writeFileSync(out+'/results.json',JSON.stringify(rows,null,2))}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

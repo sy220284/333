@@ -228,13 +228,11 @@ function godMap(r,mode='play') {
         if(end) {
             label('西东'[side]+'岸林 '+shore.forest+' · '+(shore.ruined?'无人':shore.population+'人'),x,202,13,'#f3e6c5','center',164,true)
         } else if(live){
-            if(G.run===S&&G.before&&gProg(G.t,2200)<1){
-                const old=G.before[side],delta=shore.forest-old[1],people=shore.population-old[0]
+            if(G.run===S&&G.before&&G.after){
+                const old=G.before[side],settled=G.after[side],delta=settled[1]-old[1],people=settled[0]-old[0]
                 const signed=n=>(n>0?'+':'')+n
-                // 这行是定时淡出的装饰回执；持续阅读使用下方完整结算，避免倒计时抢读。
-                const capture=accessibleCapture; accessibleCapture=false
-                label('林 '+signed(delta)+' · 人 '+signed(people),x,82,12,'#284b48','center',122,true)
-                accessibleCapture=capture
+                // 已结算的实际净变化留到下一施法；装船另扣的资源不会混进上一世纪回执。
+                label('上世纪 林 '+signed(delta)+' 人 '+signed(people),x,82,12,'#284b48','center',122,true)
             }
             const queue=prayer(),done=S.promised||0
             queue.forEach(([k,j],order)=>{if(k!==side)return
@@ -570,6 +568,7 @@ function age(j) {
     G.run = S
     G.before = S.tribes.map(t=>t.slice())
     Object.assign(S,plan.state)
+    G.after=S.tribes.map(t=>t.slice())
     const [a,b] = S.tribes
     if (plan.migrated) { G.mig = Date.now(); G.migFrom = 1-S.k }
     if (plan.note) log(plan.note)

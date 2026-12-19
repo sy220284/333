@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright')
+const { widths } = require('./matrix-widths.cjs')
 
 const homeActions = require('../home-actions')
 const titles = ['如果那天', '谁偷了我的时间', '全群只有一个正常人', '我死后成了祖宗', '借我一分钟',
@@ -283,7 +284,7 @@ async function run(browser, entry, viewport) {
 async function main() {
     // 离线 file:// 验收按入口与尺寸隔离进程；保存、点击、断言和原超时都不变。
     for (const entry of ['index.html', '试玩.html']) {
-        for (const viewport of [small, phone]) {
+        for (const viewport of [small, phone].filter(v=>widths().includes(v.width))) {
             const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
             try {
                 console.log('Chromium', browser.version(), entry, viewport.width + '×' + viewport.height)

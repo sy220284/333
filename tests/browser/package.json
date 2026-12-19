@@ -21,7 +21,11 @@
     "test:r17-family": "node r17-familykeys.cjs",
     "test:r17-reading": "node r17-reading.cjs",
     "test:r17-independent": "node r17-independent.cjs",
-    "test:r17": "npm run test:r17-diary && npm run test:r17-family && npm run test:r17-reading && npm run test:r17-independent"
+    "test:r17": "npm run test:r17-diary && npm run test:r17-family && npm run test:r17-reading && npm run test:r17-independent",
+    "test:ci": "node ci-matrix.cjs",
+    "test:ci:full": "node ci-matrix.cjs --profile full",
+    "test:ci:plan": "node ci-matrix.cjs --profile full --list",
+    "test:matrix-config": "node ../browser-matrix.js"
   },
   "devDependencies": {
     "playwright": "1.66.0"

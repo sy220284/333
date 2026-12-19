@@ -31,3 +31,14 @@ for(const setup of [
 console.log('R18 town text: named world controls, layers, public evidence only, quiet timers and pure routing passed')
 
 const clock=boot();clock.press('接管钟楼小镇');const screen=frame(clock).screen;clock.tick(60010);assert.equal(clock.s.q,1);assert.equal(frame(clock).screen,screen,'automatic season must keep the same focus screen');
+// Exhaust the public boundary independently of random playthroughs. Test fixtures only;
+// these synthetic states are not counted as human/browser gameplay.
+const boundary=boot();boundary.press('接管钟楼小镇');let checked=0
+for(let culprit=0;culprit<3;culprit++)for(let keyOwner=0;keyOwner<3;keyOwner++)for(const reverse of [false,true])for(const ids of[[],[0],[1],[2],[0,1],[0,2],[1,2]]){
+ Object.assign(boundary.s,{q:8,culprit,keyOwner,reverse,clue:ids.length,factIds:ids.slice(),caseBook:true,caseOpen:false,caseReceipt:false,caseConfirmed:false,caseDue:undefined,verified:undefined,relayOpenedAt:undefined,supplyOpenedAt:undefined})
+ boundary.tick(100);const words=text(boundary),facts=copy(boundary.read('evidence()'))
+ for(let i=0;i<3;i++)assert.equal(words.includes(facts[i]),ids.includes(i),'evidence '+i+' subset '+ids)
+ for(const end of copy(boundary.read('confessions')))assert(!words.includes(end),'unconfirmed motive absent')
+ checked++
+}
+console.log('R18 town public boundary: '+checked+' key/lock/subset fixtures passed')
