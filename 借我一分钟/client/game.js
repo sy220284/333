@@ -66,6 +66,20 @@ function postcardScene(x,y,w,h,k,tint='#d1b080') {
     const end=x+w*.8
     poly([x+w*.42,iy+ih,x+w*.59,iy+ih,x+w*.58,iy+ih*.81,end,iy+ih*.7,end-3,iy+ih*.69,x+w*.54,iy+ih*.78],'#b68b60')
 }
+// 只从规则已核验的公开选择史取图，不猜旧档路线，也不读取封存预测。
+function relayPostcards(r) {
+    return rules.causalTrail(Array.isArray(r?.history)?r.history:[])[0] || null
+}
+function memoryPostcard(entry,x,y,w,h,role) {
+    postPaper(x,y,w,h,pale,5)
+    box(x+6,y+6,w-12,63,postDark,3)
+    // 邮票中的物件来自这一站的公开事件，不把属性高低画成未做过的事。
+    stamp(x+w/2,y+37,42,role==='起因'?postGold:postMetal,iconFor(entry.scene),paperInk)
+    label(entry.stage+' · '+role,x+w/2,y+84,14,'#65513f','center',w-12,true)
+    const rows=wrap(entry.choice,w-22,16)
+    rows.slice(0,3).forEach((t,i)=>label(t,x+w/2,y+109+i*19,16,paperInk,'center',w-18,true))
+    line(x+12,y+h-12,x+w-12,y+h-12,'#c0a882',1)
+}
 function paintGameArt(part,{y,h}) {
     if(part==='resultBody') {
         postPaper(14,254,332,207,'#253935',6)
@@ -76,21 +90,36 @@ function paintGameArt(part,{y,h}) {
         return true
     }
     if(part!=='home'&&part!=='scene'&&part!=='result')return false
-    const yc=y+h*.48
-    ell(182,yc+63,122,21,'rgba(12,20,18,.38)')
-    c.save();c.translate(177,yc);c.rotate(-.13)
-    postcardScene(-113,-53,195,104,part==='result'?2:0)
-    stamp(57,-26,30,'#db966e',part==='result'?'letter':'train',paperInk)
-    c.restore()
-    c.save();c.translate(142,yc+24);c.rotate(.14)
-    waxEnvelope(-56,-30,160,86,part!=='result')
+    // 盖住旧通用人物插画，入口、交接与归档都属于同一条邮路。
+    box(0,y,360,h,postDark)
+    for(const [x,z] of grain)line(18+x,y+z%h,19+x,y+z%h,'rgba(232,211,163,.12)',1)
     if(part==='result') {
-        const result=S.end?.[1] || ''
-        const address=result.includes('最后一封信写给家人')?'家人收':result.includes('最后一封信写给世界')?'世界收':'已归档'
-        label(address,22,12,17,paperInk,'center',110,true)
+        const pair=relayPostcards(S.state)
+        if(pair) {
+            memoryPostcard(pair.cause,18,y+5,151,h-24,'起因')
+            memoryPostcard(pair.effect,191,y+5,151,h-24,'回响')
+            line(172,y+h*.48,188,y+h*.48,postGold,2)
+            poly([188,y+h*.48,183,y+h*.48-4,183,y+h*.48+4],postGold)
+            label('本局因果邮路 · 其余回响见本局记录',180,y+h-6,12,postMetal,'center',324)
+        } else {
+            waxEnvelope(99,y+17,162,85,false)
+            label('旧局未留完整选择记录',180,y+128,17,pale,'center',320,true)
+            label('保留原结局，不补画未记下的经历',180,y+155,13,postMetal,'center',320)
+        }
+        return true
     }
-    label(part==='result'?'八十岁 · 投递回执':'邮路 · 6 至 80 岁',24,41,12,'#654a37','center',132,true)
+    const cy=y+h*.60
+    line(33,cy,326,cy,postGold,2)
+    ;[6,18,35,60,80].forEach((age,i)=>{
+        const x=37+i*72
+        dot(x,cy,6,postGold)
+        label(age+'岁',x,cy+21,12,pale,'center',55,true)
+    })
+    c.save();c.translate(180,y+45);c.rotate(-.08)
+    waxEnvelope(-50,-30,100,60)
     c.restore()
+    label('五棒接力，写完同一个人的一生',180,y+h-30,16,pale,'center',320,true)
+    label('选择会留下回信，不只是改变数字',180,y+h-9,12,postMetal,'center',320)
     return true
 }
 function fresh() {
@@ -187,6 +216,7 @@ function glyph(kind, x, y, s, color) {
 function iconFor(text, fallback) {
     const t = String(text)
     if (/狗/.test(t)) return 'dog'
+    if (/钥匙/.test(t)) return 'key'
     if (/信|底片|相册|照片/.test(t)) return 'letter'
     if (/相机|摄影|影展|电影/.test(t)) return 'camera'
     if (/船|海|岛|灯塔|渡轮/.test(t)) return 'boat'
@@ -432,6 +462,7 @@ function passed(op) {
         const score='猜中 '+r.matches+'/'+r.opened+' · 守约 '+r.fulfilled+'/4'+(r.sent?' · 托付 '+r.followed+'/'+r.sent:'')
         floats.length=0
         burst(180,150,accent,26)
+        bursts.length=0 // 投递回执不被结算粒子遮住
         return finish(title2,(r.chapterTitle?r.chapterTitle+' · ':'')+'八十岁，最后一封信'+letter+'。\n'+recap+'\n'+score+'\n积蓄 '+r.a[0]+' · 亲情 '+r.a[1]+' · 梦想 '+r.a[2]+'。\n'+
             (trail.length?trail.length+' 组人生回响 · 打开本局记录回看':'')+'\n'+tip)
     }
@@ -463,10 +494,13 @@ function fundingCard(r,letter,offer,next,on,modern) {
     const {choice,axis,cash} = offer
     const target = next[1+choice]
     postPaper(12,101,336,150,'#263a36',6)
+    // 公开便笺展开可读；与下方带蜡封的预测信明确分区。
+    postPaper(18,130,324,51,pale,3)
+    poly([324,130,342,148,324,148],'#b8a185')
     filmStrip(r,r.step)
     label('你选了「'+copyOf(r)[1+letter.v]+'」 · 结算后积蓄 '+cash,180,116,14,ink,'center',320,true)
-    label('托付后选「'+target+'」，另加 '+statMeta[axis][0]+' 3',180,143,15,'#ffd166','center',320,true)
-    label('另选退回 1 积蓄 · 托付公开，预测保密',180,165,13,dim)
+    label('公开托付 · 选中另加 '+statMeta[axis][0]+' 3',32,143,13,'#735239','left',288,true)
+    label('「'+target+'」',32,164,16,paperInk,'left',288,true)
     const slip=on?'#e2ab76':'#e5d0a7'
     postPaper(18,184,324,44,cash<2?'#45554a':slip,4)
     dot(18,206,3,postDark);dot(342,206,3,postDark)
@@ -478,7 +512,7 @@ function fundingCard(r,letter,offer,next,on,modern) {
               198,206,16,paperInk,'center',264,true)
         hit(18,184,324,44,()=>{if(!busy)letter.fund=!letter.fund})
     }
-    label(S.solo?'开启后，AI 交棒时积蓄≥5 就会回赠':'封存或直接交棒才会结算',180,243,12,dim)
+    label(S.solo?'AI 积蓄≥5 可回赠 · 另选退 1':'公开便笺 · 另选退 1 · 提交才结算',180,243,12,dim)
     // 房间提供的 cash 已含本次选择、本金和履约。只预扣公开托付，
     // 直交启动金仅计入新版直交，封存的猜测要等下一席选择后才结算。
     const left=cash-(on?2:0)
@@ -492,14 +526,20 @@ function fundingCard(r,letter,offer,next,on,modern) {
 // 本机把常用交棒与可选玩法分开；选项只留在本席草稿，截止时刻沿用本棒。
 function quickHandoff(r,letter,offer,modern) {
     filmStrip(r,r.step)
-    postPaper(18,110,324,338,'#263a36',8)
-    label('第 '+(r.step+1)+' / 15 站 · 交给下一棒',180,137,14,dim)
-    waxEnvelope(120,170,120,78,false)
-    dot(180,220,8,oxblood)
-    heading('这站选好了',282)
-    label('「'+copyOf(r)[1+letter.v]+'」',180,322,18,pale,'center',294,true)
-    if (offer) label('直交后积蓄 '+(offer.cash+Number(modern))+(letter.fund?' · 不含托付':''),180,358,16,postGold)
-    label('本棒剩 '+remaining()+' 秒',180,403,14,remaining()<=10?'#ffae89':dim)
+    // 直交是一张写好就能寄的明信片；没有暗藏的预测，也不附加托付草稿。
+    postPaper(18,110,324,338,pale,8)
+    label('第 '+(r.step+1)+' / 15 站 · 交给下一棒',38,135,14,'#695240','left',268,true)
+    line(34,155,326,155,'#b79c74',1)
+    stamp(293,197,44,postMetal,iconFor(copyOf(r)[0]),paperInk)
+    label('待寄',293,231,12,'#6b5140','center',49,true)
+    label(ages[r.step]+' 岁',40,197,30,paperInk,'left',186,true)
+    label('我替他选了',40,237,16,'#695240','left',205)
+    wrap(copyOf(r)[1+letter.v],280,22).slice(0,2).forEach((t,i)=>
+        label(t,40,278+i*29,22,paperInk,'left',280,true))
+    line(34,329,326,329,'#b79c74',1)
+    if (offer) label('直交后积蓄 '+(offer.cash+Number(modern))+(letter.fund?' · 不含托付':''),40,358,16,'#6b4e2f','left',280,true)
+    label('下一段人生，留给下一位',40,387,14,'#695240','left',280)
+    label('本棒剩 '+remaining()+' 秒',40,419,14,remaining()<=10?'#a3392d':'#695240','left',280,true)
     postButton('返回修改选择',459,()=>{if(!busy)delete S.letter},70,220,false,40)
     postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v),18,324,true)
     postButton(letter.fund?'更多交棒选项 · 有托付草稿':'更多交棒选项 · 预测 / 托付',574,()=>{
@@ -523,6 +563,7 @@ function panel(r) {
     if(letter && (letter.round!==r.round||letter.step!==r.step||letter.seat!==r.i||r.owner!==r.i||!r.upcoming||!remaining()))delete S.letter
     const offer=S.letter && r.offers?.[letter.v]
     const modern=r.letterMode===2 && letter?.letterMode===2
+    if(S.letter)bursts.length=0
     if (S.letter && S.local && !S.room && !(letter.options??Boolean(letter.fund||letter.bot))) {
         floats.length=0
         quickHandoff(r,letter,offer,modern)
@@ -538,7 +579,7 @@ function panel(r) {
         const next=copyOf({q:r.upcoming})
         const fund=!!(offer && offer.cash>=2 && letter.fund)
         if (offer) fundingCard(r,letter,offer,next,fund,modern)
-        heading('猜猜下一位怎么选',317)
+        heading('猜猜下一位 · 密封预测',317)
         if (S.solo) {
             const bot=letter.bot || S.nextBot || 1
             for (const j of [1,2]) postButton((bot===j?'✓ ':'')+aiNames[j].slice(0,3),332,()=>{
@@ -550,8 +591,7 @@ function panel(r) {
         for(const j of [0,1]) {
             const y=405+j*55
             postPaper(18,y,324,46,j?'#e4d8ba':'#f0dcbc',6)
-            waxEnvelope(30,y+11,39,24,false)
-            dot(49.5,y+26,4,oxblood)
+            waxEnvelope(30,y+11,39,24,true)
             label('封存预测 · '+next[j+1],83,y+23,16,paperInk,'left',237,true)
             hit(18,y,324,46,()=>send('move',letter.v,j,fund))
         }
@@ -797,8 +837,13 @@ function enter() {
         return
     }
     const n=clamp(S.tableSize||seats,2,5)
-    postButton('－',306,()=>{S.tableSize=n===2?5:n-1},18,58)
-    postButton('＋',306,()=>{S.tableSize=n===5?2:n+1},284,58)
+    for(const [x,symbol,dir,enabled] of [[18,'－',-1,n>2],[284,'＋',1,n<5]]) {
+        if(enabled)postButton(symbol,306,()=>{S.tableSize=clamp(n+dir,2,5)},x,58)
+        else {
+            postPaper(x,306,58,46,'#344640',7)
+            label(symbol,x+29,329,16,'#718178','center',44,true)
+        }
+    }
     label('同机人数   '+n+' 人',180,329,17,'#ffd166','center',184,true)
     bigCard('单人接力 · 立即玩', '你选人生路，两个 AI 队友会自动接棒', 380, solo, 'star', accent, 0)
     bigCard('同机传递 · ' + n + ' 人', '15 站分 5 棒，优先没接过的人', 435, () => local(n), 'phone', '#ffd166', 1)
@@ -932,6 +977,9 @@ const ink = '#fff9ec',
     dim = '#b9c8d5',
     dark = themes[title][0],
     shade = themes[title][1]
+// Opt-in browser pilot: only text actually painted in the current visible layer is exported.
+let accessibleText = [], accessibleCapture = false
+const accessiblePilot = typeof keyboardScreen === 'function' && typeof wx.presentAccessibleFrame === 'function'
 let buttons = [],
     T = 0,
     popup = '',
@@ -983,13 +1031,14 @@ function poly(points, color) {
     c.fill()
 }
 
-function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false) {
+function label(str, x, y, size = 15, color = ink, align = 'center', max = 322, bold = false, accessibleLabel = str) {
     c.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
     c.fillStyle = color;
     c.textBaseline = 'middle';
     c.textAlign = align
     if (c.measureText(String(str)).width > max) c.font = (bold ? 'bold ' : '') + Math.floor(size * max / c.measureText(String(str)).width) + 'px sans-serif'
     c.fillText(String(str), x, y)
+    if (accessibleCapture && String(str).trim()) accessibleText.push(String(accessibleLabel))
 }
 
 function wrap(str, max = 300, size = 15) {
@@ -1011,21 +1060,22 @@ function paragraph(str, y, max = 300, size = 15) {
     wrap(str, max, size).forEach((l, i) => label(l, 180, y + i * (size + 8), size))
 }
 
-function hit(x, y, w, h, f) {
+function hit(x, y, w, h, f, name = '') {
     buttons.push({
         x,
         y,
         w,
         h,
-        f
+        f,
+        ...(accessiblePilot ? {name} : {})
     })
 }
 let pulse
 
-function btn(str, y, f, x = 18, w = 324, primary = false, h = 46) {
+function btn(str, y, f, x = 18, w = 324, primary = false, h = 46, accessibleName = str) {
     box(x, y, w, h, primary ? accent : shade, 14);
     label(str, x + w / 2, y + h / 2, 16, primary ? dark : ink, 'center', w - 14, true);
-    hit(x, y, w, h, f)
+    hit(x, y, w, h, f, accessibleName)
     if (pulse && pulse.x >= x && pulse.x <= x + w && pulse.y >= y && pulse.y <= y + h && Date.now() - pulse.t < 220) {
         c.globalAlpha = .16 * (1 - (Date.now() - pulse.t) / 220);
         box(x, y, w, h, ink, 14);
@@ -1486,6 +1536,7 @@ function shareText() {
 
 function render() {
     buttons = [];
+    accessibleText = []; accessibleCapture = accessiblePilot;
     // 个别玩法的小屏结局可选更大的字号，默认排版和按钮位置不变。
     const endLayout = S.active && S.end && typeof resultTextLayout === 'function' ? resultTextLayout() : undefined
     box(-ox / scale - 2, -oy / scale - 2, W / scale + 6, H / scale + 6, dark)
@@ -1518,11 +1569,12 @@ function render() {
         const inWebCollection = typeof location !== 'undefined' && /^#(?:[1-9]|10)$/.test(location.hash || '')
         if (inWebCollection) hit(14, 598, 332, 26, () => {
             location.hash = '#' + (WORLDS.findIndex(w => w[0] === nw[0]) + 1)
-        });
+        }, '另一个小世界：' + nw[0]);
         label((inWebCollection ? '› 另一个小世界' : '推荐下一款') + '：「' + nw[0] + '」· ' + nw[1], 180, 611, 12.5, accent, 'center', 330, true)
     } else play()
     if (popup) {
         buttons = [];
+        accessibleText = []; // Covered gameplay/evidence is not part of the active modal.
         box(0, 0, 360, 630, 'rgba(11,16,28,.94)');
         heading(popup, 54)
         if (popup === '菜单') choices([
@@ -1554,6 +1606,7 @@ function render() {
             label((page + 1) + ' / ' + Math.ceil(lines.length / 16), 180, 606, 13, dim)
         }
     }
+    accessibleCapture = false; // Decorative particles and transient floating numbers are not a second reading stream.
     drawBursts()
     drawFloats()
     if (savePending) {
@@ -1561,7 +1614,7 @@ function render() {
         box(14, 5, 251, 44, '#ffe1ba', 11)
         label('尚未保存 · 点此重试', 26, 18, 14, dark, 'left', 227, true)
         label('先留在本页，检查本机存储', 26, 36, 12, dark, 'left', 227)
-        hit(14, 5, 251, 44, save)
+        hit(14, 5, 251, 44, save, '尚未保存 · 点此重试')
     } else if (Date.now() < until) {
         // 临时占顶部标题栏，避开菜单和各款 y=57 起的观察/对话内容。
         box(14, 5, 251, 44, ink, 11)
@@ -1569,6 +1622,18 @@ function render() {
         const [first, ...more] = wrap(notice, 227, 14)
         label(first, 31, more.length ? 18 : 27, 14, dark, 'left', 226, true)
         if (more.length) label(more.join(''), 31, 36, 14, dark, 'left', 226, true)
+    }
+    if (accessiblePilot) {
+        const controls = buttons.filter(b => b.name).map(b => ({id:[b.x,b.y,b.w,b.h].join(':'), name:String(b.name)}))
+        wx.presentAccessibleFrame({screen:popup ? 'popup:'+popup+':'+page : !S.active ? 'home' : S.end ? 'result' : keyboardScreen(),
+            heading:popup || (!S.active ? title : S.end ? S.end[0] : '拍卖操作'),
+            texts:accessibleText, controls,
+            status:savePending ? '尚未保存，请留在本页，检查本机存储后重试。' : Date.now()<until ? notice : '',
+            activate:(id,name)=>{
+                if(paused)return
+                const b=buttons.find(b=>[b.x,b.y,b.w,b.h].join(':')===id&&String(b.name)===name)
+                if(b)activateButton(b,b.x+b.w/2,b.y+b.h/2)
+            }})
     }
 }
 let S
@@ -1597,19 +1662,13 @@ function xy(p) {
 wx.onTouchStart(e => {
     if (paused || !e.touches.length) return
     let [x, y] = xy(e.touches[0]), b = buttons.slice().reverse().find(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h)
-    if (b) {
-        pulse = {
-            x,
-            y,
-            t: Date.now()
-        };
-        drag = null;
-        sfx('click');
-        b.f(x, y);
-        save();
-        render()
-    }
+    if (b) activateButton(b,x,y)
 })
+// Native keyboard controls and touch share one activation/save/render path.
+function activateButton(b,x,y) {
+    pulse = {x,y,t:Date.now()}; drag=null; sfx('click');
+    b.f(x,y); save(); render()
+}
 wx.onTouchMove(e => {
     if (drag && e.touches.length) drag(...xy(e.touches[0]))
 })

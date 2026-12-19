@@ -41,6 +41,17 @@ canvas{position:fixed;inset:0;margin:auto;touch-action:none;user-select:none}
  padding:4px 9px;border-radius:8px;background:#080f1e;color:#e5ecf7;font-size:13px;line-height:1.4;pointer-events:none}
 @media(orientation:landscape) and (max-height:480px){#back:not([hidden]) + #rotate-tip{display:block}}
 #msg{position:fixed;bottom:15%;background:white;color:#111726;border-radius:16px;padding:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;z-index:3}
+#text-toggle{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:2;background:#203447;color:#fff9ee;padding:8px 14px}
+#game-text{max-width:680px;margin:64px auto 32px;padding:12px 20px 32px;line-height:1.6}
+#game-text h2{font-size:24px;margin:8px 0 16px}
+#game-text p{font-size:16px;color:#e5ecf7;margin:8px 0;overflow-wrap:anywhere}
+#game-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:24px}
+#game-actions button{background:#293f56;color:#fff9ee;padding:12px;min-height:48px;text-align:left}
+#game-status{color:#ffe3a5!important;min-height:1.6em}
+body.text-play canvas{visibility:hidden;pointer-events:none}
+body.text-play #rotate-tip{display:none}
+body.text-play::before{content:'';position:fixed;inset:0 0 auto;height:60px;background:#111726;border-bottom:1px solid #ffffff18;z-index:1}
+body.text-play #game-text :is(button,h2){scroll-margin:72px 0 24px}
 </style>
 <main>
  <header><h1>十个小世界</h1><p id="wall"></p></header>
@@ -157,9 +168,52 @@ back.addEventListener('click',e=>{
  e.preventDefault()
  if(canLeave()){approvedNavigation=true;location.hash=''}
 })
+// A separate, opt-in native view. It never overlays invisible hit targets on the touch canvas.
+let accessibleFrame, accessibleScreen='', textOpen=false, toggle, panel, textBody, actionBody, status, heading
+const focusByScreen=new Map(),actionNodes=new Map()
+function setText(el,text){if(el.textContent!==text)el.textContent=text}
+function presentAccessibleFrame(frame){
+ accessibleFrame=frame
+ if(!toggle){
+  toggle=document.createElement('button');toggle.id='text-toggle';toggle.textContent='文字操作';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','game-text')
+  panel=document.createElement('section');panel.id='game-text';panel.hidden=true;panel.setAttribute('aria-label',document.title+'文字操作')
+  heading=document.createElement('h2');heading.tabIndex=-1
+  textBody=document.createElement('div');textBody.id='game-reading'
+  actionBody=document.createElement('div');actionBody.id='game-actions';actionBody.setAttribute('role','group');actionBody.setAttribute('aria-label','当前可用操作')
+  status=document.createElement('p');status.id='game-status';status.setAttribute('role','status')
+  panel.append(heading,textBody,actionBody,status);document.body.append(toggle,panel)
+  cv.setAttribute('aria-hidden','true')
+  toggle.addEventListener('click',()=>{
+   textOpen=!textOpen;panel.hidden=!textOpen;document.body.classList.toggle('text-play',textOpen)
+   toggle.textContent=textOpen?'回到画面':'文字操作';toggle.setAttribute('aria-expanded',String(textOpen))
+   if(textOpen){heading.focus();scrollTo(0,0)}else{toggle.focus();scrollTo(0,0)}
+  })
+  actionBody.addEventListener('focusin',e=>{if(e.target.dataset.action)focusByScreen.set(accessibleScreen,e.target.dataset.action)})
+  actionBody.addEventListener('keydown',e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault()})
+ }
+ const changed=accessibleScreen!==frame.screen,inside=panel.contains(document.activeElement)
+ accessibleScreen=frame.screen
+ setText(heading,frame.heading)
+ // Only painted labels enter this view; no state, deck or answer objects cross the boundary.
+ const texts=frame.texts.filter(t=>!frame.controls.some(b=>b.name===t))
+ texts.forEach((text,i)=>{let p=textBody.children[i];if(!p){p=document.createElement('p');textBody.append(p)}setText(p,text)})
+ while(textBody.children.length>texts.length)textBody.lastElementChild.remove()
+ const desired=new Set(frame.controls.map(a=>a.id))
+ for(const[id,node]of actionNodes)if(!desired.has(id)){node.remove();actionNodes.delete(id)}
+ frame.controls.forEach((action,i)=>{
+  let node=actionNodes.get(action.id)
+  if(!node){node=document.createElement('button');node.dataset.action=action.id;node.addEventListener('click',()=>accessibleFrame.activate(node.dataset.action,node.textContent));actionNodes.set(action.id,node)}
+  setText(node,action.name)
+  if(actionBody.children[i]!==node)actionBody.insertBefore(node,actionBody.children[i]||null)
+ })
+ setText(status,frame.status)
+ if(textOpen&&inside&&(changed||!panel.contains(document.activeElement))){
+  const restore=actionNodes.get(focusByScreen.get(frame.screen));(restore||heading).focus()
+ }
+}
 let timer
 function info(text){msg.hidden=false;msg.textContent=text;clearTimeout(timer);timer=setTimeout(()=>msg.hidden=true,2400)}
-window.wx={createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio,safeArea:{bottom:height-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0)}}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
+window.wx={presentAccessibleFrame,createImage:()=>new Image(),sceneURL:images[i],createCanvas:()=>cv,getWindowInfo:()=>({windowWidth:width,windowHeight:height,pixelRatio:devicePixelRatio,safeArea:{bottom:height-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0)}}),getMenuButtonBoundingClientRect:()=>({bottom:Math.max(48,back.getBoundingClientRect().bottom)}),
 getStorageSync:k=>localStorage.getItem(k),setStorageSync:(k,v)=>localStorage.setItem(k,v),
 setSaveState:(pending,retry)=>{
  retrySave=retry

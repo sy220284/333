@@ -7,8 +7,13 @@ function verifyBrowser(entry, read, assert) {
         let reloads=0, context, frame, now=Date.now()
         function element(tag) {
             const listeners={}
-            const el={tag, style:{},children:[],hidden:false,
-                appendChild(node){this.children.push(node)}, remove(){this.removed=true},
+            const el={tag, style:{},children:[],hidden:false,dataset:{},
+                append(...items){for(const node of items)this.appendChild(node)},
+                appendChild(node){node.remove();this.children.push(node);node.parentNode=this},
+                insertBefore(node,before){node.remove();const i=this.children.indexOf(before);this.children.splice(i<0?this.children.length:i,0,node);node.parentNode=this},
+                remove(){if(this.parentNode){const a=this.parentNode.children;a.splice(a.indexOf(this),1);this.parentNode=null}this.removed=true},
+                contains(node){return this===node||this.children.some(n=>n.contains(node))},
+                get lastElementChild(){return this.children.at(-1)},
                 addEventListener(type,cb){listeners[type]=cb},
                 setAttribute(k,v){this[k]=String(v)},
                 fire(type,event){listeners[type]?.(event)},
@@ -18,6 +23,7 @@ function verifyBrowser(entry, read, assert) {
                     return {left:(context.innerWidth-parseFloat(this.style.width))/2,top:(context.innerHeight-parseFloat(this.style.height))/2}
                 }
             }
+            Object.defineProperty(el,'parentNode',{value:null,writable:true})
             if(tag==='canvas') {
                 let sc=1,offX=0,offY=0
                 const stack=[]

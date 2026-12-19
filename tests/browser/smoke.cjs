@@ -97,7 +97,14 @@ async function passPhone(page) {
     await tap(page, '开始五轮博弈')
     assert.equal((await saved(page)).state.scores.length, 8)
     await tap(page, '我是 1 号，查看任务')
-    await page.waitForFunction(() => [...probe.labels.keys()].some(t => t.startsWith('秘密任务 · ') && t.includes('「')))
+    // R15 separates the role, task headline and wrapped explanation into a physical ticket.
+    // Require the real private role and both task texts, not the retired decorative quote marks.
+    await page.waitForFunction(() => {
+        const role = (S.state.role || '').slice(0, 3)
+        const flavor = taskFlavor[role] || ['大桌专属', (S.state.role || '').split(' · ').pop()]
+        const painted = [...probe.labels.keys()].join('')
+        return probe.labels.has('秘密任务 · ' + role) && probe.labels.has(flavor[0]) && painted.includes(flavor[1])
+    })
     const option = (await saved(page)).state.q[1][0]
     await tap(page, option)
     const after = await saved(page)

@@ -140,7 +140,7 @@ function localSeats() {
     for(let i=0;i<2;i++)cap.tap(329,312)
     assert(cap.has('同机人数   5 人'))
     cap.tap(329,312);cap.tap(455)
-    assert.equal(cap.s.state.count,2,'新桌上限5人，继续增加应循环至2人')
+    assert.equal(cap.s.state.count,5,'新桌上限5人，继续增加应停在5人')
     console.log('通过：同机 3～8 人投票、2～5 人接力与改选下一棒')
 }
 localSeats()
