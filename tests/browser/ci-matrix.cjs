@@ -22,6 +22,7 @@ function catalog(){
  add('r16-landscape');split('r16-independent','BROWSER_WIDTH');
  split('r17-diarykeys','R17_WIDTHS');split('r17-familykeys','R17_WIDTHS');add('r17-reading');split('r17-independent','R17_WIDTHS');
  split('r18-godkeys','R18_WIDTHS');split('r18-townkeys','R18_WIDTHS');
+ split('r18-independent','R18_WIDTHS');add('r18-independent',{R18_CASES:'resilience',R18_ENTRIES:'index.html',R18_WIDTHS:'320'},'resilience');
  return rows;
 }
 function plan({profile='quick',shard,tasks}={}){
