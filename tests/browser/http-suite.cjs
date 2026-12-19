@@ -15,6 +15,7 @@ function transportAdapter(original,file){
  // The helpers are lexical-only transport adapters. All assertion expressions and timeouts stay intact.
  change(/require\((['"])node:url\1\)/g,"({...require('node:url'),pathToFileURL:p=>{const rel=path.relative(process.env.HTTP_SUITE_ROOT,p);if(rel.startsWith('..')||path.isAbsolute(rel))throw Error('HTTP fixture outside candidate: '+p);return new URL(rel.split(path.sep).map(encodeURIComponent).join('/'),process.env.HTTP_SUITE_ORIGIN)}})",'candidate files over HTTP');
  change(/offline:\s*true/g,'offline:false','allow loopback transport');
+ change(/process\.env\.CHROMIUM_PATH\s*\|\|\s*(['\"])\/tmp\/chromium\1/g,'process.env.CHROMIUM_PATH','use explicit browser or installed Playwright');
  change(/'file:\/\/'\+root\+'\/'\+entry/g,'new URL(entry,process.env.HTTP_SUITE_ORIGIN).href','literal entry URL over HTTP');
  if(!changes.some(c=>/over HTTP/.test(c.label))){
   if(original.includes('http.createServer('))changes.push({label:'suite owns loopback HTTP',count:1});
@@ -38,9 +39,9 @@ async function main(){
  const result={before,node:process.version,origin,suites:[]};let failed=false;
  try{for(const name of names){
   const file=path.join(root,'tests/browser',name+'.cjs'),original=fs.readFileSync(file,'utf8'),adapted=transportAdapter(original,file),dest=path.join(out,name+'.http.cjs');
-  fs.writeFileSync(dest,adapted.text);const fd=fs.openSync(path.join(out,name+'.log'),'w');console.log('RUN',name,new Date().toISOString());
+  fs.writeFileSync(dest,adapted.text);const started=Date.now();const fd=fs.openSync(path.join(out,name+'.log'),'w');console.log('RUN',name,new Date().toISOString());
   const code=await new Promise((resolve,reject)=>{const child=spawn(process.execPath,[dest],{cwd:root,stdio:['ignore',fd,fd],env:{...process.env,NODE_PATH:[path.join(root,'tests/browser/node_modules'),process.env.NODE_PATH].filter(Boolean).join(path.delimiter),HTTP_SUITE_ROOT:root,HTTP_SUITE_ORIGIN:origin,R12_ROOT:root,R13_GOD_MODES:process.env.R13_GOD_MODES||'success,failure,scarred'}});child.on('error',reject);child.on('exit',resolve)});fs.closeSync(fd);
-  const row={name,source:path.relative(root,file),sourceSha256:hash(original),adaptedSha256:hash(adapted.text),changes:adapted.changes,exit:code};result.suites.push(row);console.log(code===0?'PASS':'FAIL',name,'exit='+code);if(code!==0){failed=true;console.error(fs.readFileSync(path.join(out,name+'.log'),'utf8').split('\n').slice(-24).join('\n'))}
+  const row={name,source:path.relative(root,file),sourceSha256:hash(original),adaptedSha256:hash(adapted.text),changes:adapted.changes,exit:code,elapsedMs:Date.now()-started};result.suites.push(row);console.log(code===0?'PASS':'FAIL',name,'exit='+code);if(code!==0){failed=true;console.error(fs.readFileSync(path.join(out,name+'.log'),'utf8').split('\n').slice(-24).join('\n'))}
   assert.equal(hash(fs.readFileSync(file,'utf8')),row.sourceSha256,'Suite source changed during run');
  }}finally{await new Promise(resolve=>server.close(resolve));result.after={head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),status:git('status','--porcelain=v1')};result.unchanged=JSON.stringify(result.before)===JSON.stringify(result.after);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify(result,null,2));console.log('EVIDENCE',out);}
  assert(result.unchanged,'Candidate changed during suite');if(failed)process.exitCode=1;
