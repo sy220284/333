@@ -16,7 +16,12 @@
     "test:r16-evidence": "node r16-evidence.cjs",
     "test:r16-independent": "node r16-independent.cjs",
     "test:r16": "npm run test:r16-motion && npm run test:r16-evidence && npm run test:r16-landscape && npm run test:r16-independent",
-    "test:r16-landscape": "node r16-landscape.cjs"
+    "test:r16-landscape": "node r16-landscape.cjs",
+    "test:r17-diary": "node r17-diarykeys.cjs",
+    "test:r17-family": "node r17-familykeys.cjs",
+    "test:r17-reading": "node r17-reading.cjs",
+    "test:r17-independent": "node r17-independent.cjs",
+    "test:r17": "npm run test:r17-diary && npm run test:r17-family && npm run test:r17-reading && npm run test:r17-independent"
   },
   "devDependencies": {
     "playwright": "1.66.0"
