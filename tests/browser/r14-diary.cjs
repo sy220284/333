@@ -73,7 +73,7 @@ async function diaryAudit(b,w,entry){
  await shot(p,tag+'-swap6');
  const reread=await reload(p,'菜单');assert.deepEqual(reread.a,swapped.a);assert.deepEqual(reread.b,swapped.b);assert.deepEqual(reread.promise,swapped.promise);
  await tap(p,await matching(p,'已修好 ·'));await shot(p,tag+'-owner-after-swap');
- 
+
  await tap(p,'收好来信 · 返回日记');await pause(p);
  while((await saved(p)).i<7)await choose(p);
  await tap(p,await matching(p,'旧约待兑现 ·'));await shot(p,tag+'-ready');

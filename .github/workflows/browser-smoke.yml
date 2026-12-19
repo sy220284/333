@@ -23,6 +23,18 @@ jobs:
           - suite: smoke
             width: ''
             name: 双入口触控与续档
+          - suite: quick
+            shard: '1/2'
+            name: HTTP精选回归 · 320双入口
+          - suite: quick
+            shard: '2/2'
+            name: HTTP精选回归 · 390双入口
+          - suite: r18
+            width: '320'
+            name: R18独立验收 · 320双入口及满存恢复
+          - suite: r18
+            width: '390'
+            name: R18独立验收 · 390双入口
           - suite: r10-social
             width: ''
             name: R10公平交棒 · 双入口双尺寸
@@ -49,7 +61,23 @@ jobs:
         run: npm ci --ignore-scripts --no-fund --no-audit
       - name: 安装配套的 Chromium 无头浏览器
         run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
-      - name: 十款本地页面触屏回归
+      - name: 本机 HTTP 浏览器回归
         env:
-          R9_WIDTH: ${{ matrix.width }}
-        run: npm run test:${{ matrix.suite }}
+          SUITE: ${{ matrix.suite }}
+          WIDTH: ${{ matrix.width }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          case "$SUITE" in
+            smoke) npm run test:http -- smoke ;;
+            quick) npm run test:ci -- --shard "$SHARD" ;;
+            r18)
+              args=(--task "r18-independent-$WIDTH")
+              if [[ "$WIDTH" == '320' ]]; then
+                args+=(--task r18-independent-resilience)
+              fi
+              npm run test:ci:full -- "${args[@]}"
+              ;;
+            r9) npm run test:ci:full -- --task "r9-$WIDTH" ;;
+            r10-social) npm run test:ci:full -- --task r10-social ;;
+            *) echo "Unknown browser suite: $SUITE" >&2; exit 1 ;;
+          esac
