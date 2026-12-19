@@ -14,15 +14,19 @@ async function tap(p,text){const v=await reveal(p,text);await p.touchscreen.tap(
 async function open(p,base,entry,id){await p.goto(base+'/'+encodeURI(entry));await p.locator('main a[href="#'+id+'"]').tap();await p.waitForFunction(()=>painted.has(document.title))}
 async function live(p){return p.evaluate(()=>JSON.stringify(S))}
 async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.png')})}}
+async function resize(p,size){
+ await p.setViewportSize(size)
+ await p.waitForFunction(({width,height})=>{const landscape=width>height&&height<=480&&width>=480,w=landscape?Math.min(480,width-148):Math.min(width,480),h=landscape?Math.ceil(w*640/360)+8:height,c=document.querySelector('canvas');return c.width===w*devicePixelRatio&&c.height===h*devicePixelRatio&&document.body.classList.contains('landscape-play')===landscape},size)
+}
 async function focusViaTab(p,selector){for(let n=0;n<30;n++){if(await p.locator(selector).evaluate(e=>e===document.activeElement))return;await p.keyboard.press('Tab')}throw Error('Tab cannot reach '+selector)}
 async function scrollRoundTrip(p){
  const before=await live(p),saved=await p.evaluate(()=>localStorage.getItem(document.title+'@1')),origin=await p.evaluate(()=>performance.timeOrigin)
  await focusViaTab(p,'#view-scroll');await p.keyboard.press('End');await p.waitForFunction(()=>document.querySelector('#view-scroll').value==='100')
  const bottom=await p.locator('#game-viewport').evaluate(e=>e.scrollTop);assert(bottom>400)
- await p.setViewportSize({width:480,height:900});await p.waitForFunction(()=>!document.body.classList.contains('landscape-play'))
+ await resize(p,{width:480,height:900});await p.waitForFunction(()=>!document.body.classList.contains('landscape-play'))
  assert.equal(await p.evaluate(()=>document.activeElement.id),'back','focus must not remain in hidden landscape controls')
  assert.equal(await live(p),before);assert.equal(await p.evaluate(()=>localStorage.getItem(document.title+'@1')),saved)
- await p.setViewportSize({width:568,height:320});await p.waitForFunction(()=>document.body.classList.contains('landscape-play'))
+ await resize(p,{width:568,height:320});await p.waitForFunction(()=>document.body.classList.contains('landscape-play'))
  assert(Math.abs(await p.locator('#game-viewport').evaluate(e=>e.scrollTop)-bottom)<2,'landscape reading position must survive portrait round trip')
  assert.equal(await p.evaluate(()=>performance.timeOrigin),origin)
 }
@@ -31,7 +35,7 @@ async function matrix(browser,base,entry,results){
   const ctx=await browser.newContext({viewport:{width:480,height:900},isMobile:true,hasTouch:true,deviceScaleFactor:1});await ctx.addInitScript(observe);const p=await ctx.newPage();p.setDefaultTimeout(10000);const errors=[];p.on('pageerror',e=>errors.push(String(e)))
   await open(p,base,entry,id);await tap(p,homes[title]);await tap(p,'菜单');const before=await live(p),origin=await p.evaluate(()=>performance.timeOrigin)
   for(const size of [{width:568,height:320},{width:480,height:900},{width:1280,height:900}]){
-   await p.setViewportSize(size);await p.waitForFunction(()=>painted.has('继续游戏'));const g=await geometry(p);assert.equal(g.scrollWidth,g.innerWidth);if(size.height===320)assert(g.scale>=1)
+   await resize(p,size);await p.waitForFunction(({width,height})=>{const landscape=width>height&&height<=480&&width>=480,w=landscape?Math.min(480,width-148):Math.min(width,480),h=landscape?Math.ceil(w*640/360)+8:height,c=document.querySelector('canvas');return c.width===w*devicePixelRatio&&c.height===h*devicePixelRatio&&painted.has('继续游戏')},size);const g=await geometry(p);assert.equal(g.scrollWidth,g.innerWidth);if(size.height===320)assert(g.scale>=1)
    assert.equal(await live(p),before,'rotation must preserve the open menu and game state');await tap(p,'继续游戏');await tap(p,'菜单');assert.equal(await p.evaluate(()=>performance.timeOrigin),origin)
   }
   assert.deepEqual(errors,[]);await ctx.close();results.push({entry,id,title,matrix:'480 portrait → 568 landscape → 480 portrait → 1280 desktop; menu/resume/state retained'});console.log('MATRIX',entry,id)
@@ -47,8 +51,8 @@ async function deep(browser,base,entry,results){
  await p.locator('#text-toggle').tap();assert.equal(await p.locator('#landscape-nav').isVisible(),false);assert.equal(await p.locator('canvas').evaluate(e=>getComputedStyle(e).visibility),'hidden')
  const header=await p.locator('body').evaluate(e=>{const c=getComputedStyle(e,'::before');return{content:c.content,position:c.position,height:c.height,background:c.backgroundColor}});assert.deepEqual(header,{content:'""',position:'fixed',height:'60px',background:'rgb(17, 23, 38)'},'text-mode header stays opaque while reading scrolls')
  await p.getByRole('button',{name:'放弃这件',exact:true}).tap();assert.equal(await p.evaluate(()=>S.i),2)
- await p.setViewportSize({width:480,height:900});assert(await p.locator('body').evaluate(e=>e.classList.contains('text-play')))
- await p.setViewportSize({width:568,height:320});await p.locator('#text-toggle').tap();assert.equal(await p.locator('#landscape-nav').isVisible(),true)
+ await resize(p,{width:480,height:900});assert(await p.locator('body').evaluate(e=>e.classList.contains('text-play')))
+ await resize(p,{width:568,height:320});await p.locator('#text-toggle').tap();assert.equal(await p.locator('#landscape-nav').isVisible(),true)
  const old=await p.evaluate(()=>localStorage.getItem(document.title+'@1'));assert(await quota(p)>4e6);await tap(p,'放弃这件');assert(await p.evaluate(()=>savePending));assert.equal(await p.evaluate(()=>localStorage.getItem(document.title+'@1')),old)
  const retry=await p.locator('#landscape-save').boundingBox();assert(retry.height>=44&&retry.y>=0&&retry.y+retry.height<=320,'retry remains visible while the canvas is scrolled down')
  await shot(p,entry+'-pending-landscape');await p.evaluate(()=>localStorage.removeItem('__r16_quota'));await p.locator('#landscape-save').tap();assert.equal(await p.evaluate(()=>savePending),false);assert.equal(await p.evaluate(()=>localStorage.getItem(document.title+'@1')),await live(p));await p.locator('#back').tap()
@@ -60,7 +64,7 @@ async function deep(browser,base,entry,results){
  await tap(p,'我是 2 号，查看任务');assert.equal(await p.evaluate(()=>S.state.total),1);await p.locator('#back').tap()
  // A relay deadline remains absolute: scrolling and rotation cannot refill the minute.
  await p.locator('main a[href="#5"]').tap();await tap(p,homes['借我一分钟']);await tap(p,'同机传递 · 3 人');await tap(p,'接棒 · 开始一分钟')
- const due=await p.evaluate(()=>S.local.deadline),remaining=await p.evaluate(()=>S.local.deadline-Date.now());await p.locator('#view-bottom').tap();await p.setViewportSize({width:480,height:900});await p.waitForTimeout(1700);await p.setViewportSize({width:568,height:320})
+ const due=await p.evaluate(()=>S.local.deadline),remaining=await p.evaluate(()=>S.local.deadline-Date.now());await p.locator('#view-bottom').tap();await resize(p,{width:480,height:900});await p.waitForTimeout(1700);await resize(p,{width:568,height:320})
  assert.equal(await p.evaluate(()=>S.local.deadline),due);assert(await p.evaluate(()=>S.local.deadline-Date.now())<remaining-1500);await p.reload();await p.waitForFunction(()=>typeof S!=='undefined'&&S.cover);assert.equal(await p.evaluate(()=>S.local.deadline),due);await tap(p,'我是 1 号');assert.equal(await p.evaluate(()=>S.state.step),0)
  await p.waitForFunction(()=>[...painted].some(([t,v])=>v.ly===420&&v.lx>68&&v.lx<100));const first=await p.evaluate(()=>[...painted].find(([t,v])=>v.ly===420&&v.lx>68&&v.lx<100)?.[0]);assert(first);await tap(p,first);assert.equal(await p.evaluate(()=>S.state.step),1);await shot(p,entry+'-relay-landscape');await p.locator('#back').tap()
  // Independent slider gesture scrolls; canvas drawing gesture never pans or steals control.
@@ -73,12 +77,12 @@ async function deep(browser,base,entry,results){
  await slider(p,40);const inFlight=await p.context().newCDPSession(p)
  try{for(const[i,pt]of points.entries())await inFlight.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{x:pt.x+5,y:pt.y+3}]})
   await p.waitForFunction(old=>S.pts.length===8&&JSON.stringify(S.pts)!==old,original);const draft=await p.evaluate(()=>JSON.stringify(S.pts));assert.notEqual(draft,original)
-  await p.setViewportSize({width:480,height:900});await p.waitForFunction(()=>!document.body.classList.contains('landscape-play'))
+  await resize(p,{width:480,height:900});await p.waitForFunction(()=>!document.body.classList.contains('landscape-play'))
   await inFlight.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   assert.equal(await p.evaluate(()=>JSON.stringify(S.pts)),draft,'rotating mid-stroke must settle, not clear, the valid draft')
   assert.equal(await p.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem(document.title+'@1')).pts)),draft,'the settled stroke must be saved')
  }finally{await inFlight.detach()}
- await p.setViewportSize({width:568,height:320});await tap(p,'起跑！');assert(await p.evaluate(()=>S.race));await slider(p,40)
+ await resize(p,{width:568,height:320});await tap(p,'起跑！');assert(await p.evaluate(()=>S.race));await slider(p,40)
  const track=await p.evaluate(()=>{const r=cv.getBoundingClientRect(),q=c.getTransform().transformPoint({x:82,y:290});return{x:r.x+q.x*r.width/cv.width,y:r.y+q.y*r.height/cv.height}});await p.touchscreen.tap(track.x,track.y);await p.waitForFunction(()=>S.h>0);assert(await p.evaluate(()=>S.race));await shot(p,entry+'-draw-track-jump')
  assert.deepEqual(errors,[]);results.push({entry,deep:'auction/text/quota retry; party private cover; relay absolute clock/reload/choice; drawing and slider independent; direct track jump'});console.log('DEEP',entry);await ctx.close()
 }

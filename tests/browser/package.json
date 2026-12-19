@@ -15,7 +15,8 @@
     "test:r16-motion": "node r16-motion.cjs",
     "test:r16-evidence": "node r16-evidence.cjs",
     "test:r16-independent": "node r16-independent.cjs",
-    "test:r16": "npm run test:r16-motion && npm run test:r16-evidence && npm run test:r16-independent"
+    "test:r16": "npm run test:r16-motion && npm run test:r16-evidence && npm run test:r16-landscape && npm run test:r16-independent",
+    "test:r16-landscape": "node r16-landscape.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.0"
