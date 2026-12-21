@@ -4,7 +4,10 @@ const accent = '#f9d262',
     help = '在画布里连画一笔，足够大的轮廓会睁开眼睛。宽身在平地更快，底部有更多分散足点的造型适合海岸起伏，高个子更容易跨过高栏。重心越稳，速度越快。\n比赛中轻触跳跃，空中可以再点一次二段跳，每段限两次，接近地面或飞得太高时不可用。上挑或平收能滑翔抬高，过栏后下压收笔的选手能俯冲抢距离。空中点下方尾招，与二段跳共用两次机会。撞红栏会减速。成功越过第 2、4 栏能接到顺风。点借风冲刺抢时间，不点则留作护盾，下次撞栏不后退、减速缩短。护盾最多一层。\n赛前可点右上角策略：轻装保留两次空中机会；护符用掉一次机会，换开局一层护盾。每次起跑重新补给，已经在跑的比赛不受配装影响。策略页还可选择变奏赛道：六种栏位节奏，本局三段、重试和续玩固定；它单独结算，不写标准最佳，也不分享标准配速。好友挑战固定使用标准赛道。\n画好可直接起跑，也可进试跑对照，看看原稿和拉高／拉宽版的落点与滞空。试跑不写成绩。画好就可发起挑战；用同一只怪兽赢下三段后，好友将按你本局真实配速竞速。换选手会重开三段。'
 
 function fresh() {
+    delete fx.pen
     return {
+        standardBest: loadBest(),
+        bestPending: !!S?.bestPending,
         pts: [],
         stage: 0,
         x: 0,
@@ -173,8 +176,26 @@ function pet(x, y, z, col) {
     c.restore()
 }
 function bestKey(){return title+'@best'}
-function loadBest(){try{return JSON.parse(wx.getStorageSync(bestKey())||'[]')}catch(e){return[]}}
-function saveBest(){if(variableCourse())return loadBest();let b=loadBest();S.best.forEach((v,i)=>{if(v&&(!b[i]||v<b[i]))b[i]=v});try{wx.setStorageSync(bestKey(),JSON.stringify(b))}catch(e){}return b}
+// 独立纪录写满时，标准最佳仍随正常进度保存；重画和重开不丢这一份。
+function mergeBest(...lists) {
+    const out=[]
+    for(const list of lists) if(Array.isArray(list)) list.slice(0,3).forEach((v,i)=>{
+        if(Number.isFinite(v)&&v>0&&(!out[i]||v<out[i]))out[i]=v
+    })
+    return out
+}
+function loadBest(){
+    let disk=[]
+    try{disk=JSON.parse(wx.getStorageSync(bestKey())||'[]')}catch(e){}
+    return mergeBest(disk,S?.standardBest, S && !variableCourse()?S.best:[])
+}
+function saveBest(retry=false){
+    const b=loadBest()
+    S.standardBest=b
+    if(variableCourse()&&!retry)return b
+    try{wx.setStorageSync(bestKey(),JSON.stringify(b));S.bestPending=false}catch(e){S.bestPending=true}
+    return b
+}
 // 以固定长度的整数坐标传递整条轮廓，限制分享参数长度。
 function encodePts(){
     const n=Math.min(60,S.pts.length)
@@ -241,6 +262,7 @@ function sketchHint(points) {
     return Math.max(...xs) - Math.min(...xs) < 14 ? '向左或向右，把轮廓画宽些' : '向上或向下，把轮廓画高些'
 }
 function redrawPet() {
+    S.standardBest=loadBest()
     useSketch([])
     S.stage = 0;
     S.best = [];
@@ -608,7 +630,7 @@ function raceReviewPage() {
     label(first?'下一次：留意起跳提示，空中还可再跳。':'保持这张画，再试一段新的节奏。',180,536,12,'#5b655d','center',300)
     box(26,550,308,31,'#ddd4b9',5)
     label('查看文字流水 ›',180,565,13,'#304957','center',270,true)
-    hit(26,548,308,35,()=>openPage('本局记录'))
+    hit(26,548,308,35,()=>openPage('本局记录'),'查看本局记录')
     btn('回到画板',588,()=>{delete fx.raceReview},26,308,true,41)
 }
 
@@ -731,7 +753,7 @@ function prepPage() {
         label((selected?'✓ ':'')+name,37,y+29,20,selected?'#a5f0d2':ink,'left',288,true)
         label(stock,37,y+62,16,accent,'left',286,true)
         label(note,37,y+94,13.5,ink,'left',286)
-        hit(18,y,324,121,()=>{S.prep=key})
+        hit(18,y,324,121,()=>{S.prep=key},name)
     })
     const varied=variableCourse(), locked=S.rival || S.stage || S.best?.length
     box(18,431,324,123,'#283b4a',10)
@@ -743,11 +765,56 @@ function prepPage() {
         const x=41+hurdle(i)/1020*278
         line(x,538,x,538-fence(i)*.55,i===1||i===3?'#8addc9':'#f5c884',3)
     }
-    if(!locked)hit(18,431,324,123,toggleCourse)
+    if(!locked)hit(18,431,324,123,toggleCourse,'切换标准或变奏赛道')
     btn('回到画板',577,()=>{delete S.prepOpen},18,324,true,51)
 }
 
+// 连续一笔由玩家逐点决定；不生成模板、不修改形状计算或比赛规则。
+function keyboardScreen(){
+    return fx.pen?'draw:pen':S.race?'draw:race':S.redrawPrompt?'draw:redraw':
+        fx.raceReview?'draw:receipt':S.prepOpen?'draw:prep':S.practiceOpen?'draw:practice':'draw:board'
+}
+function keyboardHeading(){return fx.pen?'逐点画笔':S.race?'怪兽竞速':'选手手帐'}
+function openPen(){
+    if(S.stage)return askRedraw()
+    fx.pen={x:180,y:250,step:18,down:false,points:[]}
+}
+function movePen(dx,dy){
+    const p=fx.pen;if(!p)return
+    p.x=clamp(p.x+dx*p.step,21,339);p.y=clamp(p.y+dy*p.step,114,426)
+    const prev=p.points[p.points.length-1]
+    if(p.down&&p.points.length<600&&Math.hypot(p.x-prev[0],p.y-prev[1])>3)p.points.push([p.x,p.y])
+}
+function penPage(){
+    const p=fx.pen
+    heading('逐点画笔',80)
+    label('落笔后移动，连出你的轮廓；方向和步长由你定',180,109,13,dim,'center',325)
+    box(18,128,324,202,'#f5e7c8',10)
+    const xy=(x,y)=>[180+(x-180)*160/312,138+(y-114)*160/312]
+    for(let i=1;i<p.points.length;i++)line(...xy(...p.points[i-1]),...xy(...p.points[i]),'#304957',3)
+    const [x,y]=xy(p.x,p.y);dot(x,y,5,p.down?'#b63e20':'#14705e');line(x-9,y,x+9,y,'#514246');line(x,y-9,x,y+9,'#514246')
+    const m=shape(p.points)
+    label(m?'宽 '+Math.round(m.w)+' · 高 '+Math.round(m.h)+' · 足点 '+m.feet+' · '+(m.tail==='dive'?'俯冲收笔':'滑翔收笔'):'连出至少六个点，让轮廓既有宽度也有高度',180,315,12,'#514246','center',310)
+    label('笔尖 '+p.x+'，'+p.y+' · '+(p.down?'正在落笔':'提笔移动')+' · '+p.points.length+' 个点',180,350,14,ink,'center',326)
+    const dirs=[[-1,-1,'左上'],[0,-1,'上'],[1,-1,'右上'],[-1,0,'左'],[0,0,''],[1,0,'右'],[-1,1,'左下'],[0,1,'下'],[1,1,'右下']]
+    const capture=accessibleCapture;accessibleCapture=false
+    dirs.forEach(([dx,dy,n],i)=>{
+        const x=18+i%3*110,y=372+Math.floor(i/3)*49
+        if(n)btn('向'+n,y,()=>movePen(dx,dy),x,104,false,44,'笔尖向'+n)
+        else btn(p.down?'提笔':'落笔',y,()=>{p.down=!p.down;if(p.down)p.points=[[p.x,p.y]]},x,104,true,44)
+    })
+    btn(p.step===18?'步长：18':'步长：6',523,()=>{p.step=p.step===18?6:18},18,104,false,43)
+    btn('采用这一笔',523,()=>{
+        if(!shape(p.points))return toast('至少六个点，轮廓要有宽度和高度')
+        useSketch(p.points.map(q=>q.slice()));delete fx.pen
+    },128,214,true,43)
+    accessibleCapture=capture
+    label(p.down&&p.points.length>=600?'已达 600 点 · 可采用或重画':'提笔后再次落笔会另起一笔；原选手采用前不变',180,583,12,dim,'center',324)
+    btn('放弃这一笔',598,()=>{delete fx.pen},18,324,false,40)
+}
+
 function play() {
+    if(fx.pen && !S.race)return penPage()
     if(fx.raceReview && !S.race) return raceReviewPage()
     if(S.prepOpen && !S.race) return prepPage()
     if(S.practiceOpen) return practicePage()
@@ -760,7 +827,7 @@ function play() {
         box(224,62,111,35,shade,6)
         label((S.prep==='guard'?'护符起跑':'轻装起跑')+' ›',279,74,13,accent,'center',104,true)
         label('赛段 '+(S.stage+1)+' / 3 · 策略',279,89,11.5,ink,'center',104)
-        hit(224,62,111,35,()=>{S.prepOpen=true})
+        hit(224,62,111,35,()=>{S.prepOpen=true},'赛前策略')
     } else label('赛段 '+(S.stage+1)+' / 3',324,75,13,ink,'right',90,true)
     if (S.redrawPrompt) {
         illustration();
@@ -834,6 +901,9 @@ function play() {
             box(28, 122, 138, 24, shade, 12)
             label('它叫「' + petName(m) + '」', 97, 134, 12.5, accent, 'center', 130, true)
         }
+        if(S.bestPending){
+            btn('独立纪录待同步 · 点此重试',151,()=>{saveBest(true);toast(S.bestPending?'独立纪录仍未写入，请保留本机进度':'独立纪录已保存')},28,304,false,32)
+        }
         let bb = loadBest()
         if (bb.length) label('标准最佳 ' + bb.map(v => v ? v.toFixed(2) + 's' : '-').join(' / '), 334, 134, 11, '#8a6d3b', 'right', 150, true)
         // 胜负结算横幅（赛后回到画布时播放）
@@ -854,6 +924,7 @@ function play() {
         gauge(288, 462, fx.gauge[2], '平衡' + (m ? ' ' + Math.round(m.balance * 100) + '%' : ''), '#79ccca')
         btn(S.retry ? '再战一次' : '起跑！', 500, start, 18, 158, !!m)
         btn('擦掉重画', 500, askRedraw, 184, 158)
+        btn('逐点画笔',383,openPen,222,110,false,40)
         const raceNote = S.retry && S.lastRace && !S.lastRace.won
             ? (S.lastRace.collisions ? '撞栏 ' + S.lastRace.collisions + ' 次 · 跟着起跳提示再试' :
                 '无碰撞，落后 ' + S.lastRace.left + ' 米 · ' + ['试试宽身提速','试试多足点','可用集星冲刺'][S.stage])
@@ -866,13 +937,15 @@ function play() {
             const result = r.won ? '胜出' : '差 ' + r.left + ' 米';
             label(lanes[r.stage]+' · '+result+' · 撞栏 '+r.collisions+' 次',29,565,13,ink,'left',185,true)
             label('查看上段回执 ›',330,565,13,accent,'right',116,true)
-            hit(18,548,324,35,()=>{fx.raceReview=true;bursts=[];floats=[]})
+            hit(18,548,324,35,()=>{fx.raceReview=true;bursts=[];floats=[]},'查看上段回执')
         } else label(drawing || raceNote || (anim('settle', 6000) < 1 && fx.resultText ? fx.resultText : trick || drawComment(m)), 180, 565, 13.5, accent, 'center', 334)
         label(S.rival?'好友挑战 · 对手配速 '+Math.round(rivalSpeed())+' 米/秒':S.rally?'已获 '+(S.totalStars||0)+' 星 · 目标十星，三颗触发冲刺':trackTips[S.stage] + ' · 空中可二段跳', 180, 586, 12, dim)
         btn('试跑对照',596,practiceOpen,18,146,false,43);
         btn('分享怪兽挑战好友',596,sharePet,178,164,false,43);
         return
     }
+    // 动态刻度不逐帧刷文字区，只保留与画面相同的起跳提示和按需赛况。
+    accessibleCapture=false
     // —— 竞速：视差背景 / 观众席 / 路障 / 终点彩带 ——
     // 旧档在赛道中恢复时保留原来的配速和跳力，只补算收笔。
     if (!S.m.tail) S.m.tail = tailMove(S.pts, Math.max(S.m.w, S.m.h))
@@ -1035,7 +1108,7 @@ function play() {
         285, 529, 16, offered ? dark : ink, 'center', 105, true)
     if (offered) {
         bar(240, 548, 91, 8, S.windWindow / windDuration, '#075653')
-        hit(229, 506, 113, 64, catchWind)
+        hit(229, 506, 113, 64, catchWind,'借风冲刺')
     } else {
         const note = S.windDash ? '速度 +22' : S.windGuard ? '自动挡后退' :
             S.passed < 4 ? '第 ' + (S.passed < 2 ? 2 : 4) + ' 栏可得' : '本段已过'
@@ -1047,12 +1120,15 @@ function play() {
         S.slow ? '减速中' : ready ? '与二段跳共用 × ' + S.double : '起跳后可用 × ' + S.double
     box(18, 579, 324, 45, ready ? (S.m.tail === 'dive' ? '#ffad84' : '#79e9df') : shade, 14)
     label(trick + ' · ' + hint, 180, 601, 14, ready ? dark : dim, 'center', 308, true)
-    if (ready) hit(18, 579, 324, 45, useTail)
+    if (ready) hit(18, 579, 324, 45, useTail,trick)
     // 路障临近时按钮上方弹跳箭头提示起跳时机
+    accessibleCapture=true
     const cue = jumpCue().kind;
     if (cue === 'jump') label('⬆ 现在跳！', 180, 493, 14, '#ffbf79', 'center', 170, true);
     if (cue === 'wait') label('准备，等栏杆再近一点', 180, 493, 12, ink, 'center', 200, true);
     if (cue === 'late') label('距离太近 · 留意下一栏', 180, 493, 12, dim, 'center', 200);
+    if(cue==='none')label(S.h?'正在空中':'跑向下一栏',180,493,12,dim,'center',200)
+    btn('读赛况',63,()=>toast('已过 '+S.passed+'/5 栏 · '+Math.floor(S.x)+'/1020 米 · '+S.time.toFixed(1)+' 秒 · '+lead+' · 空中技巧 '+S.double+' · '+(S.windGuard?'有护盾':'无护盾')+(S.windWindow?' · 可借风冲刺，不点留盾':'')),236,101,false,33)
 }
 
 

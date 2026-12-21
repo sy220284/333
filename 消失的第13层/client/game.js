@@ -116,11 +116,12 @@ function loreAlbum(){
 }
 
 
-function exhibitHits(f) {
+function exhibitHits(f, verb) {
     places.forEach(([x, y, w, h], i) => {
         // 摆锤摆到面盘下方，整个挂钟都能响应触摸。
         const bottom = !S.gallery && i === 0 ? 30*(S.arrangement===1?alternateSites[0][0][2]:1) : 0
-        hit(x - w, y - h, w * 2, h * 2 + bottom, () => f(i))
+        hit(x - w, y - h, w * 2, h * 2 + bottom, () => f(i),
+            verb ? verb+' '+exhibits[S.gallery||0][i]+' · '+visibleFacet(i,S.view?-1:S.bad,S.twin&&!S.view?S.second:-1) : '')
     })
 }
 
@@ -249,6 +250,30 @@ function clueText(g, id) {
     if (id < 0) return details[g][0]
     const pair = facets[g][id], before = inverted(g, id) ? 1 : 0
     return details[g][id + 1] + ' · ' + pair[before] + ' → ' + pair[1-before]
+}
+
+// 描述与 drawPlate 使用相同的二值外观，仅读当前取景；不生成差异/答案提示。
+// 八件展品顺序固定，改变后不重排或标注；原图只能在原图层读取。
+function visibleFacet(id, b, other) {
+    const g=S.gallery||0, shown=inverted(g,id)!==(b===id||other===id)
+    return details[g][id+1]+' · '+facets[g][id][shown?1:0]
+}
+function keyboardScreen() {
+    return 'floor:'+S.i+':'+(S.loreOpen?'lore':S.patrol&&S.permit&&!S.permit.accepted?'permit':
+        S.review?(S.review.baseline?'review-original':'review-scene'):doorLeft()?'lift':
+        S.bad===-2?'verdict':S.view?'original':'scene')
+}
+function keyboardHeading() {
+    if(S.loreOpen)return '第13层 · 传说图册'
+    if(S.patrol&&S.permit&&!S.permit.accepted)return '第 '+(S.i+1)+' 站 · 交接单'
+    if(S.review)return '第 '+S.i+' 站 · 复盘'+(S.review.baseline?'原图':'现场')
+    if(doorLeft())return '电梯运行中 · 等门打开再观察'
+    if(S.bad===-2)return '第 '+S.i+' 站 · 核验'
+    return ['十二楼','海底馆','观星台'][S.gallery||0]+' · '+(S.view?'记忆底片':'第 '+(S.i+1)+' 站现场')
+}
+function readPatrolClock() {
+    const left=S.deadline?Math.ceil(Math.max(0,clockLive?S.deadline-Date.now()-doorLeft():S.clockLeft||0)/1000):0
+    toast('灯油 '+S.hp+'/3 · '+(S.deadline?'剩余 '+left+' 秒':'本站不计时')+' · 回看 '+peekLeft()+' 次')
 }
 
 // 每馆四站：轮廓对 → 两次一大一小 → 细节对。相邻站不重复，避免背同一个位置。
@@ -503,11 +528,15 @@ function gallery(changed){
     }
 }
 function room(b, other = S.twin && !S.view && b >= 0 ? S.second : -1, still = false) {
+    // 原图/现场事实由同一外观掩码的展品描述承载，钟面数字与图案不重复读出。
+    const capture=typeof accessibleCapture==='boolean'&&accessibleCapture
+    if(capture)accessibleCapture=false
     // 木地板透视线与海底光束均收在同一裁幅内。
     c.save()
     c.beginPath(); c.rect(15,65,330,422); c.clip()
     drawPlate(b,other,still)
     c.restore()
+    if(capture)accessibleCapture=true
 }
 function drawPlate(b,other,still) {
     const phase = 0 // 观察图恒定：时间只影响外部计时条，不让证物自行摇摆。
@@ -737,7 +766,7 @@ function hud() {
         box(112 + i * 22, 513, 13, 8, '#6e4525', 3) // 油盏
         flame(118.5 + i * 22, 513, .72, i < S.hp, i)
     }
-    label('灯油', 190, 508, 13, dim)
+    label('灯油'+S.hp, 190, 508, 12, dim)
     c.save(); c.beginPath(); c.ellipse(226, 508, 10, 6, 0, 0, Math.PI * 2)
     c.strokeStyle = accent; c.lineWidth = 1.8; c.stroke(); c.restore()
     dot(226, 508, 2.8, accent)
@@ -1051,11 +1080,12 @@ function play() {
         label(S.i % 2 ? '再过一站，拾取下一片传说' : legend[S.i / 2 - 1], 180, 594, 12, dim)
         return
     }
+    // 门帘遮住的数字不进入文字面板；门打开前也不注册展品命中区。
     room(S.view ? -1 : S.bad)
     monitor(opening ? '电梯运行中' : S.view ? '原图 · 记忆底片' : '现场 · 第 ' + (S.i+1) + ' 站')
     const study = S.view && !opening ? fx.studyIndex : undefined;
     if (S.view) { // 原图取景框
-        if (!opening) exhibitHits(i => { fx.studyIndex = i })
+        if (!opening) exhibitHits(i => { fx.studyIndex = i }, '观察')
         if (study !== undefined) {
             const [x, y, w, h] = places[study];
             ring(x, y, Math.min(w, h) + 5, accent, 2.2);
@@ -1065,9 +1095,12 @@ function play() {
         const [x, y] = places[S.first], fp = vAnim('found', 600)
         ring(x, y, 17 + Math.sin(T * 6) * 2.4, accent, 3)
         ring(x, y, 17 + fp * 22, accent, 2, .5 * (1 - fp))
-        dot(x, y, 11, accent); label('✓', x, y, 15, dark, 'center', 20, true)
+        dot(x, y, 11, accent); label('✓', x, y, 15, dark, 'center', 20, true, '已找到 '+exhibits[S.gallery||0][S.first]+' · 还差一处')
     }
+    const liftCapture=accessibleCapture
+    accessibleCapture=false
     liftOverlay()
+    accessibleCapture=liftCapture
     hud()
     const left = S.deadline ? (clockLive ? Math.max(0, S.deadline - Date.now() - doorLeft()) : S.clockLeft || 0) : 0;
     const remain = Math.ceil(left / 1000);
@@ -1084,7 +1117,7 @@ function play() {
         else { S.view = false; openDoor('door', 560); if (S.deadline) S.deadline += 560; }
     }, 18, 324, true)
     else {
-        exhibitHits(guess)
+        exhibitHits(guess, '指认')
         row([
             [S.twin ? (S.first >= 0 ? '已找到 1/2 · 还差一处' : '双异常 · 0/2') : '一切如常', () => S.twin ? toast('两处变化都要亲手点出来') : guess(-1)],
             [peekLeft() ? '回看原图' : '回看已关闭', () => {
@@ -1097,13 +1130,22 @@ function play() {
             }]
         ], 533)
     }
+    if(!opening){
+        label('点灯油栏报时',180,585,12,dim)
+        hit(15,491,330,34,readPatrolClock,'查看剩余时间与灯油')
+    }
     if (!S.view && !opening && vAnim('noPeek',1300)<1)
         return label(S.i>=8?'第 9 站起关闭回看':'本阶段回看已用完',180,604,14,accent)
-    label(S.view
-        ? (study !== undefined ? '记住：' + details[S.gallery || 0][study + 1] : (S.arriving ? '每站 '+(limitMs()/1000)+' 秒 · 回看 '+peekLeft()+' 次' : '点物件查看观察重点')) + (remain ? ' · 剩余 ' + remain + ' 秒' : '')
+    const footer=S.view
+        ? (study !== undefined ? '记住：' + visibleFacet(study,-1,-1) : (S.arriving ? '每站 '+(limitMs()/1000)+' 秒 · 回看 '+peekLeft()+' 次' : '点物件查看观察重点'))
         : (S.patrol && S.permit ? '已批准 '+exhibits[S.gallery||0][S.permit.id]+' → '+S.permit.to+'；其余仍按底片' : !S.i && !S.twin && !S.daily && !opening ? '点变了的物件；没变化就选「一切如常」' :
-            S.twin ? ['先看轮廓，两处都醒目','一处醒目，一处藏在细节里','再找一大一小两处变化','两处都藏在细节里了'][S.i%4] : mood[Math.min(11, S.i)]) + (remain && !opening ? '（' + remain + ' 秒）' : ''),
-        180, 604, S.view && !opening ? 15 : 13.5, remain && remain <= 5 ? '#ff8a7a' : S.view && !opening ? ink : dim)
+            S.twin ? ['先看轮廓，两处都醒目','一处醒目，一处藏在细节里','再找一大一小两处变化','两处都藏在细节里了'][S.i%4] : mood[Math.min(11, S.i)])
+    const footerCapture=accessibleCapture
+    accessibleCapture=false
+    label(footer+(remain&&!opening?' · 剩余 '+remain+' 秒':''),180,604,S.view&&!opening?15:13.5,remain&&remain<=5?'#ff8a7a':S.view&&!opening?ink:dim)
+    accessibleCapture=footerCapture
+    if(footerCapture&&!opening)accessibleText.push(footer)
+
 }
 
 // 只调整窄屏已结算的文字，不参与观察时限、回看预算或异常判定。

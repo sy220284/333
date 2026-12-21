@@ -1,0 +1,297 @@
+[
+  {
+    "mode": "先记住这间展厅",
+    "checkpoint": "initial",
+    "storage": {
+      "消失的第13层@1": "{\"i\":0,\"hp\":3,\"baseMasks\":[130,69,114],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":false,\"streak\":0,\"bestStreak\":0,\"correct\":0,\"bonus\":0,\"deadline\":0,\"dailyBest\":null,\"last\":\"记住八件陈设的位置与颜色\",\"history\":[],\"clears\":0,\"album\":[],\"record\":[],\"active\":true,\"paused\":false}"
+    },
+    "expected": {
+      "hash": "9a62544cad11e882ab76bf31ab59fb04ec6b9339c1a404c511cd78fdb74be438",
+      "steps": 24
+    }
+  },
+  {
+    "mode": "先记住这间展厅",
+    "checkpoint": "gallery-4",
+    "storage": {
+      "消失的第13层@1": "{\"i\":4,\"hp\":3,\"baseMasks\":[130,69,114],\"bad\":5,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":4,\"bestStreak\":4,\"correct\":4,\"bonus\":50,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第4站 正确 · 行李箱变了——行李箱 · 青色无菱纹 → 金色菱纹\",\"第3站 正确 · 房间如常——房间如常\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\"],\"clears\":0,\"album\":[],\"record\":[],\"active\":true,\"paused\":false,\"arriving\":true,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":5,\"wait\":1800000015400,\"gallery\":1,\"first\":-1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "573734656348ee7ff40fb6786db91a214ae34b716ddf5534d4ff45c42cf3fc40",
+      "steps": 16
+    }
+  },
+  {
+    "mode": "先记住这间展厅",
+    "checkpoint": "timed-5",
+    "storage": {
+      "消失的第13层@1": "{\"i\":5,\"hp\":3,\"baseMasks\":[130,69,114],\"bad\":6,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":5,\"bestStreak\":5,\"correct\":5,\"bonus\":50,\"deadline\":1800000041880,\"dailyBest\":null,\"last\":\"正确 · 房间如常——深海静悄悄\",\"history\":[\"第5站 正确 · 房间如常——深海静悄悄\",\"第4站 正确 · 行李箱变了——行李箱 · 青色无菱纹 → 金色菱纹\",\"第3站 正确 · 房间如常——房间如常\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\"],\"clears\":0,\"album\":[],\"record\":[],\"active\":true,\"paused\":false,\"arriving\":false,\"doorUntil\":1800000021880,\"clockLeft\":19880,\"reveal\":-1,\"wait\":1800000019800,\"gallery\":1,\"first\":-1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "db73e0222a6fe09db89c217029319b97c3ae098d62c549d37df68dcec8a71056",
+      "steps": 13
+    }
+  },
+  {
+    "mode": "先记住这间展厅",
+    "checkpoint": "gallery-8",
+    "storage": {
+      "消失的第13层@1": "{\"i\":8,\"hp\":3,\"baseMasks\":[130,69,114],\"bad\":5,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":8,\"bestStreak\":8,\"correct\":8,\"bonus\":100,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第8站 正确 · 宝箱变了——宝箱锁扣 · 居中 → 偏右\",\"第7站 正确 · 舷窗变了——舷窗横梁 · 竖向 → 横向\",\"第6站 正确 · 贝壳变了——贝壳 · 四枚 → 五枚\",\"第5站 正确 · 房间如常——深海静悄悄\",\"第4站 正确 · 行李箱变了——行李箱 · 青色无菱纹 → 金色菱纹\",\"第3站 正确 · 房间如常——房间如常\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\"],\"clears\":0,\"album\":[],\"record\":[],\"active\":true,\"paused\":false,\"arriving\":true,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":5,\"wait\":1800000029700,\"gallery\":2,\"first\":-1}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "6213c0e8c7ad6482d524bea663305e119f9597ce25c8f10889978b582ca43f50",
+      "steps": 8
+    }
+  },
+  {
+    "mode": "先记住这间展厅",
+    "checkpoint": "timed-9",
+    "storage": {
+      "消失的第13层@1": "{\"i\":9,\"hp\":3,\"baseMasks\":[130,69,114],\"bad\":0,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":9,\"bestStreak\":9,\"correct\":9,\"bonus\":150,\"deadline\":1800000048180,\"dailyBest\":null,\"last\":\"正确 · 行星变了——行星环 · 右上倾 → 右下倾\",\"history\":[\"第9站 正确 · 行星变了——行星环 · 右上倾 → 右下倾\",\"第8站 正确 · 宝箱变了——宝箱锁扣 · 居中 → 偏右\",\"第7站 正确 · 舷窗变了——舷窗横梁 · 竖向 → 横向\",\"第6站 正确 · 贝壳变了——贝壳 · 四枚 → 五枚\",\"第5站 正确 · 房间如常——深海静悄悄\",\"第4站 正确 · 行李箱变了——行李箱 · 青色无菱纹 → 金色菱纹\",\"第3站 正确 · 房间如常——房间如常\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\"],\"clears\":0,\"album\":[],\"record\":[],\"active\":true,\"paused\":false,\"arriving\":false,\"doorUntil\":1800000036180,\"clockLeft\":11880,\"reveal\":7,\"wait\":1800000034100,\"gallery\":2,\"first\":-1}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "e2ff25822c9d330e26964961ad03e0cf07fefa121888658a3d40392854fc7259",
+      "steps": 5
+    }
+  },
+  {
+    "mode": "双重异常",
+    "checkpoint": "initial",
+    "storage": {
+      "消失的第13层@1": "{\"i\":0,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":false,\"streak\":0,\"bestStreak\":0,\"correct\":0,\"bonus\":0,\"deadline\":0,\"dailyBest\":null,\"last\":\"两处变化都要找出\",\"history\":[\"双重异常模式：它这次模仿了两处。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"active\":true}"
+    },
+    "expected": {
+      "hash": "81f8bb022266ab13049e59c900a0fdff461751c8c3f1c1a6727d9eafede6b549",
+      "steps": 39
+    }
+  },
+  {
+    "mode": "双重异常",
+    "checkpoint": "gallery-4",
+    "storage": {
+      "消失的第13层@1": "{\"i\":4,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":4,\"bestStreak\":4,\"correct\":4,\"bonus\":50,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"双重异常模式：它这次模仿了两处。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"active\":true,\"arriving\":true,\"second\":6,\"first\":-1,\"doorUntil\":0,\"clockLeft\":0,\"gallery\":1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "3de15ac98ac79894e7ba1a59df675693f2732bc470b6a264049b5514874afdb7",
+      "steps": 26
+    }
+  },
+  {
+    "mode": "双重异常",
+    "checkpoint": "timed-5",
+    "storage": {
+      "消失的第13层@1": "{\"i\":5,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":3,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":5,\"bestStreak\":5,\"correct\":5,\"bonus\":50,\"deadline\":1800000075380,\"dailyBest\":null,\"last\":\"正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"history\":[\"第5站 正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"双重异常模式：它这次模仿了两处。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"active\":true,\"arriving\":false,\"second\":5,\"first\":-1,\"doorUntil\":1800000049380,\"clockLeft\":24780,\"gallery\":1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "e3e2bd93640570571a0f145a9298693d84f1f76ef717476628f89e2a62766d1a",
+      "steps": 22
+    }
+  },
+  {
+    "mode": "双重异常",
+    "checkpoint": "gallery-8",
+    "storage": {
+      "消失的第13层@1": "{\"i\":8,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":5,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":8,\"bestStreak\":8,\"correct\":8,\"bonus\":100,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第8站 正确 · 宝箱和水压表变了——宝箱锁扣 · 偏右 → 居中 / 水压指针 · 向左 → 向右\",\"第7站 正确 · 珊瑚和贝壳变了——珊瑚末梢 · 红圆点 → 蓝菱形 / 贝壳 · 五枚 → 四枚\",\"第6站 正确 · 潜水灯和宝箱变了——潜水灯 · 圆形黄灯 → 菱形红灯 / 宝箱锁扣 · 偏右 → 居中\",\"第5站 正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"双重异常模式：它这次模仿了两处。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"active\":true,\"arriving\":true,\"second\":2,\"first\":-1,\"doorUntil\":0,\"clockLeft\":0,\"gallery\":2}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "5298578d91560f09ac1a1e0107262065092019587721f5671d7cce24acab631b",
+      "steps": 13
+    }
+  },
+  {
+    "mode": "双重异常",
+    "checkpoint": "timed-9",
+    "storage": {
+      "消失的第13层@1": "{\"i\":9,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":2,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":9,\"bestStreak\":9,\"correct\":9,\"bonus\":150,\"deadline\":1800000104780,\"dailyBest\":null,\"last\":\"正确 · 观测镜和月亮变了——镜筒右端 · 朝上 → 朝下 / 月亮缺口 · 向右 → 向左\",\"history\":[\"第9站 正确 · 观测镜和月亮变了——镜筒右端 · 朝上 → 朝下 / 月亮缺口 · 向右 → 向左\",\"第8站 正确 · 宝箱和水压表变了——宝箱锁扣 · 偏右 → 居中 / 水压指针 · 向左 → 向右\",\"第7站 正确 · 珊瑚和贝壳变了——珊瑚末梢 · 红圆点 → 蓝菱形 / 贝壳 · 五枚 → 四枚\",\"第6站 正确 · 潜水灯和宝箱变了——潜水灯 · 圆形黄灯 → 菱形红灯 / 宝箱锁扣 · 偏右 → 居中\",\"第5站 正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"双重异常模式：它这次模仿了两处。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"active\":true,\"arriving\":false,\"second\":4,\"first\":-1,\"doorUntil\":1800000086780,\"clockLeft\":16780,\"gallery\":2}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "7d0b28cd542c5b30d0b2dfbc7ee3dcb8d787c74294fe3a7eb8ba219b950ea994",
+      "steps": 9
+    }
+  },
+  {
+    "mode": "错位双异常",
+    "checkpoint": "initial",
+    "storage": {
+      "消失的第13层@1": "{\"i\":0,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":false,\"streak\":0,\"bestStreak\":0,\"correct\":0,\"bonus\":0,\"deadline\":0,\"dailyBest\":null,\"last\":\"错位展厅 · 请重记八件物件\",\"history\":[\"错位展厅：三馆更换取景布局，两处变化都要找出。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"arrangement\":1,\"active\":true}"
+    },
+    "expected": {
+      "hash": "2b162e85a92eab7d3bfaf96fbf41763c137340f7788a4e9545fdb2f22ea13bb2",
+      "steps": 39
+    }
+  },
+  {
+    "mode": "错位双异常",
+    "checkpoint": "gallery-4",
+    "storage": {
+      "消失的第13层@1": "{\"i\":4,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":4,\"bestStreak\":4,\"correct\":4,\"bonus\":50,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"错位展厅：三馆更换取景布局，两处变化都要找出。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"arrangement\":1,\"active\":true,\"arriving\":true,\"second\":6,\"first\":-1,\"doorUntil\":0,\"clockLeft\":0,\"gallery\":1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "a2045b5a4a7ef4e4e49bdc23cb41611fecac9e224f4b518388f6fb3bb6158cd5",
+      "steps": 26
+    }
+  },
+  {
+    "mode": "错位双异常",
+    "checkpoint": "timed-5",
+    "storage": {
+      "消失的第13层@1": "{\"i\":5,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":3,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":5,\"bestStreak\":5,\"correct\":5,\"bonus\":50,\"deadline\":1800000075380,\"dailyBest\":null,\"last\":\"正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"history\":[\"第5站 正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"错位展厅：三馆更换取景布局，两处变化都要找出。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"arrangement\":1,\"active\":true,\"arriving\":false,\"second\":5,\"first\":-1,\"doorUntil\":1800000049380,\"clockLeft\":24780,\"gallery\":1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "fe829616545bfa468ecda4f73902b74e5edeb95e759ffd88948f712eb14e75e8",
+      "steps": 22
+    }
+  },
+  {
+    "mode": "错位双异常",
+    "checkpoint": "gallery-8",
+    "storage": {
+      "消失的第13层@1": "{\"i\":8,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":5,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":8,\"bestStreak\":8,\"correct\":8,\"bonus\":100,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第8站 正确 · 宝箱和水压表变了——宝箱锁扣 · 偏右 → 居中 / 水压指针 · 向左 → 向右\",\"第7站 正确 · 珊瑚和贝壳变了——珊瑚末梢 · 红圆点 → 蓝菱形 / 贝壳 · 五枚 → 四枚\",\"第6站 正确 · 潜水灯和宝箱变了——潜水灯 · 圆形黄灯 → 菱形红灯 / 宝箱锁扣 · 偏右 → 居中\",\"第5站 正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"错位展厅：三馆更换取景布局，两处变化都要找出。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"arrangement\":1,\"active\":true,\"arriving\":true,\"second\":2,\"first\":-1,\"doorUntil\":0,\"clockLeft\":0,\"gallery\":2}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "fb3c10445312bbe9599e1395faffea4b17842fca6f592c6200ac1b1a9b568e55",
+      "steps": 13
+    }
+  },
+  {
+    "mode": "错位双异常",
+    "checkpoint": "timed-9",
+    "storage": {
+      "消失的第13层@1": "{\"i\":9,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":2,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":9,\"bestStreak\":9,\"correct\":9,\"bonus\":150,\"deadline\":1800000104780,\"dailyBest\":null,\"last\":\"正确 · 观测镜和月亮变了——镜筒右端 · 朝上 → 朝下 / 月亮缺口 · 向右 → 向左\",\"history\":[\"第9站 正确 · 观测镜和月亮变了——镜筒右端 · 朝上 → 朝下 / 月亮缺口 · 向右 → 向左\",\"第8站 正确 · 宝箱和水压表变了——宝箱锁扣 · 偏右 → 居中 / 水压指针 · 向左 → 向右\",\"第7站 正确 · 珊瑚和贝壳变了——珊瑚末梢 · 红圆点 → 蓝菱形 / 贝壳 · 五枚 → 四枚\",\"第6站 正确 · 潜水灯和宝箱变了——潜水灯 · 圆形黄灯 → 菱形红灯 / 宝箱锁扣 · 偏右 → 居中\",\"第5站 正确 · 鱼群和珊瑚变了——鱼群朝向 · 向右 → 向左 / 珊瑚末梢 · 红圆点 → 蓝菱形\",\"第4站 正确 · 盆栽和地毯变了——盆栽主枝 · 三枝 → 两枝 / 地毯圆点 · 四个 → 五个\",\"第3站 正确 · 窗户和挂钟变了——窗外月亮 · 左窗 → 右窗 / 挂钟横针 · 向右 → 向左\",\"第2站 正确 · 灯罩和盆栽变了——灯罩 · 橙色素面 → 青色横纹 / 盆栽主枝 · 三枝 → 两枝\",\"第1站 正确 · 门牌和行李箱变了——门牌 · 12 → 13 / 行李箱 · 青色无菱纹 → 金色菱纹\",\"错位展厅：三馆更换取景布局，两处变化都要找出。\"],\"clears\":0,\"album\":[],\"record\":[],\"twin\":true,\"arrangement\":1,\"active\":true,\"arriving\":false,\"second\":4,\"first\":-1,\"doorUntil\":1800000086780,\"clockLeft\":16780,\"gallery\":2}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "62ba8624ba86adfb3aaf30c90fa77c62755851f201fb72fd49eef7a97af56d7d",
+      "steps": 9
+    }
+  },
+  {
+    "mode": "交接巡馆",
+    "checkpoint": "initial",
+    "storage": {
+      "消失的第13层@1": "{\"i\":0,\"hp\":3,\"baseMasks\":[192,164,172],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":false,\"streak\":0,\"bestStreak\":0,\"correct\":0,\"bonus\":0,\"deadline\":0,\"dailyBest\":null,\"last\":\"先记住原图，再逐站签收合法变更\",\"history\":[\"交接巡馆：批准的变化成为新底片，其余变化才是异常。\"],\"clears\":0,\"album\":[],\"record\":[],\"patrol\":1,\"active\":true}"
+    },
+    "expected": {
+      "hash": "30dc272204a390f299a9784869bd32eae098d3990a90c15392c4a29ebc0db52d",
+      "steps": 27
+    }
+  },
+  {
+    "mode": "交接巡馆",
+    "checkpoint": "gallery-4",
+    "storage": {
+      "消失的第13层@1": "{\"i\":4,\"hp\":3,\"baseMasks\":[195,164,172],\"bad\":6,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":4,\"bestStreak\":4,\"correct\":4,\"bonus\":50,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第4站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第4站批准：行李箱 金色菱纹→青色无菱纹\",\"第3站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"第3站批准：挂钟 向右→向左\",\"第2站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第2站批准：行李箱 青色无菱纹→金色菱纹\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\",\"第1站批准：盆栽 三枝→两枝\",\"交接巡馆：批准的变化成为新底片，其余变化才是异常。\"],\"clears\":0,\"album\":[],\"record\":[],\"patrol\":1,\"active\":true,\"arriving\":true,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":6,\"wait\":1800000020900,\"gallery\":1,\"first\":-1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "47f34e5c2096a2680cfdf782c7c9e361e6fe3c19891f82e88890f77e182c6f2c",
+      "steps": 18
+    }
+  },
+  {
+    "mode": "交接巡馆",
+    "checkpoint": "timed-5",
+    "storage": {
+      "消失的第13层@1": "{\"i\":5,\"hp\":3,\"baseMasks\":[195,180,172],\"bad\":7,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":5,\"bestStreak\":5,\"correct\":5,\"bonus\":50,\"deadline\":0,\"dailyBest\":null,\"last\":\"正确 · 水母变了——水母触须 · 三条 → 五条\",\"history\":[\"第5站 正确 · 水母变了——水母触须 · 三条 → 五条\",\"第5站批准：鱼群 向右→向左\",\"第4站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第4站批准：行李箱 金色菱纹→青色无菱纹\",\"第3站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"第3站批准：挂钟 向右→向左\",\"第2站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第2站批准：行李箱 青色无菱纹→金色菱纹\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\",\"第1站批准：盆栽 三枝→两枝\",\"交接巡馆：批准的变化成为新底片，其余变化才是异常。\"],\"clears\":0,\"album\":[],\"record\":[],\"patrol\":1,\"active\":true,\"arriving\":false,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":7,\"wait\":1800000027500,\"gallery\":1,\"first\":-1,\"permit\":{\"id\":3,\"from\":\"圆形黄灯\",\"to\":\"菱形红灯\",\"accepted\":false}}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "6c16113f9c15b3398ea16637335befc2e76d6a5f9fbc2e9d97a622fa85f9dde2",
+      "steps": 15
+    }
+  },
+  {
+    "mode": "交接巡馆",
+    "checkpoint": "gallery-8",
+    "storage": {
+      "消失的第13层@1": "{\"i\":8,\"hp\":3,\"baseMasks\":[195,124,172],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":8,\"bestStreak\":8,\"correct\":8,\"bonus\":100,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第8站 正确 · 房间如常——深海静悄悄\",\"第8站批准：贝壳 五枚→四枚\",\"第7站 正确 · 珊瑚变了——珊瑚末梢 · 红圆点 → 蓝菱形\",\"第7站批准：水母 三条→五条\",\"第6站 正确 · 房间如常——深海静悄悄\",\"第6站批准：潜水灯 圆形黄灯→菱形红灯\",\"第5站 正确 · 水母变了——水母触须 · 三条 → 五条\",\"第5站批准：鱼群 向右→向左\",\"第4站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第4站批准：行李箱 金色菱纹→青色无菱纹\",\"第3站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"第3站批准：挂钟 向右→向左\",\"第2站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第2站批准：行李箱 青色无菱纹→金色菱纹\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\",\"第1站批准：盆栽 三枝→两枝\",\"交接巡馆：批准的变化成为新底片，其余变化才是异常。\"],\"clears\":0,\"album\":[],\"record\":[],\"patrol\":1,\"active\":true,\"arriving\":true,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":-1,\"wait\":1800000040700,\"gallery\":2,\"first\":-1}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "5df1236e0d1816be0b0b1a5821094cf42b9e7db4d3841d4183454257e93f9b0c",
+      "steps": 9
+    }
+  },
+  {
+    "mode": "交接巡馆",
+    "checkpoint": "timed-9",
+    "storage": {
+      "消失的第13层@1": "{\"i\":9,\"hp\":3,\"baseMasks\":[195,124,173],\"bad\":4,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":9,\"bestStreak\":9,\"correct\":9,\"bonus\":150,\"deadline\":0,\"dailyBest\":null,\"last\":\"正确 · 流星变了——流星尾迹 · 右上 → 左上\",\"history\":[\"第9站 正确 · 流星变了——流星尾迹 · 右上 → 左上\",\"第9站批准：月亮 向右→向左\",\"第8站 正确 · 房间如常——深海静悄悄\",\"第8站批准：贝壳 五枚→四枚\",\"第7站 正确 · 珊瑚变了——珊瑚末梢 · 红圆点 → 蓝菱形\",\"第7站批准：水母 三条→五条\",\"第6站 正确 · 房间如常——深海静悄悄\",\"第6站批准：潜水灯 圆形黄灯→菱形红灯\",\"第5站 正确 · 水母变了——水母触须 · 三条 → 五条\",\"第5站批准：鱼群 向右→向左\",\"第4站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第4站批准：行李箱 金色菱纹→青色无菱纹\",\"第3站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"第3站批准：挂钟 向右→向左\",\"第2站 正确 · 地毯变了——地毯圆点 · 四个 → 五个\",\"第2站批准：行李箱 青色无菱纹→金色菱纹\",\"第1站 正确 · 窗户变了——窗外月亮 · 左窗 → 右窗\",\"第1站批准：盆栽 三枝→两枝\",\"交接巡馆：批准的变化成为新底片，其余变化才是异常。\"],\"clears\":0,\"album\":[],\"record\":[],\"patrol\":1,\"active\":true,\"arriving\":false,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":4,\"wait\":1800000047300,\"gallery\":2,\"first\":-1,\"permit\":{\"id\":1,\"from\":\"朝上\",\"to\":\"朝下\",\"accepted\":false}}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "0717e96bfb279b923143115937c6eea0fa044c8a8d32a7cfc813c7aee89e6d73",
+      "steps": 6
+    }
+  },
+  {
+    "mode": "每日挑战",
+    "checkpoint": "initial",
+    "storage": {
+      "消失的第13层@1": "{\"i\":0,\"hp\":3,\"baseMasks\":[96,74,114],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":false,\"streak\":0,\"bestStreak\":0,\"correct\":0,\"bonus\":0,\"deadline\":0,\"dailyBest\":null,\"last\":\"每日挑战 · 记住原图\",\"history\":[\"每日挑战 2027-1-15：全员同题，同一部电梯。\"],\"clears\":0,\"album\":[],\"record\":[],\"daily\":\"2027-1-15\",\"arrangement\":0,\"seq\":[3,2,4,-1,-1,2,0,-1,5,-1,5,-1],\"active\":true}"
+    },
+    "expected": {
+      "hash": "5ad97fecf4a72acff2c18a195ad8938f477e9ca77130ec30fa440a2365624bb0",
+      "steps": 24
+    }
+  },
+  {
+    "mode": "每日挑战",
+    "checkpoint": "gallery-4",
+    "storage": {
+      "消失的第13层@1": "{\"i\":4,\"hp\":3,\"baseMasks\":[96,74,114],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":4,\"bestStreak\":4,\"correct\":4,\"bonus\":50,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第4站 正确 · 房间如常——房间如常\",\"第3站 正确 · 画框变了——画中雪峰 · 偏左 → 偏右\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"每日挑战 2027-1-15：全员同题，同一部电梯。\"],\"clears\":0,\"album\":[],\"record\":[],\"daily\":\"2027-1-15\",\"arrangement\":0,\"seq\":[3,2,4,-1,-1,2,0,-1,5,-1,5,-1],\"active\":true,\"arriving\":true,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":-1,\"wait\":1800000015400,\"gallery\":1,\"first\":-1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "322c985763823151ad9f4983eb27b16340b7a5ee5c4236e4ddf25b30d4b210fd",
+      "steps": 16
+    }
+  },
+  {
+    "mode": "每日挑战",
+    "checkpoint": "timed-5",
+    "storage": {
+      "消失的第13层@1": "{\"i\":5,\"hp\":3,\"baseMasks\":[96,74,114],\"bad\":2,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":5,\"bestStreak\":5,\"correct\":5,\"bonus\":50,\"deadline\":1800000041880,\"dailyBest\":null,\"last\":\"正确 · 房间如常——深海静悄悄\",\"history\":[\"第5站 正确 · 房间如常——深海静悄悄\",\"第4站 正确 · 房间如常——房间如常\",\"第3站 正确 · 画框变了——画中雪峰 · 偏左 → 偏右\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"每日挑战 2027-1-15：全员同题，同一部电梯。\"],\"clears\":0,\"album\":[],\"record\":[],\"daily\":\"2027-1-15\",\"arrangement\":0,\"seq\":[3,2,4,-1,-1,2,0,-1,5,-1,5,-1],\"active\":true,\"arriving\":false,\"doorUntil\":1800000021880,\"clockLeft\":19880,\"reveal\":-1,\"wait\":1800000019800,\"gallery\":1,\"first\":-1}",
+      "floor-legend-fragments": 2
+    },
+    "expected": {
+      "hash": "38fb5db7a3e9e6187be74f65f539d5f68322251f7a44d40c5cba9a561be58756",
+      "steps": 13
+    }
+  },
+  {
+    "mode": "每日挑战",
+    "checkpoint": "gallery-8",
+    "storage": {
+      "消失的第13层@1": "{\"i\":8,\"hp\":3,\"baseMasks\":[96,74,114],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":true,\"started\":true,\"streak\":8,\"bestStreak\":8,\"correct\":8,\"bonus\":100,\"deadline\":0,\"dailyBest\":null,\"last\":\"新区域 · 请记住八件陈设\",\"history\":[\"第8站 正确 · 房间如常——深海静悄悄\",\"第7站 正确 · 舷窗变了——舷窗横梁 · 横向 → 竖向\",\"第6站 正确 · 水压表变了——水压指针 · 向右 → 向左\",\"第5站 正确 · 房间如常——深海静悄悄\",\"第4站 正确 · 房间如常——房间如常\",\"第3站 正确 · 画框变了——画中雪峰 · 偏左 → 偏右\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"每日挑战 2027-1-15：全员同题，同一部电梯。\"],\"clears\":0,\"album\":[],\"record\":[],\"daily\":\"2027-1-15\",\"arrangement\":0,\"seq\":[3,2,4,-1,-1,2,0,-1,5,-1,5,-1],\"active\":true,\"arriving\":true,\"doorUntil\":0,\"clockLeft\":0,\"reveal\":-1,\"wait\":1800000029700,\"gallery\":2,\"first\":-1}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "156d2f86facab6adb1b1cb2c1f985be754135eba962aedb6cd6f3c79b9c11862",
+      "steps": 8
+    }
+  },
+  {
+    "mode": "每日挑战",
+    "checkpoint": "timed-9",
+    "storage": {
+      "消失的第13层@1": "{\"i\":9,\"hp\":3,\"baseMasks\":[96,74,114],\"bad\":-1,\"peek\":2,\"peekUsed\":0,\"miss\":[],\"view\":false,\"started\":true,\"streak\":9,\"bestStreak\":9,\"correct\":9,\"bonus\":150,\"deadline\":1800000048180,\"dailyBest\":null,\"last\":\"正确 · 手稿变了——手稿文字 · 六行 → 四行\",\"history\":[\"第9站 正确 · 手稿变了——手稿文字 · 六行 → 四行\",\"第8站 正确 · 房间如常——深海静悄悄\",\"第7站 正确 · 舷窗变了——舷窗横梁 · 横向 → 竖向\",\"第6站 正确 · 水压表变了——水压指针 · 向右 → 向左\",\"第5站 正确 · 房间如常——深海静悄悄\",\"第4站 正确 · 房间如常——房间如常\",\"第3站 正确 · 画框变了——画中雪峰 · 偏左 → 偏右\",\"第2站 正确 · 门牌变了——门牌 · 12 → 13\",\"第1站 正确 · 灯罩变了——灯罩 · 橙色素面 → 青色横纹\",\"每日挑战 2027-1-15：全员同题，同一部电梯。\"],\"clears\":0,\"album\":[],\"record\":[],\"daily\":\"2027-1-15\",\"arrangement\":0,\"seq\":[3,2,4,-1,-1,2,0,-1,5,-1,5,-1],\"active\":true,\"arriving\":false,\"doorUntil\":1800000036180,\"clockLeft\":11880,\"reveal\":5,\"wait\":1800000034100,\"gallery\":2,\"first\":-1}",
+      "floor-legend-fragments": 4
+    },
+    "expected": {
+      "hash": "d6fec1240e0113438161edfaa127c44e784623c95ac33e40d089c3e765df8997",
+      "steps": 5
+    }
+  }
+]

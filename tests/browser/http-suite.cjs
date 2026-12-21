@@ -18,7 +18,7 @@ function transportAdapter(original,file){
  change(/process\.env\.CHROMIUM_PATH\s*\|\|\s*(['\"])\/tmp\/chromium\1/g,'process.env.CHROMIUM_PATH','use explicit browser or installed Playwright');
  change(/'file:\/\/'\+root\+'\/'\+entry/g,'new URL(entry,process.env.HTTP_SUITE_ORIGIN).href','literal entry URL over HTTP');
  if(!changes.some(c=>/over HTTP/.test(c.label))){
-  if(original.includes('http.createServer('))changes.push({label:'suite owns loopback HTTP',count:1});
+  if(original.includes('http.createServer(')||(/require\(['"]\.\/r20-draw-browser\.cjs['"]\)/.test(original)&&fs.readFileSync(path.join(path.dirname(file),'r20-draw-browser.cjs'),'utf8').includes('http.createServer(')))changes.push({label:'suite owns loopback HTTP',count:1});
   else throw Error('No known transport entry in '+file);
  }
  return{text,changes};
