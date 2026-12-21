@@ -68,7 +68,7 @@ function partyButton(str,y,fn,x=18,w=324,primary=false,h=46) {
     box(x,y,w,h,primary?accent:'#2d4840',9)
     line(x+11,y+2,x+w-11,y+2,primary?'#ffe0a1':'#537567',1.2)
     label(str,x+w/2,y+h/2,16,primary?'#302016':'#f9edce','center',w-14,true)
-    hit(x,y,w,h,fn)
+    hit(x,y,w,h,fn,str)
     if(pulse && Date.now()-pulse.t<150 && pulse.x>=x && pulse.x<=x+w && pulse.y>=y && pulse.y<=y+h)
         box(x,y,w,h,'rgba(255,238,201,.14)',9)
 }
@@ -116,6 +116,7 @@ function theatre(y,h,closed=false) {
     ell(180,y+h-8,121,9,'rgba(182,154,96,.08)')
 }
 function publicBallots(r,counts) {
+    const readingStart=accessibleText.length
     // Only called after reveal. Counts and options come from the public recap,
     // not the private role, pending vote or full local-room object.
     ell(180,194,157,32,'#142c27');ell(180,194,154,29,'#6b523a');ell(180,192,151,28,'#203d33')
@@ -130,6 +131,7 @@ function publicBallots(r,counts) {
         }
         label(r.q[1][i],x+(w-8)/2,y+55,13,'#403526','center',w-16,true)
     })
+    if(accessibleCapture)accessibleText.splice(readingStart,accessibleText.length-readingStart,...counts.map((n,i)=>'ABC'[i]+' · '+r.q[1][i]+' · '+n+' 票'))
 }
 function sealedVote(r) {
     const left=remaining()
@@ -142,7 +144,7 @@ function sealedVote(r) {
     bar(62,389,236,10,r.total/r.scores.length,'#9bb89b')
     label('还差 '+(r.scores.length-r.total)+' 票揭晓',180,423,15,cream)
     if(!left)partyButton('结算本轮',457,()=>send('timeout'),18,324,true)
-    else label('全桌剩 '+left+' 秒 · 揭晓后按席公开',180,470,14,dim)
+    else label('全桌剩 '+left+' 秒 · 揭晓后按席公开',180,470,14,dim,'center',322,false,'等待全桌投票；本轮限时三分钟，揭晓后按席公开')
 }
 function cardBack(x,y,w,h,angle=0) {
     c.save();c.translate(x,y);c.rotate(angle)
@@ -292,6 +294,7 @@ function tableScene(r, cy, active, votedFn, emptyFrom) {
     }
 }
 function topBar(r) {
+    const readingStart=accessibleText.length
     for (let k = 0; k < 5; k++) {
         let x = 34 + k * 24
         dot(x, 72, k === r.round ? 9 : 6.5, k < r.round ? '#57d977' : k === r.round ? accent : 'rgba(255,249,236,.22)')
@@ -302,9 +305,11 @@ function topBar(r) {
     dot(253,74,13,wool)
     maskStamp(253,74,9,seatCols[r.i%6],r.i)
     label('你是 '+(r.i+1)+' 号',276,74,14,accent,'left',72,true)
+    if(accessibleCapture)accessibleText.splice(readingStart,accessibleText.length-readingStart,(r.round>=5?'决胜轮':'第 '+(r.round+1)+' / 5 轮')+' · 你是 '+(r.i+1)+' 号')
 }
 function bigCard(text, sub, y, fn, icon, color, delayKey, idx) {
-    hit(18,y,324,46,fn)
+    const readingStart=accessibleText.length
+    hit(18,y,324,46,fn,delayKey ? '投票 '+'ABC'[idx]+' · '+text : text)
     let p = delayKey ? clamp(anim(delayKey, 950) * 1.45 - (idx || 0) * .17, 0, 1) : 1
     let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 12 : -12)
     const tint=delayKey?votePaper[idx] : cream
@@ -317,6 +322,7 @@ function bigCard(text, sub, y, fn, icon, color, delayKey, idx) {
     label(text,91+dx,sub?y+16:y+23,17,'#28251e','left',215,true)
     if(sub)label(sub,91+dx,y+34,12,'#59462e','left',240)
     label('›',329+dx,y+23,19,'#4d3928','center',18,true)
+    if(accessibleCapture)accessibleText.splice(readingStart,accessibleText.length-readingStart,(delayKey?'ABC'[idx]+' · ':'')+text+(sub?' · '+sub:''))
 }
 
 function art() {
@@ -523,6 +529,7 @@ function showScores(r) {
     for(let j=0;j<6;j++) label(j<5?j+1:'加',139+j*28,171,13,j<=r.round?ink:dim)
     label('总分',317,171,13,dim)
     all.slice(start,start+5).forEach(({i,score,marks},k)=>{
+        const readingStart=accessibleText.length
         const y=202+k*48,rank=all.findIndex(v=>v.score===score)+1
         const me=!S.local && i===r.i
         cardStock(16,y-20,328,40,me?'#4d5842':k%2?'#30473a':'#243b32','#5c7759',7)
@@ -534,6 +541,7 @@ function showScores(r) {
             label(mark,x,y,13,earned?dark:dim,'center',22,true)
         }
         label(score,317,y,18,accent,'center',32,true)
+        if(accessibleCapture)accessibleText.splice(readingStart,accessibleText.length-readingStart,'名次 '+rank+' · '+(r.names?.[i]||(i+1)+'号')+' · '+Array.from({length:r.round+1},(_,j)=>(j<5?'第'+(j+1)+'轮':'加赛')+' '+(marks[j]==='缺'?'缺席':marks[j]==='+1'?'得1分':marks[j]==='0'?'未得分':'旧记录缺失')).join('；')+' · 累计 '+score+' 分')
     })
     if (start) partyButton('上一组',435,()=>fx.scorePage--,18,90)
     if (start+5<n) partyButton('下一组',435,()=>fx.scorePage++,252,90)
@@ -619,6 +627,7 @@ function panel(r) {
         const pages = Math.ceil(n / seatsPerPage)
         const start = fx.revealPage * seatsPerPage
         rows.slice(start, start + seatsPerPage).forEach((row, k) => {
+            const readingStart=accessibleText.length
             const j = start + k, y = 264 + k * 29
             const name = r.names?.[j] || (j + 1) + '号'
             const me = !S.local && j===r.i
@@ -632,6 +641,7 @@ function panel(r) {
                 label('你',286.5,y+13.5,12,wool,'center',17,true)
             }
             label(r.scores[j] + '分', 330, y + 13.5, 12, dim, 'right', 36, true)
+            if(accessibleCapture)accessibleText.splice(readingStart,accessibleText.length-readingStart,name+(me?'（你）':'')+' · '+row.task+' · '+row.choice+' · '+(row.scored?'本轮得1分':row.choice==='缺席'?'缺席不计分':'本轮未得分')+' · 累计 '+r.scores[j]+' 分')
         })
         if (pages > 1) {
             if (fx.revealPage > 0) partyButton('上一组', 379, () => fx.revealPage--, 18, 90)
@@ -643,7 +653,7 @@ function panel(r) {
         else if (!r.i || Date.now() + (S.offset || 0) >= r.handoff) partyButton('下一轮', 431, () => send('next'), 18, 324, true)
         else {
             const wait = Math.max(0, Math.ceil((r.handoff - Date.now() - (S.offset || 0)) / 1000))
-            box(18, 431, 324, 46, shade, 14); label(wait + ' 秒后全员可推进下一轮', 180, 454, 14, dim)
+            box(18, 431, 324, 46, shade, 14); label(wait + ' 秒后全员可推进下一轮', 180, 454, 14, dim,'center',322,false,'等待房主推进；揭晓三十秒后全员可推进')
         }
         partyRow([
             ['换票试算', () => {fx.trialSeat = r.i>=start && r.i<start+seatsPerPage ? r.i : start}],
@@ -682,7 +692,8 @@ function panel(r) {
     bar(86, 294, 176, 12, n ? r.total / n : 0, '#57d977')
     fullRing(306, 300, 15, 'rgba(255,249,236,.2)', 4)
     ringArc(306, 300, 15, left / 180, left <= 30 ? '#ff5a76' : accent, 4)
-    label(String(left), 306, 300, 13, left <= 30 ? '#ff5a76' : ink, 'center', 28, true)
+    label(String(left), 306, 300, 13, left <= 30 ? '#ff5a76' : ink, 'center', 28, true,'本轮限时三分钟；点击倒计时或「查看剩余时间」查询')
+    if(left)hit(282,278,48,44,partyTime,'查看剩余时间')
     const extra = r.round>=5 && r.scene?.teamLocked
     const tips = r.scene&&!extra?{tip:r.scene.previous,options:r.scene.effects}:voteTips(r)
     label(extra?'加赛只计个人分 · 不改变共同结局':tips.tip,180,315,12,dim)
@@ -699,6 +710,7 @@ function panel(r) {
         if(r.redraw)partyButton('换一次秘密任务 · 整场仅一次',515,()=>send('redraw'))
         r.q[1].forEach((s, i) => bigCard(s, tips.options[i], 343 + i * 55, () => { sfx('good'); buzz(); send('vote', i) }, optIcon(s, i), optCols[i], tkey, i))
     }
+    if(S.local)partyButton('遮住任务',588,lockSeat,18,324,false,44)
 }
 
 const rules = require('./rules')
@@ -912,7 +924,8 @@ function curtain() {
         if (!remaining()) return send('timeout')
         S.cover=false
     },72,216,true,48)
-    label('已投 '+r.total+'/'+r.scores.length+' · 全桌剩 '+left+' 秒',180,356,15,left<=30?'#ffb09d':'#ffd166')
+    label('已投 '+r.total+'/'+r.scores.length+' · 全桌剩 '+left+' 秒',180,356,15,left<=30?'#ffb09d':'#ffd166','center',322,false,'已投 '+r.total+'/'+r.scores.length+' · 本轮限时三分钟')
+    if(left)partyButton('查看剩余时间',535,partyTime,72,216,false,44)
     label(left?'投完自动遮屏 · 揭晓按席公开':'未投票的席位本轮缺席',180,391,13,ink,'center',244)
     label('把屏幕转向自己，再翻牌',180,423,13,dim,'center',240)
     ;['接手机','独看任务','投完即遮'].forEach((s,i)=>{
@@ -921,6 +934,34 @@ function curtain() {
         label(s,x,498,12,dim,'center',66)
         if(i<2)line(x+16,473,x+54,473,'#657159',1)
     })
+}
+
+
+// Route only the visible layer; each recipient has a distinct focus scope.
+// No role/vote/deck enters heading or screen identity. Closed cards never render their front.
+function partyTime(){toast('本轮剩余 '+remaining()+' 秒；这是查询时的余量')}
+function keyboardScreen(){
+    if(S.invitation)return 'party:invitation'
+    if(S.roomExpired)return 'party:expired'
+    if(S.syncDue)return 'party:sync'
+    const r=S.state
+    if(!r)return 'party:entry'
+    const base='party:'+r.round+':'+r.phase
+    if(S.cover)return base+':handoff:'+S.user
+    if(r.phase==='vote')return base+':'+(r.voted?'sealed':'private')+':'+r.i
+    if(r.phase==='reveal'||r.phase==='end')return base+':'+(fx.trialSeat!=null?'trial':fx.scorePage!=null?'scores':'recap')
+    return base
+}
+function keyboardHeading(){
+    if(S.invitation)return '收到好友邀请'
+    if(S.roomExpired)return '房间已过期'
+    if(S.syncDue)return '正在核对房间进度'
+    const r=S.state
+    if(!r)return '选择玩法'
+    if(S.cover)return remaining()?'交给 '+(S.user+1)+' 号 · 本人翻牌':'本轮投票已截止'
+    if(r.phase==='vote')return r.voted?'选票已封好':(r.i+1)+' 号 · 只看自己的任务'
+    if(r.phase==='reveal'||r.phase==='end')return fx.trialSeat!=null?'公开票 · 换票试算':fx.scorePage!=null?'公开票 · 积分走势':r.phase==='end'?'终轮揭晓':'本轮揭晓'
+    return '派对圆桌 · 等人上桌'
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640

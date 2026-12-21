@@ -239,7 +239,7 @@ function presentAccessibleFrame(frame){
   status=document.createElement('p');status.id='game-status';status.setAttribute('role','status')
   const toolbar=document.createElement('div');toolbar.id='text-toolbar';toolbar.append(back,toggle)
   const readingSection=document.createElement('section');readingSection.id='game-reading-section';readingSection.setAttribute('aria-labelledby','game-reading-heading')
-  const readingHeading=document.createElement('h3');readingHeading.id='game-reading-heading';readingHeading.textContent='当前画面 · 已公开内容'
+  const readingHeading=document.createElement('h3');readingHeading.id='game-reading-heading';readingHeading.textContent='当前画面 · 阅读内容'
   const actionHeading=document.createElement('h3');actionHeading.id='game-action-heading';actionHeading.textContent='可用操作';actionHeading.tabIndex=-1
   const jump=document.createElement('button');jump.id='reading-jump';jump.className='reading-jump';jump.textContent='跳到可用操作';jump.addEventListener('click',()=>actionHeading.focus())
   const backToReading=document.createElement('button');backToReading.id='game-reading-return';backToReading.className='reading-jump';backToReading.textContent='返回阅读';backToReading.addEventListener('click',()=>heading.focus())
