@@ -16,7 +16,7 @@ function postPaper(x,y,w,h,color=kraft,r=5) {
 function postButton(str,y,fn,x=18,w=324,primary=false,h=46) {
     postPaper(x,y,w,h,primary?accent:postDark,7)
     label(str,x+w/2,y+h/2,16,primary?paperInk:pale,'center',w-14,true)
-    hit(x,y,w,h,fn)
+    hit(x,y,w,h,fn,str)
     if(pulse && Date.now()-pulse.t<150 && pulse.x>=x && pulse.x<=x+w && pulse.y>=y && pulse.y<=y+h)
         box(x,y,w,h,'rgba(252,231,189,.14)',7)
 }
@@ -196,7 +196,12 @@ function glyph(kind, x, y, s, color) {
         box(x - s * .78, y - s * .9, s * 1.56, s * 1.8, color, 3); line(x, y - s * .9, x, y + s * .9, dark, 2)
         line(x - s * .58, y - s * .45, x - s * .16, y - s * .45, dark, 2); line(x + s * .16, y - s * .45, x + s * .58, y - s * .45, dark, 2)
     } else if (kind === 'heart') { dot(x - s * .38, y - s * .25, s * .42, color); dot(x + s * .38, y - s * .25, s * .42, color); poly([x - s * .78, y - s * .05, x + s * .78, y - s * .05, x, y + s * .95], color) }
-    else if (kind === 'coin') { dot(x, y, s, '#e8b64c'); fullRing(x, y, s * .68, '#b8860b', 2); label('¥', x, y + 1, s * 1.05, '#8a5a00', 'center', s * 2, true) }
+    else if (kind === 'coin') {
+        dot(x,y,s,'#e8b64c');fullRing(x,y,s*.68,'#b8860b',2)
+        const capture=accessibleCapture;accessibleCapture=false
+        label('¥',x,y+1,s*1.05,'#8a5a00','center',s*2,true)
+        accessibleCapture=capture
+    }
     else if (kind === 'train') {
         box(x - s * .95, y - s * .85, s * 1.9, s * 1.45, color, 7); box(x - s * .72, y - s * .62, s * 1.44, s * .55, dark, 4)
         dot(x - s * .45, y + s * .85, s * .22, ink); dot(x + s * .45, y + s * .85, s * .22, ink); line(x - s * 1.15, y + s * 1.12, x + s * 1.15, y + s * 1.12, dim, 3)
@@ -253,6 +258,7 @@ function person(x, ground, age, coat) {
     if (age <= 18) box(x - h * .3, shY + 2, h * .2, h * .3, '#e8b64c', 4)
 }
 function filmStrip(r, es) {
+    const capture=accessibleCapture; accessibleCapture=false
     box(0,54,360,44,'#293b36')
     line(10,60,350,60,'rgba(238,207,164,.34)',1)
     line(10,92,350,92,'rgba(238,207,164,.34)',1)
@@ -266,6 +272,8 @@ function filmStrip(r, es) {
         dot(x,76,rad,cur?accent:past?postMetal:'#485b51')
         label(cur?ages[k]+'岁':String(ages[k]),x,76,cur?12:10,cur||past?paperInk:pale,'center',33,true)
     }
+    accessibleCapture=capture
+    if(capture)accessibleText.push('第 '+(r.step+1)+' / 15 站 · '+ages[r.step]+' 岁')
 }
 function lifeScene(r) {
     let step = clamp(r.step, 0, 14), age = ages[step], sea = seasons[step % 4]
@@ -317,7 +325,9 @@ function lifeScene(r) {
         dot(322, 216, 21, 'rgba(8,8,14,.72)')
         fullRing(322, 216, 18, 'rgba(255,249,236,.2)', 5)
         ringArc(322, 216, 18, frac, left <= 10 ? '#ff5a4e' : accent, 5)
-        label(String(left), 322, 216, 14, left <= 10 ? '#ff5a4e' : ink, 'center', 34, true)
+        const capture=accessibleCapture; accessibleCapture=false
+        label(String(left),322,216,14,left<=10?'#ff5a4e':ink,'center',34,true)
+        accessibleCapture=capture
     }
     // 历史字幕条
     box(14, 228, 332, 24, 'rgba(9,13,25,.78)', 11)
@@ -375,8 +385,8 @@ function relayRow(r) {
     c.save(); c.translate(bx, by); c.rotate(-.7 + Math.sin(T * 3) * .12)
     box(-19, -4.5, 38, 9, '#e8b64c', 4.5); box(-19, -4.5, 10, 9, accent, 4); box(9, -4.5, 10, 9, accent, 4); c.restore()
 }
-function bigCard(text, sub, y, fn, icon, color, idx) {
-    hit(18,y,324,46,fn)
+function bigCard(text, sub, y, fn, icon, color, idx, name=text) {
+    hit(18,y,324,46,fn,name)
     let p = clamp(anim('opt' + fx.stepSeen + '-' + (fx.batonKey || ''), 900) * 1.5 - (idx || 0) * .16, 0, 1)
     if (!fx['opt' + fx.stepSeen + '-' + (fx.batonKey || '')]) { setFx('opt' + fx.stepSeen + '-' + (fx.batonKey || '')); p = 0 }
     let dx = (1 - easeBack(p)) * ((idx || 0) % 2 ? 12 : -12)
@@ -510,7 +520,7 @@ function fundingCard(r,letter,offer,next,on,modern) {
         line(61,190,61,222,'#9d7951',1)
         label(on?'已选托付 · 扣 2 积蓄，点此取消':'托付 2 积蓄给下一棒',
               198,206,16,paperInk,'center',264,true)
-        hit(18,184,324,44,()=>{if(!busy)letter.fund=!letter.fund})
+        hit(18,184,324,44,()=>{if(!busy)letter.fund=!letter.fund},on?'取消托付 · 保留 2 积蓄':'托付 2 积蓄给下一棒')
     }
     label(S.solo?'AI 积蓄≥5 可回赠 · 另选退 1':'公开便笺 · 另选退 1 · 提交才结算',180,243,12,dim)
     // 房间提供的 cash 已含本次选择、本金和履约。只预扣公开托付，
@@ -539,7 +549,7 @@ function quickHandoff(r,letter,offer,modern) {
     line(34,329,326,329,'#b79c74',1)
     if (offer) label('直交后积蓄 '+(offer.cash+Number(modern))+(letter.fund?' · 不含托付':''),40,358,16,'#6b4e2f','left',280,true)
     label('下一段人生，留给下一位',40,387,14,'#695240','left',280)
-    label('本棒剩 '+remaining()+' 秒',40,419,14,remaining()<=10?'#a3392d':'#695240','left',280,true)
+    relayCountdown('本棒剩 '+remaining()+' 秒 · 点此报时',40,419,14,remaining()<=10?'#a3392d':'#695240','left',280,true)
     postButton('返回修改选择',459,()=>{if(!busy)delete S.letter},70,220,false,40)
     postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v),18,324,true)
     postButton(letter.fund?'更多交棒选项 · 有托付草稿':'更多交棒选项 · 预测 / 托付',574,()=>{
@@ -587,13 +597,14 @@ function panel(r) {
             },j===1?16:258,86,bot===j,44)
             label(next[0],180,354,14,accent,'center',150,true)
         } else label(next[0],180,354,16,accent)
-        label((modern?'猜中亲情 +2 · 未猜中不加分':'猜中亲情 +2 · 猜错梦想 +2')+' · 剩 '+remaining()+' 秒',180,391,13)
+        label(modern?'猜中亲情 +2 · 未猜中不加分':'猜中亲情 +2 · 猜错梦想 +2',180,375,13)
+        relayCountdown('剩 '+remaining()+' 秒 · 点此报时',180,391,11,dim)
         for(const j of [0,1]) {
             const y=405+j*55
             postPaper(18,y,324,46,j?'#e4d8ba':'#f0dcbc',6)
             waxEnvelope(30,y+11,39,24,true)
             label('封存预测 · '+next[j+1],83,y+23,16,paperInk,'left',237,true)
-            hit(18,y,324,46,()=>send('move',letter.v,j,fund))
+            hit(18,y,324,46,()=>send('move',letter.v,j,fund),'封存预测 · '+next[j+1])
         }
         postButton(modern?'稳妥直交 · 积蓄 +1':'不猜，直接交棒',520,()=>send('move',letter.v,undefined,fund))
         postButton('返回修改选择', 573, () => { if (!busy) delete S.letter }, S.room ? 18 : 112, S.room ? 194 : 230, false, 40)
@@ -623,9 +634,11 @@ function panel(r) {
         postButton('时间到，交棒', 414, () => send('read'))
         glyph('moon', 52, 437, 12, accent)
     } else if (r.owner === r.i) {
-        ;[0, 1].forEach(j => bigCard(choiceTitle(r,cp,j), optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j,...(r.letterMode===2?{letterMode:2}:{})};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j))
-        label(r.reply&&r.step%3===1?r.reply:'剩余 ' + remaining() + ' 秒 · ' + (r.waiting ? '选完揭晓预测' : r.upcoming ? '本题选完可预测下一棒' : '本棒还剩 ' + (3-r.step%3) + ' 次选择'), 180, 528, 12, remaining() <= 10 ? '#ff5a4e' : dim)
-    } else paragraph(playerName(r, r.owner) + ' 正在替整个人生做决定，先别出声。\n还剩 ' + remaining() + ' 秒', 420)
+        ;[0, 1].forEach(j => bigCard(choiceTitle(r,cp,j), optionEffects(r, j, r.waiting ? '选完揭晓上一位的预测' : r.upcoming ? '下一步可以猜接棒人的选择' : '选了就不能回头'), 404 + j * 55, () => { sfx('good'); buzz(); if(r.upcoming)S.letter={seat:r.i,step:r.step,round:r.round,v:j,...(r.letterMode===2?{letterMode:2}:{})};else send('move', j) }, iconFor(cp[j + 1] + r.q[j + 1], j ? 'moon' : 'sun'), j ? '#8ecae6' : accent, j, '选择 · '+choiceTitle(r,cp,j)))
+        if(r.reply&&r.step%3===1)label(r.reply,180,514,12,dim)
+        relayCountdown('剩余 '+remaining()+' 秒 · 点此报时',180,540,12,remaining()<=10?'#ff5a4e':dim)
+        if(!(r.reply&&r.step%3===1))label(r.waiting?'选完揭晓预测':r.upcoming?'本题选完可预测下一棒':'本棒还剩 '+(3-r.step%3)+' 次选择',180,514,12,dim)
+    } else { paragraph(playerName(r,r.owner)+' 正在替整个人生做决定，先别出声。',420);relayCountdown('还剩 '+remaining()+' 秒 · 点此报时',180,492,13,dim) }
     if(!S.room)postButton('返回首页 · 保留进度',560,()=>{lockSeat();S.active=false;S.paused=true},70,220,false,40)
     
 }
@@ -931,10 +944,37 @@ function curtain() {
         if (resume && !remaining()) return send('read')
         S.cover=false
     },101,158,true,48)
-    label(resume?'本棒剩 '+remaining()+' 秒':choices.length>1?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
+    if(resume)relayCountdown('本棒剩 '+remaining()+' 秒 · 点此报时',180,356,15,kraft,'center',280,true)
+    else label(choices.length>1?'可换人 · 接棒后开始计时':'接棒后开始计时',180,356,15,kraft,'center',220,true)
     label('第 '+(r.step+1)+' 站 · 本棒还可选 '+(3-r.step%3)+' 次',180,388,13,ink,'center',230)
     if (!resume && S.localRotation===1)label('优先还没做过选择的席位',180,415,13,pale,'center',275)
     if (n>5)label('旧六人局 · 只有五棒，不一定人人轮到',180,443,13,pale,'center',280)
+}
+
+
+// Current visible layer only; no sealed guess or another seat's draft enters the bridge.
+function keyboardScreen() {
+    if(!S.state||S.invitation)return 'relay:entry'
+    if(S.roomExpired)return 'relay:expired'
+    if(S.syncDue)return 'relay:sync'
+    if(S.room&&leaveRoomConfirm===S.room)return 'relay:leave'
+    const r=S.state,seat=S.user??r.i
+    return 'relay:'+seat+':'+r.round+':'+r.step+':'+(S.cover?'covered':S.letter?(S.letter.options??Boolean(S.letter.fund||S.letter.bot))?'options':'draft':r.owner<0?'claim':r.owner===r.i?'turn':'waiting')
+}
+function keyboardHeading() {
+    if(!S.state||S.invitation)return '选择接力方式'
+    if(S.roomExpired)return '房间已过期'
+    if(S.syncDue)return '正在核对房间进度'
+    if(S.room&&leaveRoomConfirm===S.room)return '确认离开房间'
+    const r=S.state
+    if(S.cover)return (r.owner===S.user?'请还给 ':'请交给 ')+(S.user+1)+' 号玩家'
+    if(S.letter)return S.letter.options?'可选交棒 · 预测与公开托付':'写好这一站 · 一键交棒'
+    return '第 '+(r.step+1)+' / 15 站 · '+(r.owner<0?'等待接棒':(r.owner+1)+' 号持棒')
+}
+function relayCountdown(str,x,y,size=13,color=ink,align='center',max=322,bold=false) {
+    label(str,x,y,size,color,align,max,bold,'本棒限时60秒，时间到自动交棒；点倒计时可主动报时。')
+    const left=align==='left'?x:align==='right'?x-max:x-max/2
+    hit(left,y-11,max,22,()=>toast('本棒剩 '+remaining()+' 秒，时间到自动交棒'),'查看本棒剩余时间')
 }
 
 // 独立微信小游戏 • 逻辑坐标 360 × 640

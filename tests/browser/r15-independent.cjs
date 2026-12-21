@@ -56,7 +56,7 @@ async function quota(browser,base,html,width){
   return{case:'keyboard-quota',html,width,filled,steps:3,oldDiskPreserved:true,retryNoDuplicate:true};
  }catch(e){await shot(p,'FAIL-'+html+'-'+width+'-'+Date.now()).catch(()=>{});throw e}finally{await ctx.close()}
 }
-async function hiddenParty(p){await frame(p);assert(await p.evaluate(()=>S.cover));assert(!(await p.evaluate(()=>[...qaPaint.labels.keys()])).some(t=>/^秘密任务 · (?!封印解除中).+/.test(t)),'covered canvas leaks personal task');assert(!(await ax(p)).some(n=>/^秘密任务 · (?!封印解除中).+/.test(n.name)),'covered AX leaks personal task');assert.equal(await p.locator('#text-toggle').count(),0,'unsupported game inherited stale auction text controls')}
+async function hiddenParty(p){await frame(p);assert(await p.evaluate(()=>S.cover));assert(!(await p.evaluate(()=>[...qaPaint.labels.keys()])).some(t=>/^秘密任务 · (?!封印解除中).+/.test(t)),'covered canvas leaks personal task');assert(!(await ax(p)).some(n=>/^秘密任务 · (?!封印解除中).+/.test(n.name)),'covered AX leaks personal task');assert.equal(await p.locator('#text-toggle').count(),1,'party now has its own text controls');assert.match(await p.locator('#game-text h2').textContent(),/交给 \d+ 号|本轮投票已截止/,'party heading must not retain auction text');assert(!(await p.locator('#game-text').textContent()).includes('秘密任务 · '),'closed DOM must not contain the role');assert.equal(await p.locator('#game-actions button').filter({hasText:/^投票 [ABC] ·/}).count(),0,'closed view must not retain vote actions')}
 async function party(browser,base,html,width){
  const{ctx,p,errors}=await create(browser,base,html,width,3);try{
   await touch(p,'选择人数与玩法');await touch(p,'同机传递 · 3 至 8 人');await touch(p,'3人');await touch(p,'本机情境 · 经典随机题 ›');await touch(p,'开始五轮博弈');
