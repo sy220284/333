@@ -1,0 +1,27 @@
+// R20: only the currently painted exhibit, never a baseline diff or future answer.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
+const {launch,copy}=require('./r10-story'),title='消失的第13层',source=fs.readFileSync(title+'/client/game.js','utf8')
+const g=vm.createContext({});vm.runInContext(source.split('// 独立微信小游戏')[0],g);const read=s=>vm.runInContext(s,g)
+assert.equal(read('typeof keyboardScreen'),'function','Floor must offer native keyboard/text play')
+for(let gallery=0;gallery<3;gallery++)for(let mask=0;mask<256;mask++)for(let id=0;id<8;id++){
+ g.S={gallery,baseMasks:[mask,mask,mask]};let before=JSON.stringify(g.S)
+ assert.equal(read(`visibleFacet(${id},-1,-1)`),read(`details[${gallery}][${id}+1]+' · '+facets[${gallery}][${id}][${!!(mask&(1<<id))?1:0}]`))
+ assert.notEqual(read(`visibleFacet(${id},${id},-1)`),read(`visibleFacet(${id},-1,-1)`))
+ assert.equal(JSON.stringify(g.S),before)
+}
+const captured=source.replace('const title =','wx.presentAccessibleFrame=f=>globalThis.semantic=f;\nconst title ='),game=launch(title,{source:captured})
+const semantic=()=>copy(game.read('({screen:semantic.screen,heading:semantic.heading,texts:semantic.texts,controls:semantic.controls})'))
+const names=()=>semantic().controls.map(c=>c.name)
+game.press('先记住这间展厅');
+assert.equal(names().filter(n=>n.startsWith('观察 ')).length,8)
+assert(!semantic().texts.some(t=>['12','6','✈️'].includes(t)),'decorative glyphs are not a second clue reading stream')
+const snapshot=copy(game.s);game.read('render()');assert.deepEqual(copy(game.s),snapshot)
+game.read('S.started=true;S.view=false;S.bad=3;S.baseMasks=[0,0,0];S.doorUntil=0;render()')
+assert.equal(names().filter(n=>n.startsWith('指认 ')).length,8)
+assert(names().includes('指认 灯罩 · 灯罩 · 青色横纹'))
+assert(!JSON.stringify(semantic()).includes('橙色素面'),'hidden original must not be exported')
+game.read('S.twin=true;S.first=3;S.second=2;render()');assert(semantic().texts.includes('已找到 灯罩 · 还差一处'),'found marker names only the already selected object');game.read('S.twin=false;S.first=-1;render()')
+game.read('S.doorUntil=Date.now()+1000;render()');assert(!names().some(n=>/指认|观察 /.test(n)),'no exhibit navigation behind lift');assert(!JSON.stringify(semantic()).includes('青色横纹'))
+game.tick(1200);game.press('菜单');assert(!JSON.stringify(semantic()).includes('青色横纹'),'menu hides room');game.press('继续游戏')
+game.read('S.i=5;S.clockLeft=20000;S.deadline=Date.now()+20000;S.doorUntil=0;clockLive=true;render()');const first=semantic();game.tick(1000);assert.deepEqual(semantic(),first,'seconds alone must not rewrite reading pane')
+console.log('R20 floor: 6144 observable facets, active-layer routing and quiet countdown passed')

@@ -69,6 +69,7 @@ try{
  for(const lane of ['diarykeys','familykeys','reading'])run('tests/r17-'+lane+'.js')
  for(const lane of ['townkeys','godkeys'])run('tests/r18-'+lane+'.js')
  for(const lane of ['party','relaykeys'])run('tests/r19-'+lane+'.js')
+ for(const lane of ['floor-keys','floor-parity','floor-saves','draw'])run('tests/r20-'+lane+'.js')
  console.log('十款独立包、插画、单文件和房间规则通过检查')
 }finally{
  fs.rmSync(temp,{recursive:true,force:true})

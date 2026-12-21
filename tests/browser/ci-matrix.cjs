@@ -24,6 +24,7 @@ function catalog(){
  split('r18-godkeys','R18_WIDTHS');split('r18-townkeys','R18_WIDTHS');
  split('r18-independent','R18_WIDTHS');add('r18-independent',{R18_CASES:'resilience',R18_ENTRIES:'index.html',R18_WIDTHS:'320'},'resilience');
  split('r19-party','R19_WIDTHS');split('r19-relaykeys','R19_WIDTHS');
+ split('r20-floorkeys','R20_WIDTHS');split('r20-draw-browser','R20_WIDTHS');split('r20-draw-storage','R20_WIDTHS');add('r20-draw-actions');
  return rows;
 }
 function plan({profile='quick',shard,tasks}={}){
@@ -61,7 +62,7 @@ async function main(){
  try{for(const task of tasks){
   const begin=Date.now(),target=path.join(out,task.id),env=taskEnvironment(task);fs.mkdirSync(target,{recursive:true});env.HTTP_SUITE_OUT=target;
   // Existing optional artifacts stay private and separated by task.
-  for(const key of['R15_PARTY_OUT','R15_RELAY_EVIDENCE','R16_MOTION_OUT','R16_QA_OUT','R17_QA_OUT'])env[key]=path.join(target,'artifacts');
+  for(const key of['R15_PARTY_OUT','R15_RELAY_EVIDENCE','R16_MOTION_OUT','R16_QA_OUT','R17_QA_OUT','R20_OUT'])env[key]=path.join(target,'artifacts');
   console.log('TASK',task.id,'profile='+opts.profile);
   const code=await new Promise((resolve,reject)=>{const child=spawn(process.execPath,[path.join(__dirname,'http-suite.cjs'),task.suite],{cwd:root,env,stdio:'inherit'});child.on('error',reject);child.on('exit',(code,signal)=>resolve(signal?'signal:'+signal:code))});
   report.tasks.push({...task,exit:code,elapsedMs:Date.now()-begin});if(code!==0)failed=true;
