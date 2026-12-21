@@ -89,7 +89,7 @@ body.text-play #game-text :is(button,h2,h3){scroll-margin:1rem 0 1.5rem}
 (()=>{
 const names=["如果那天","谁偷了我的时间","全群只有一个正常人","我死后成了祖宗","借我一分钟","消失的第13层","万物有价","今天轮到你当神","未来的我正在求救","你画的它活了"],i=Number(location.hash.slice(1))-1
 const images=names.map(n=>'./'+n+'/client/scene.jpg')
-const tags=['单人 · 双线叙事','单人 · 经营破案','3 人起 · 同机博弈','单人 · 家族经营','单人 / 同机 · 人生接力','单人 · 观察解谜','单人 · 策略竞价','单人 · 文明演化','单人 · 证词推理','单人 · 手绘竞速']
+const tags=['单人 · 双线叙事','单人 · 经营破案','3–8 人 · 同机博弈','单人 · 家族经营','单人 / 2–5 人同机 · 人生接力','单人 · 观察解谜','单人 · 策略竞价','单人 · 文明演化','单人 · 证词推理','单人 · 手绘竞速']
 const hooks=['做一次选择，看看另一种人生。','生产、办案，把失去的时间找回来。','看秘密任务，预测大家会投给谁。','挑选继承人，让一座旧宅撑过十二代。','轮流做选择，把一个人生接下去。','记住房间，再找出悄悄变化的陈设。','每次举牌都花掉寿命，什么值得换？','点选神迹，照看一河两岸的部族。','听完三条证词，找出矛盾救回未来。','按住画一笔，让它上赛道跑起来。']
 const main=document.querySelector('main'),back=document.querySelector('#back'),msg=document.querySelector('#msg')
 const loadedURL=location.href
@@ -116,6 +116,7 @@ if(!names[i]){
   const daily=picks.includes(name)
   const a=document.createElement('a')
   a.href='#'+(j+1)
+  a.id='game-card-'+(j+1)
   a.style.backgroundImage='linear-gradient(0deg,#091221 0%,#091221e8 30%,#09122130 78%),url("'+images[j]+'")'
   a.textContent=name
   const hook=document.createElement('p')
@@ -139,15 +140,15 @@ if(!names[i]){
  filters[1].button.textContent='待续 '+pending
  filters[1].button.disabled=!pending
  filters[2].button.textContent='今日 '+picks.filter(n=>done.includes(n)).length+'/3'
- // 只在本标签页记住离开时的分类和位置，不保存对局或同机玩家信息。
+ // 只记住本标签页的分类、位置和键盘入口，不保存对局或同机玩家信息。
  const returnKey='worlds:return:'+location.pathname
  let selected='all', origin
  try{
   origin=JSON.parse(sessionStorage.getItem(returnKey))
   sessionStorage.removeItem(returnKey)
  }catch{}
- for(const {a} of cards)a.addEventListener('click',()=>{
-  try{sessionStorage.setItem(returnKey,JSON.stringify({filter:selected,y:scrollY}))}catch{}
+ for(const {a} of cards)a.addEventListener('click',event=>{
+  try{sessionStorage.setItem(returnKey,JSON.stringify({filter:selected,card:a.id,keyboard:event.detail===0,y:scrollY}))}catch{}
  })
  function select(key){
   selected=key
@@ -157,8 +158,16 @@ if(!names[i]){
  for(const f of filters)f.button.addEventListener('click',()=>select(f.key))
  const restore=filters.some(f=>f.key===origin?.filter&&!f.button.disabled)
  select(restore?origin.filter:'all')
- if(restore&&Number.isFinite(origin.y)&&origin.y>0){
-  addEventListener('pageshow',()=>requestAnimationFrame(()=>scrollTo(0,origin.y)),{once:true})
+ if(restore||origin?.keyboard===true){
+  addEventListener('pageshow',()=>requestAnimationFrame(()=>{
+   const card=cards.find(c=>c.a.id===origin.card&&!c.a.hidden)
+   // Pointer users retain scroll only; keyboard/assistive activation returns to its entry.
+   if(restore&&Number.isFinite(origin.y)&&origin.y>0)scrollTo(0,origin.y)
+   if(origin.keyboard===true){
+    if(card&&restore)card.a.focus({preventScroll:true})
+    else filters.find(f=>f.key===selected).button.focus()
+   }
+  }),{once:true})
  }
  return
 }
